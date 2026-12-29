@@ -6,7 +6,7 @@
 // values are on the Policy tab (leave-policy-settings.tsx).
 import { useCallback, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { CircleAlert, Plus } from "lucide-react";
+import { CircleAlert, Plus, Save } from "lucide-react";
 import {
   Busy,
   EmptyState,
@@ -21,6 +21,7 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { fieldMessage, goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
@@ -36,6 +37,7 @@ import {
   listTypes,
   listWorkFromHome,
   saveSettings,
+  saveThresholds,
   updateType,
   type LeaveAccrual,
   type LeaveKind,
@@ -76,34 +78,28 @@ export function LeavePolicy({
     <div className="grid gap-6">
       <LeaveTypes api={api} canManage={canManage} />
       <WeeklyOffs api={api} canManage={canManage} today={today} />
+      <Thresholds api={api} canManage={canManage} />
       <AllRequests api={api} />
       <AllWorkFromHome api={api} />
     </div>
   );
 }
 
-function Notice({ message, problem }: { message: string | null; problem: string | null }) {
+// A refusal that blocks the form stays here beside it; a saved outcome is a toast (D-68).
+function Notice({ problem }: { problem: string | null }) {
   return (
-    <>
-      {message && (
-        <p role="status" className="mx-5 mb-4 rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="mx-5 mb-4 flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {problem}
-        </p>
-      )}
-    </>
+    problem && (
+      <p role="alert" className="mx-5 mb-4 flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+        <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+        {problem}
+      </p>
+    )
   );
 }
 
 function LeaveTypes({ api, canManage }: { api: ApiClient; canManage: boolean }) {
   const [state, reload] = useLoad(() => listTypes(api), [api]);
   const [editing, setEditing] = useState<LeaveType | "new" | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   return (
     <section aria-labelledby="types-h" className={cn(cardClass, "min-w-0")}>
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
@@ -120,15 +116,12 @@ function LeaveTypes({ api, canManage }: { api: ApiClient; canManage: boolean }) 
           </button>
         )}
       </div>
-      <Notice message={message} problem={null} />
       {state.kind === "loading" ? (
         <LoadingRows rows={3} label="Loading leave types" />
       ) : state.kind !== "ok" ? (
         <ErrorState message={failMessage(state)} onRetry={reload} />
       ) : state.data.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No leave types yet">Add the company's leave types, such as casual leave, so people can apply.</EmptyState>
-        </div>
+        <EmptyState inCard title="No leave types yet">Add the company's leave types, such as casual leave, so people can apply.</EmptyState>
       ) : (
         <ScrollRegion label="Leave types, scrollable">
           <table aria-label="Leave types" className="w-full min-w-[560px] border-t border-ac-border text-[13px]">
@@ -197,7 +190,7 @@ function LeaveTypes({ api, canManage }: { api: ApiClient; canManage: boolean }) 
           onClose={() => setEditing(null)}
           onSaved={(t, created) => {
             setEditing(null);
-            setMessage(created ? `${t.name} added.` : `${t.name} saved.`);
+            toasts.success({ title: created ? "Leave type added" : "Leave type saved", description: created ? `${t.name} added.` : `${t.name} saved.` });
             reload();
           }}
         />
@@ -437,7 +430,6 @@ function WeeklyOffs({ api, canManage, today }: { api: ApiClient; canManage: bool
   const [fromError, setFromError] = useState<string | undefined>(undefined);
   const [chosen, setChosen] = useState<number[] | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   if (state.kind === "loading") return <LoadingRows rows={1} label="Loading weekly offs" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
@@ -445,7 +437,6 @@ function WeeklyOffs({ api, canManage, today }: { api: ApiClient; canManage: bool
   const changed = chosen != null && [...chosen].sort().join() !== [...state.data.weeklyOffDays].map(Number).sort().join();
 
   async function save() {
-    setMessage(null);
     setProblem(null);
     if (state.kind !== "ok" || !chosen) return;
     if (chosen.length > 6) return setProblem("At least one day a week must be a working day.");
@@ -462,11 +453,12 @@ function WeeklyOffs({ api, canManage, today }: { api: ApiClient; canManage: bool
       setChosen(null);
       const later = dated.savedWords("Weekly offs");
       dated.reset();
-      setMessage(
-        later
+      toasts.success({
+        title: "Weekly offs saved",
+        description: later
           ? `${later} Leave is counted again on that day.`
           : "Weekly offs saved. Pending leave and approved leave not yet started were counted again, and the people affected are told.",
-      );
+      });
       return reload();
     }
     setProblem(failMessage(r));
@@ -483,7 +475,7 @@ function WeeklyOffs({ api, canManage, today }: { api: ApiClient; canManage: bool
           Leave never counts these days. Changing them counts pending leave and approved leave not yet started again, and tells the people affected.
         </p>
       </div>
-      <Notice message={message} problem={problem} />
+      <Notice problem={problem} />
       <fieldset className="flex flex-wrap gap-2 px-5 pb-4" disabled={!canManage || busy}>
         <legend className="sr-only">Weekly off days</legend>
         {WEEKDAYS.map((d) => {
@@ -513,8 +505,96 @@ function WeeklyOffs({ api, canManage, today }: { api: ApiClient; canManage: bool
       {canManage && (
         <div className="flex justify-end border-t border-ac-border px-5 py-3">
           <button type="button" className={primaryClass} disabled={!changed || busy} onClick={() => void save()}>
-            <Busy busy={busy} label="Saving…">
+            <Busy busy={busy} label="Saving…" icon={Save}>
               Save weekly offs
+            </Busy>
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** UX-A-035 and UX-A-033 (D-78 (2), (8)): the HR dashboard's thin-cover warning and long-leave stretch. */
+function Thresholds({ api, canManage }: { api: ApiClient; canManage: boolean }) {
+  const [state, reload] = useLoad(() => getSettings(api), [api]);
+  const [share, setShare] = useState<string | null>(null);
+  const [long, setLong] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ share?: string; long?: string }>({});
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const body =
+    state.kind === "loading" ? (
+      <LoadingRows rows={1} label="Loading dashboard warnings" />
+    ) : state.kind !== "ok" ? (
+      <ErrorState message={failMessage(state)} onRetry={reload} />
+    ) : null;
+  const shareText = share ?? (state.kind === "ok" ? String(state.data.crowdWarnPercent) : "");
+  const longText = long ?? (state.kind === "ok" ? String(state.data.longLeaveDays) : "");
+  const changed = state.kind === "ok" && (shareText !== String(state.data.crowdWarnPercent) || longText !== String(state.data.longLeaveDays));
+
+  async function save() {
+    if (state.kind !== "ok") return;
+    setProblem(null);
+    const s = Number(shareText);
+    const l = Number(longText);
+    const e: { share?: string; long?: string } = {};
+    if (!/^\d+$/.test(shareText.trim()) || s < 1 || s > 100) e.share = "Give a share of 1 to 100 percent.";
+    if (!/^\d+$/.test(longText.trim()) || l < 2 || l > 365) e.long = "Give 2 to 365 days.";
+    setErrors(e);
+    if (e.share || e.long) return;
+    setBusy(true);
+    const r = await saveThresholds(api, state.data.weeklyOffDays.map(Number), s, l, state.etag ?? state.data.version);
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") {
+      setShare(null);
+      setLong(null);
+      toasts.success({ title: "Dashboard warnings saved", description: "The HR dashboard uses them from now on." });
+      return reload();
+    }
+    const f: Record<string, string> = r.kind === "invalid" ? r.fields : {};
+    setErrors({ share: f.crowdWarnPercent && "Give a share of 1 to 100 percent.", long: f.longLeaveDays && "Give 2 to 365 days." });
+    setProblem(failMessage(r));
+    if (r.kind === "stale") reload();
+  }
+
+  return (
+    <section aria-labelledby="warn-h" className={cn(cardClass, "min-w-0")}>
+      <div className="grid gap-0.5 px-5 py-4">
+        <h2 id="warn-h" className="text-[15px] font-semibold text-ac-fg">
+          Dashboard warnings
+        </h2>
+        <p className="text-[12px] text-ac-muted">
+          The HR dashboard warns of thin cover in a branch, and counts long leave in its Active figure.
+        </p>
+      </div>
+      <Notice problem={problem} />
+      {body ?? (
+        <div className="grid gap-4 px-5 pb-4 sm:grid-cols-2">
+          <TextField
+            label="Warn when this share of a branch is on leave on one day (%)"
+            inputMode="numeric"
+            value={shareText}
+            disabled={!canManage || busy}
+            error={errors.share}
+            onChange={(e) => setShare(e.target.value)}
+          />
+          <TextField
+            label="Long leave is a stretch of at least (days)"
+            inputMode="numeric"
+            value={longText}
+            disabled={!canManage || busy}
+            error={errors.long}
+            onChange={(e) => setLong(e.target.value)}
+          />
+        </div>
+      )}
+      {canManage && (
+        <div className="flex justify-end border-t border-ac-border px-5 py-3">
+          <button type="button" className={primaryClass} disabled={!changed || busy} onClick={() => void save()}>
+            <Busy busy={busy} label="Saving…" icon={Save}>
+              Save warnings
             </Busy>
           </button>
         </div>
@@ -587,9 +667,7 @@ function AllRequests({ api }: { api: ApiClient }) {
       ) : state.kind !== "ok" ? (
         <ErrorState message={failMessage(state)} onRetry={reload} />
       ) : rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No requests">No leave requests have this status.</EmptyState>
-        </div>
+        <EmptyState inCard title="No requests">No leave requests have this status.</EmptyState>
       ) : (
         <ScrollRegion label="Leave requests, scrollable">
           <table aria-label="Leave requests" className="w-full min-w-[640px] border-t border-ac-border text-[13px]">
@@ -673,9 +751,7 @@ function AllWorkFromHome({ api }: { api: ApiClient }) {
       ) : state.kind !== "ok" ? (
         <ErrorState message={failMessage(state)} onRetry={reload} />
       ) : rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No requests">No work-from-home requests have this status.</EmptyState>
-        </div>
+        <EmptyState inCard title="No requests">No work-from-home requests have this status.</EmptyState>
       ) : (
         <ScrollRegion label="Work-from-home requests, scrollable">
           <table aria-label="Work-from-home requests" className="w-full min-w-[640px] border-t border-ac-border text-[13px]">

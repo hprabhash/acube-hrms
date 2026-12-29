@@ -34,7 +34,9 @@ export async function AppShell({
   const today = new Date().toLocaleDateString("en-CA", { timeZone: session.organization.timezone });
   const notices = plan ? planNotices(plan, today) : [];
   return (
-    <SidebarProvider defaultOpen={open} className="min-h-svh p-2 max-md:p-0">
+    // UX-A-007 (Main.dc.html L38: padding 0 12px 12px, gap 12px): 12px canvas gutters on desktop.
+    // The sidebar's own 12px sits in its fixed container (components/ui/sidebar.tsx).
+    <SidebarProvider defaultOpen={open} className="min-h-svh py-3 pr-3 max-md:p-0">
       <ShellProvider
         value={{
           user: { name: session.user.displayName, email: session.user.email },
@@ -47,6 +49,7 @@ export async function AppShell({
       >
         <LiveSidebar menu={menu} joinerMenu={session.employee && !former ? buildMenu(session.permissions, undefined, { joining: true, managesTeam: session.managesTeam }) : undefined} organization={session.organization.name} />
         <SidebarInset className="acube-panel">
+          <div aria-hidden="true" className="acube-gutter" />
           <TwoStepPrompt required={session.twoStepRequired} enabled={session.twoStepEnabled} />
           <PlanBanner notices={notices} />
           <ConnectionGate>{children}</ConnectionGate>

@@ -37,8 +37,8 @@ test("the administrator sees the true states, turns Google sign-in off and on, a
   await expect(main.getByRole("article", { name: "Slack" })).toContainText("Not available");
   // IMP-153: the owner's first-release decision (item 20); TRACES keeps its reason.
   await expect(main.getByRole("article", { name: "Slack" })).toContainText("Not in the first release");
-  await expect(main.getByRole("article", { name: "eSSL biometric devices" })).toContainText("Owner decision 2026-12-16 (item 20)");
-  await expect(main.getByRole("article", { name: "TRACES" })).toContainText("BR-INT-001");
+  await expect(main.getByRole("article", { name: "eSSL biometric devices" })).toContainText("Not in the first release.");
+  await expect(main.getByRole("article", { name: "TRACES" })).toContainText("Not decided yet.");
   await expect(main).not.toContainText("Connected");
 
   const google = main.getByRole("article", { name: "Google sign-in" });
@@ -65,7 +65,8 @@ test("the administrator sees the true states, turns Google sign-in off and on, a
   await expect(card).toContainText("can't be used");
   await field.fill(`labs.${own}`);
   await card.getByRole("button", { name: "Add domain" }).click();
-  await expect(main.getByRole("status", { name: "Google domains saved" })).toBeVisible({ timeout: 15_000 });
+  // Outcomes are toasts (D-68), outside the page's main region.
+  await expect(page.getByRole("status", { name: "Google domains saved" })).toBeVisible({ timeout: 15_000 });
   await expect(card.getByRole("list", { name: "Company domains" })).toContainText(`labs.${own}`);
   await card.getByRole("button", { name: `Remove labs.${own}` }).click();
   await expect(card.getByRole("list", { name: "Company domains" })).not.toContainText(`labs.${own}`, { timeout: 15_000 });
@@ -75,7 +76,7 @@ test("the administrator sees the true states, turns Google sign-in off and on, a
   const library = main.getByRole("navigation", { name: "Email templates" });
   await library.getByRole("button", { name: /Payslip ready/ }).click({ timeout: 15_000 });
   await main.getByRole("button", { name: "Send test" }).click();
-  const sent = main.getByRole("status", { name: "Test sent to your email" });
+  const sent = page.getByRole("status", { name: "Test sent to your email" });
   await expect(sent).toContainText("with sample data, to the demo console.", { timeout: 15_000 });
   await expect(sent).toContainText("“Your payslip is ready”");
 });

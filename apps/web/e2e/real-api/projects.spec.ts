@@ -62,7 +62,7 @@ test("an administrator adds a client and a project, assigns someone and sets a r
   const sheet = page.getByRole("dialog", { name: `Portal ${run}` });
   await expect(sheet).toContainText("400 h");
   await sheet.getByRole("link", { name: "Billing and rates" }).click();
-  await expect(main.getByRole("heading", { level: 2, name: `Portal ${run}` })).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByRole("heading", { level: 1, name: `Portal ${run}` })).toBeVisible({ timeout: 15_000 });
   // An assignment: billing has no default.
   await main.getByRole("button", { name: "Assign someone" }).click();
   const assign = page.getByRole("dialog");

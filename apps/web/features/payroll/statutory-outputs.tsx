@@ -12,7 +12,7 @@
 // approved run's files keep the settings in force at its approval.
 import { useMemo, useState } from "react";
 import { createApiClient, type ApiClient } from "@acube/api-client";
-import { CircleAlert, Download, FileText, Lock, TriangleAlert } from "lucide-react";
+import { CircleAlert, Download, FileText, Lock, RefreshCw, Save, TriangleAlert } from "lucide-react";
 import {
   Busy,
   EmptyState,
@@ -25,6 +25,7 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
@@ -57,6 +58,7 @@ import {
   type StatutoryOutputSettings,
 } from "./statutory-outputs-client";
 import { statusLine } from "./statutory-rules-spec";
+import { plainSource } from "@/lib/plain-source";
 
 const refusal = (r: Fail) =>
   (r.kind === "conflict"
@@ -199,7 +201,9 @@ function ZeroDayReasons({
             onSubmit(people.map((p) => ({ employeeCode: p, code: chosen[p] as ZeroDayCode })));
           }}
         >
-          Make the {word} again
+          <Busy busy={busy} label="Making the file" icon={RefreshCw}>
+            Make the {word} again
+          </Busy>
         </button>
       </div>
     </fieldset>
@@ -221,7 +225,7 @@ export function FormatFacts({ format }: { format: StatutoryFile["format"] }) {
           {statusLine(format)}
         </span>
       </p>
-      <p>Source: {format.source}</p>
+      <p>Source: {plainSource(format.source)}</p>
       {format.unverified.length > 0 && <p>Not verified: {format.unverified.join("; ")}.</p>}
     </div>
   );
@@ -249,7 +253,11 @@ export function StatutoryFilings({
   const [last, setLast] = useState<StatutoryFile | null>(null);
   // Z-28d: the run and file the last ESI file came from, to make it again with reasons for zero days.
   const [lastRun, setLastRun] = useState<{ run: PayrollRun; what: RunOutput; word: string } | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  // UX-F-047: a refused export is an error toast, so the button just pressed stays where it was.
+  const setProblem = (words: string | null) => {
+    if (words) toasts.error({ title: words }, "statutory-file");
+    else toasts.dismiss("statutory-file");
+  };
 
   // D-08: the file is a private export file of the caller's, opened through a 5-minute link.
   async function open(f: StatutoryFile) {
@@ -298,15 +306,6 @@ export function StatutoryFilings({
   return (
     <div className="grid min-w-0 gap-5">
       <VerifyNote />
-      {problem && (
-        <p
-          role="alert"
-          className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg"
-        >
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {problem}
-        </p>
-      )}
       {last && (
         <LastFile
           file={last}
@@ -382,13 +381,13 @@ function MonthEcr({
           type="button"
           className={buttonClass}
           disabled={busy !== null}
-          aria-busy={busy === "month-ecr"}
           aria-label={`ECR for all runs of ${monthName(chosen)} (download)`}
           onClick={() => onExport(chosen)}
         >
-          <Download aria-hidden="true" className="size-4" />
           {/* The visible words are part of the name (axe label-content-name-mismatch, WCAG 2.5.3). */}
-          ECR for all runs
+          <Busy busy={busy === "month-ecr"} label="Making the file" icon={Download}>
+            ECR for all runs
+          </Busy>
         </button>
       </div>
     </section>
@@ -460,12 +459,12 @@ function ApprovedRuns({
                           type="button"
                           className={buttonClass}
                           disabled={busy !== null}
-                          aria-busy={busy === `${r.id}:${what}`}
                           aria-label={`${word} for ${runName(r)} (download)`}
                           onClick={() => onExport(r, what, word)}
                         >
-                          <Download aria-hidden="true" className="size-4" />
-                          {word}
+                          <Busy busy={busy === `${r.id}:${what}`} label="Making the file" icon={Download}>
+                            {word}
+                          </Busy>
                         </button>
                       ))}
                     </div>
@@ -501,7 +500,7 @@ function Form130Draft({
   const list = people.kind === "ok" ? people.data : [];
   const employeeId = list.some((p) => p.id === chosen) ? chosen : (list[0]?.id ?? "");
   return (
-    <section aria-labelledby="form130-h" className={cn(cardClass, "grid gap-3 px-5 py-4")}>
+    <section id="form-130" aria-labelledby="form130-h" className={cn(cardClass, "grid scroll-mt-24 gap-3 px-5 py-4")}>
       <div className="grid gap-1">
         <h2 id="form130-h" className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-ac-fg">
           <FileText aria-hidden="true" className="size-4" />
@@ -542,7 +541,7 @@ function Form130Draft({
           />
         )}
         <button type="submit" className={primaryClass} disabled={disabled || !employeeId}>
-          <Busy busy={busy} label="Drafting…">
+          <Busy busy={busy} label="Drafting Form 130" icon={Download}>
             Draft Form 130
           </Busy>
         </button>
@@ -600,7 +599,6 @@ export function StatutoryOutputSettingsForm({ api, canManage, today }: { api: Ap
   const [draft, setDraft] = useState<Partial<Values> | null>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof Values, string>>>({});
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   if (state.kind === "loading") return <LoadingRows rows={3} label="Loading the statutory output settings" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
@@ -613,7 +611,6 @@ export function StatutoryOutputSettingsForm({ api, canManage, today }: { api: Ap
   const change = (k: keyof Values, value: string) => setDraft((d) => ({ ...d, [k]: value }));
 
   async function save() {
-    setMessage(null);
     setProblem(null);
     const bad = checkValues(v);
     setErrors(bad);
@@ -645,10 +642,12 @@ export function StatutoryOutputSettingsForm({ api, canManage, today }: { api: Ap
     if (datedWords) return setProblem(datedWords);
     if (r.kind === "ok") {
       setDraft(null);
-      setMessage(
-        dated.savedWords("Statutory output settings") ??
+      toasts.success({
+        title: "Settings saved",
+        description:
+          dated.savedWords("Statutory output settings") ??
           "Statutory output settings saved. They apply to runs approved from now on; files of runs already approved keep their settings.",
-      );
+      });
       dated.reset();
       return reload();
     }
@@ -670,7 +669,7 @@ export function StatutoryOutputSettingsForm({ api, canManage, today }: { api: Ap
           Statutory outputs
           <span className="rounded-full bg-ac-warning-soft px-2 py-0.5 text-[11px] font-medium text-ac-fg">Provisional</span>
         </h2>
-        <p className="text-[12px] text-ac-muted">Source: {s.source}.</p>
+        <p className="text-[12px] text-ac-muted">Source: {plainSource(s.source)}.</p>
         <p className="text-[12px] text-ac-muted">
           How the ECR counts half days of loss of pay, when EPS stops, the PF wage ceiling, how the professional tax
           statement is dated, and the format each file follows. Files of an approved run keep the
@@ -681,17 +680,6 @@ export function StatutoryOutputSettingsForm({ api, canManage, today }: { api: Ap
         <p role="note" className="flex items-start gap-2 rounded-lg border border-ac-border bg-ac-surface-2 px-4 py-3 text-[13px] text-ac-fg">
           <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           {lockLine(setting.lock)}. An org admin unlocks it in Admin › Policy settings.
-        </p>
-      )}
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {problem}
         </p>
       )}
       <form
@@ -852,10 +840,16 @@ export function StatutoryOutputSettingsForm({ api, canManage, today }: { api: Ap
           </ul>
         </div>
         {editable && dated.control({ disabled: busy, error: fromError })}
+        {problem && (
+          <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+            <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+            {problem}
+          </p>
+        )}
         {editable && (
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryClass} disabled={busy}>
-              <Busy busy={busy} label="Saving…">
+              <Busy busy={busy} label="Saving" icon={Save}>
                 Save
               </Busy>
             </button>

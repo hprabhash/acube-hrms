@@ -72,16 +72,30 @@ type Load<T> = { state: "loading" } | { state: "failed"; problem: Problem } | { 
 /** Loads a list once and on retry; a gone session hands over to sign-in. */
 function useList<T>(load: () => Promise<{ kind: "ok" } & Record<string, unknown> | Common>, key: string, onSignedOut: () => void) {
   const [list, setList] = useState<Load<T>>({ state: "loading" });
-  const run = useCallback(async () => {
+  // Sends the request; the answer is kept when it arrives.
+  const request = useCallback(
+    () =>
+      load().then((out) => {
+        if (out.kind === "ok") return setList({ state: "ok", items: out[key] as T[] });
+        if (out.kind === "signed_out") return onSignedOut();
+        setList({ state: "failed", problem: commonProblem(out as Common) });
+      }),
+    [load, key, onSignedOut],
+  );
+  const run = useCallback(() => {
     setList({ state: "loading" });
-    const out = await load();
-    if (out.kind === "ok") return setList({ state: "ok", items: out[key] as T[] });
-    if (out.kind === "signed_out") return onSignedOut();
-    setList({ state: "failed", problem: commonProblem(out as Common) });
-  }, [load, key, onSignedOut]);
+    return request();
+  }, [request]);
+  // A changed request shows loading again before it is sent; compared while rendering, not in the
+  // effect that sends it.
+  const [requested, setRequested] = useState(() => request);
+  if (requested !== request) {
+    setRequested(() => request);
+    setList({ state: "loading" });
+  }
   useEffect(() => {
-    void run();
-  }, [run]);
+    void request();
+  }, [request]);
   return [list, setList, run] as const;
 }
 
@@ -143,7 +157,7 @@ function SessionsSection({
             const label = deviceLabel(s.userAgent);
             const Icon = /iPhone|Android/.test(label) ? Smartphone : Monitor;
             return (
-              <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
+              <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
                 <span
                   aria-hidden="true"
                   className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ac-primary-soft text-ac-primary"
@@ -152,9 +166,8 @@ function SessionsSection({
                 </span>
                 <div className="grid min-w-0 flex-1 gap-0.5">
                   <p className="text-[14px] leading-5 font-semibold break-words text-ac-fg">{label}</p>
-                  <p className="text-[12px] leading-[18px] text-ac-muted">
-                    {s.current ? "This browser" : s.keepSignedIn ? "Kept signed in" : "Signed in"}
-                  </p>
+                  {/* An ordinary session needs no line: the next one says when it signed in (IMP-425). */}
+                  {(s.current || s.keepSignedIn) && <p className="text-[12px] leading-[18px] text-ac-muted">{s.current ? "This browser" : "Kept signed in"}</p>}
                   <p className="text-[12px] leading-[18px] text-ac-fg-2">
                     <span className="whitespace-nowrap">Signed in {formatDateTime(s.createdAt, timeZone)}</span>
                     <span aria-hidden="true"> · </span>
@@ -251,7 +264,7 @@ function DevicesSection({
         ) : (
           <ul className={cn(cardClass, "divide-y divide-ac-border")}>
             {list.items.map((d, i) => (
-              <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
+              <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
                 <span
                   aria-hidden="true"
                   className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ac-primary-soft text-ac-primary"
@@ -899,6 +912,7 @@ export function SecuritySettings({
   // one carried over a reload) is announced when its text arrives (M4).
   const [announcement, setAnnouncement] = useState("");
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the live region must be on the page empty before the carried-over message is put in it, or a screen reader does not announce it; the text therefore arrives after the first paint, not with it.
     if (notice) setAnnouncement(notice);
   }, [notice]);
   return (

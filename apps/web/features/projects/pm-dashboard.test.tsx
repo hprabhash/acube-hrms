@@ -110,6 +110,22 @@ function fake(body: unknown = DASHBOARD, over: (c: Call) => Reply | undefined = 
 }
 
 describe("PmDashboard", () => {
+  // UX-A-040 (PMDashboard.dc.html kpis): the fifth figure is "Rejected · <month>", the timesheet
+  // weeks the caller rejected in the company's current month, when the dashboard counts them.
+  // Without myActions the budget warning stays (the test below).
+  it("shows the weeks the caller rejected this month as the fifth figure (UX-A-040)", async () => {
+    const { api } = fake({ ...DASHBOARD, myActions: { monthStart: "2026-12-01", rejectedWeeks: 3, entryQueries: 2 } });
+    render(<PmDashboard api={api} today={TODAY} />);
+    const kpis = await screen.findByRole("region", { name: "Figures for 23 – 29 Nov" });
+    // The month is the company's current one, not the month of the week shown.
+    const cell = within(kpis).getByText("Rejected · Dec").closest("div")!.parentElement!;
+    expect(within(cell).getByText("3")).toBeTruthy();
+    expect(within(cell).getByText("Returned for fixes")).toBeTruthy();
+    expect(cell.querySelector("svg.lucide-x")).not.toBeNull();
+    expect(within(kpis).queryByText("At budget warning")).toBeNull();
+    expect(within(kpis).getByText("Approved · Nov")).toBeTruthy();
+  });
+
   it("shows the week: header, KPIs, utilisation, flags, trend, budget and the queue", async () => {
     const { api } = fake();
     const { container } = render(<PmDashboard api={api} today={TODAY} />);
@@ -127,6 +143,8 @@ describe("PmDashboard", () => {
     expect(within(kpis).getByText("Waiting for you")).toBeTruthy();
     expect(within(kpis).getByText("56 h")).toBeTruthy();
     expect(within(kpis).getByText("In 2 timesheets")).toBeTruthy();
+    // UX-A-040: the export's table icon for submitted hours (PMDashboard.dc.html kpis).
+    expect(within(kpis).getByText("Submitted hours").closest("div")!.parentElement!.querySelector("svg.lucide-panels-top-left")).not.toBeNull();
     expect(within(kpis).getByText("Approved · Nov")).toBeTruthy();
     expect(within(kpis).getByText("58 h")).toBeTruthy();
     expect(within(kpis).getByText("50 h on billable work")).toBeTruthy();
@@ -138,7 +156,7 @@ describe("PmDashboard", () => {
     expect(within(util).getByText(/40 h a week minus approved leave/)).toBeTruthy();
     const rows = within(util).getAllByRole("listitem");
     expect(rows.map((r) => r.textContent)).toEqual(["AAAsha A115% · 46 / 40 h", "DNDivya Natarajan25% · 10 / 40 h", "RSRavi Shankar— · not submitted · 32 h available"]);
-    expect(within(util).getByText(/Provisional default \(IMP-131, owner directive 2026-12-13\)/)).toBeTruthy();
+    expect(within(util).getByText(/Hours, bands and waits: Provisional default\./)).toBeTruthy();
 
     const flags = screen.getByRole("region", { name: "Needs your attention" });
     expect(within(flags).getByText("From 23 – 29 Nov: timesheets, budgets and approvals")).toBeTruthy();
@@ -213,7 +231,7 @@ describe("PmDashboard", () => {
 
   it("fails with a retry", async () => {
     let fail = true;
-    const { api } = fake(DASHBOARD, (c) => (fail ? [500, { status: 500 }] : undefined));
+    const { api } = fake(DASHBOARD, () => (fail ? [500, { status: 500 }] : undefined));
     render(<PmDashboard api={api} today={TODAY} />);
     expect(await screen.findByText(/The dashboard could not be loaded/)).toBeTruthy();
     fail = false;

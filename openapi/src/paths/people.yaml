@@ -1102,3 +1102,67 @@ bank-account-imports:
               $ref: "../components/people.yaml#/EmployeeImportResult"
             example: { rows: 2, problems: [{ line: 3, column: ifsc, message: "Enter an IFSC such as HDFC0001234." }], created: 0 }
       "422": *r422
+
+employee-profile-status:
+  parameters: *employeeParam
+  get:
+    operationId: getEmployeeProfileStatus
+    tags: [People]
+    summary: Whether the person is online, verified by HR, and their profile strength
+    description: >-
+      UX-B-016, UX-B-019 (D-80 (1), (2), (3)): online (active in the last 5 minutes, never a
+      last-seen time), "Verified by HR" with its last clearing, and the company's Profile strength
+      items each done or not, never a value. For readers of the record only.
+    x-acube-authorization: *recordsView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The profile's status.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/profile-status.yaml#/ProfileStatus"
+            example:
+              online: true
+              verified: { at: "2026-12-20T05:30:00Z", by: Priya HR }
+              cleared: null
+              strength: { items: [{ key: personal_email, done: true }, { key: bank_account, done: false }], done: 1, total: 2 }
+              canVerify: true
+      "404": *r404
+
+employee-verification:
+  parameters: *employeeParam
+  post:
+    operationId: verifyEmployee
+    tags: [People]
+    summary: Mark the record verified by HR
+    description: >-
+      UX-B-016 (D-80 (3)): a records manager covering the person marks their record checked, never
+      their own; audited (employee.verified). An approved profile change, or a bank account, PAN or
+      address change, clears it.
+    security: *unsafe
+    x-acube-authorization: *recordsManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: employee.verified
+    responses:
+      <<: *guarded
+      "200":
+        description: Verified.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/profile-status.yaml#/ProfileStatus"
+            example:
+              online: false
+              verified: { at: "2026-12-27T05:30:00Z", by: Priya HR }
+              cleared: null
+              strength: { items: [{ key: personal_email, done: true }], done: 1, total: 1 }
+              canVerify: true
+      "404": *r404
+      "409": *r409

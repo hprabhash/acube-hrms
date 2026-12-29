@@ -18,7 +18,9 @@ type legalTexts struct {
 }
 
 // Z-92f (owner decision D-48; KL-100): the company's Privacy and Acceptable use texts. Everyone
-// signed in reads them, null until supplied; an org admin for all branches changes them with
+// signed in reads them: the privacy text starts as the provisional notice supplied with the
+// product (D-84, migration 00289), the acceptable use text is null until supplied; an org admin
+// for all branches changes them with
 // If-Match; blank clears; each change is a version, audited without the text; a lock stops it;
 // another company never sees them.
 func TestLegalTexts(t *testing.T) {
@@ -28,9 +30,11 @@ func TestLegalTexts(t *testing.T) {
 	path := "/api/v1/legal-texts"
 
 	first := apitest.JSON[legalTexts](t, e.Do(http.MethodGet, path, a, nil), 200)
-	if first.PrivacyText != nil || first.AcceptableUseText != nil || first.CanEdit || !strings.Contains(first.Source, "to be supplied by the company") || first.EffectiveFrom != nil {
-		t.Fatalf("not supplied yet: %+v", first)
+	if first.PrivacyText == nil || !strings.HasPrefix(*first.PrivacyText, "Privacy notice\n\nThis is a provisional notice supplied with ACUBE HRMS.") ||
+		first.AcceptableUseText != nil || first.CanEdit || !strings.HasPrefix(first.Source, "Provisional privacy notice supplied with ACUBE HRMS (D-84") || first.EffectiveFrom != nil {
+		t.Fatalf("the provisional notice, and no acceptable use text yet: %+v", first)
 	}
+	provisional := *first.PrivacyText
 	apitest.Status(t, e.Do(http.MethodPut, path, a, map[string]any{"privacyText": "Ours", "acceptableUseText": nil}, "If-Match", first.Version), 403, "an employee changes nothing")
 	cur := apitest.JSON[legalTexts](t, e.Do(http.MethodGet, path, s, nil), 200)
 	if !cur.CanEdit {
@@ -47,7 +51,7 @@ func TestLegalTexts(t *testing.T) {
 	if got := apitest.JSON[legalTexts](t, e.Do(http.MethodGet, path, a, nil), 200); got.PrivacyText == nil || !strings.HasPrefix(*got.PrivacyText, "We keep") {
 		t.Fatalf("the employee reads it: %+v", got)
 	}
-	if got := apitest.JSON[legalTexts](t, e.Do(http.MethodGet, path, e.SignIn("bala@tenant-b.example"), nil), 200); got.PrivacyText != nil {
+	if got := apitest.JSON[legalTexts](t, e.Do(http.MethodGet, path, e.SignIn("bala@tenant-b.example"), nil), 200); got.PrivacyText == nil || *got.PrivacyText != provisional {
 		t.Fatalf("another company never sees it: %+v", got)
 	}
 	if n := e.Count(`SELECT count(*) FROM audit_events WHERE action = 'organization.legal_texts_updated' AND details::text NOT LIKE '%We keep%' AND details->>'privacy' = 'set' AND details->>'acceptableUse' = 'empty'`); n != 1 {

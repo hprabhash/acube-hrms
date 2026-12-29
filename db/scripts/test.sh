@@ -56,7 +56,7 @@ for mig in db/migrations/00008_tenant_binding_credentials.sql db/migrations/0000
   if down_out=$(printf '%s\n' "$down_guard" | "${PSQL[@]}" -d postgres 2>&1); then
     echo "FAIL the $v Down guard ran on database postgres"; exit 1
   fi
-  printf '%s\n' "$down_out" | grep -q "local test teardown only" \
+  grep -q "local test teardown only" <<< "$down_out" \
     || { echo "FAIL the $v Down guard refused for the wrong reason: $down_out"; exit 1; }
   echo "PASS $v Down refuses a non-test database"
 done

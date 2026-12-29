@@ -162,8 +162,9 @@ func yearOf(ctx context.Context, tx db.Tx, y *int) (int, error) {
 func readSettings(ctx context.Context, tx db.Tx) (api.LeaveSettings, time.Time, error) {
 	var days []int16
 	var v time.Time
-	err := tx.QueryRow(ctx, `SELECT weekly_off_days, updated_at FROM leave_settings`).Scan(&days, &v)
-	out := api.LeaveSettings{WeeklyOffDays: []api.Weekday{}, Version: module.ETag(v)}
+	var crowd, long int
+	err := tx.QueryRow(ctx, `SELECT weekly_off_days, crowd_warn_percent, long_leave_days, updated_at FROM leave_settings`).Scan(&days, &crowd, &long, &v)
+	out := api.LeaveSettings{WeeklyOffDays: []api.Weekday{}, CrowdWarnPercent: crowd, LongLeaveDays: long, Version: module.ETag(v)}
 	for _, d := range days {
 		out.WeeklyOffDays = append(out.WeeklyOffDays, api.Weekday(d))
 	}
@@ -213,6 +214,13 @@ func (h *Handlers) UpdateLeaveSettings(ctx context.Context, req api.UpdateLeaveS
 		if len(days) > 6 {
 			return module.Invalid("/weeklyOffDays", "invalid", "At least one day a week must be a working day.")
 		}
+		// D-78 (2) and (8): each left out keeps its value.
+		if c := req.Body.CrowdWarnPercent; c != nil && (*c < 1 || *c > 100) {
+			return module.Invalid("/crowdWarnPercent", "range", "Give a share of 1 to 100 percent.")
+		}
+		if l := req.Body.LongLeaveDays; l != nil && (*l < 2 || *l > 365) {
+			return module.Invalid("/longLeaveDays", "range", "Give 2 to 365 days.")
+		}
 		var cur time.Time
 		if err := tx.QueryRow(ctx, `SELECT updated_at FROM leave_settings FOR NO KEY UPDATE`).Scan(&cur); err != nil {
 			return err
@@ -220,7 +228,9 @@ func (h *Handlers) UpdateLeaveSettings(ctx context.Context, req api.UpdateLeaveS
 		if !cur.Equal(version) {
 			return module.Refuse(httpx.StaleVersion())
 		}
-		if _, err := tx.Exec(ctx, `UPDATE leave_settings SET weekly_off_days = $1`, days); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE leave_settings SET weekly_off_days = $1,
+			crowd_warn_percent = coalesce($2, crowd_warn_percent), long_leave_days = coalesce($3, long_leave_days)`,
+			days, req.Body.CrowdWarnPercent, req.Body.LongLeaveDays); err != nil {
 			return err
 		}
 		if out, v, err = readSettings(ctx, tx); err != nil {

@@ -98,7 +98,7 @@ describe("the reports page", () => {
     expect(await screen.findByRole("table", { name: "Assets by category" })).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Help desk" }));
     expect(await screen.findByRole("table", { name: "Help desk by queue" })).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: /export/i }));
+    await userEvent.click(screen.getByRole("button", { name: "Export CSV" }));
     expect(calls.some((a) => a.url === "/reports/exports" && (a.body as { report?: string })?.report === "helpdesk")).toBe(true);
   });
 });

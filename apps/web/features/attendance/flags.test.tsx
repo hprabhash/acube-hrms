@@ -71,7 +71,7 @@ describe("AttendanceFlags", () => {
     expect(await within(dialog).findByText(/Give a reason of 3 to 500 characters/)).toBeTruthy();
     await user.type(within(dialog).getByLabelText("Reason"), "Left at lunch without telling anyone");
     await user.click(within(dialog).getByRole("button", { name: "Save decision" }));
-    expect(await screen.findByText(/Asha A, 9 Dec 2026: confirmed as loss of pay/)).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Loss of pay confirmed" })).textContent).toMatch(/Asha A, 9 Dec 2026: confirmed as loss of pay/);
     const post = calls.find((c) => c.method === "POST");
     expect(post?.url).toBe("/attendance/flags/f1/decision");
     expect(post?.body).toEqual({ decision: "confirm_lop", reason: "Left at lunch without telling anyone" });

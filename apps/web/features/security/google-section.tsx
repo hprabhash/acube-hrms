@@ -64,16 +64,30 @@ export function GoogleSection({
   const focusAfter = useFocusAfter(busy);
   const methodName = useId();
 
-  const run = useCallback(async () => {
+  // Sends the request; the answer is kept when it arrives.
+  const request = useCallback(
+    () =>
+      actions.getGoogle().then((out) => {
+        if (out.kind === "ok") return setLoad({ state: "ok", identity: out.identity });
+        if (out.kind === "signed_out") return onSignedOut();
+        setLoad({ state: "failed", problem: out.kind === "limited" ? limitedProblem(out.minutes) : FAILED });
+      }),
+    [actions, onSignedOut],
+  );
+  const run = useCallback(() => {
     setLoad({ state: "loading" });
-    const out = await actions.getGoogle();
-    if (out.kind === "ok") return setLoad({ state: "ok", identity: out.identity });
-    if (out.kind === "signed_out") return onSignedOut();
-    setLoad({ state: "failed", problem: out.kind === "limited" ? limitedProblem(out.minutes) : FAILED });
-  }, [actions, onSignedOut]);
+    return request();
+  }, [request]);
+  // A changed request shows loading again before it is sent; compared while rendering, not in the
+  // effect that sends it.
+  const [requested, setRequested] = useState(() => request);
+  if (requested !== request) {
+    setRequested(() => request);
+    setLoad({ state: "loading" });
+  }
   useEffect(() => {
-    void run();
-  }, [run]);
+    void request();
+  }, [request]);
 
   const opened = useRef(form);
   useEffect(() => {

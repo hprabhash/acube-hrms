@@ -147,7 +147,7 @@ describe("StatutoryRules", () => {
       source: { ref: "ESIC notification (example)", tag: "P", alternative: null },
       reason: "The new ceiling",
     });
-    expect((await screen.findByRole("status")).textContent).toContain("Version saved");
+    expect((await screen.findByRole("status", { name: "Version saved" })).textContent).toContain("Version saved");
   });
 
   it("asks for the other reading when sources conflict, and says why the API refused", async () => {

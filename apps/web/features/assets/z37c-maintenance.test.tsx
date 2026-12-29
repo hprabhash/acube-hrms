@@ -74,7 +74,7 @@ describe("The maintenance log (D-27 (7))", () => {
     expect(within(dialog).getByText("Rupees, like 2450 or 2450.50.")).toBeTruthy();
     await userEvent.clear(within(dialog).getByLabelText(/^Cost/));
     await userEvent.click(within(dialog).getByRole("button", { name: "Log it" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Logged the service on LAP-0101.");
+    expect((await screen.findByRole("status", { name: "Maintenance logged" })).textContent).toContain("Logged the service on LAP-0101.");
     expect(calls.find((c) => c.url === "/assets/a1/maintenance")?.body).toEqual({
       performedOn: "2026-12-12",
       kind: "service",
@@ -101,17 +101,17 @@ describe("The maintenance log (D-27 (7))", () => {
       return [500];
     });
     render(<AssetInventory api={api} canManage today="2026-12-12" />);
-    await userEvent.click(await screen.findByRole("button", { name: "Add device" }));
-    const dialog = await screen.findByRole("dialog", { name: "Add device" });
+    await userEvent.click(await screen.findByRole("button", { name: "Add asset" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add asset" });
     await userEvent.type(within(dialog).getByLabelText(/^Tag/), "LAP-0101");
     await userEvent.type(within(dialog).getByLabelText(/^Name/), "Lenovo ThinkPad T14");
     await userEvent.type(within(dialog).getByLabelText(/^Purchase date/), "2024-01-10");
     await userEvent.type(within(dialog).getByLabelText(/^Refresh due/), "2023-01-10");
-    await userEvent.click(within(dialog).getByRole("button", { name: "Add device" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add asset" }));
     expect(within(dialog).getByText("The refresh date is on or after the purchase date.")).toBeTruthy();
     await userEvent.clear(within(dialog).getByLabelText(/^Refresh due/));
     await userEvent.type(within(dialog).getByLabelText(/^Refresh due/), "2028-01-10");
-    await userEvent.click(within(dialog).getByRole("button", { name: "Add device" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add asset" }));
     await screen.findByRole("table", { name: "Devices" }).catch(() => undefined);
     expect(calls.find((c) => c.url === "/assets" && c.method === "POST")?.body).toMatchObject({ refreshOn: "2028-01-10" });
   });

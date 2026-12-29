@@ -5,11 +5,12 @@
 // own, pending review; a documents manager's, verified), Verify and Reject with a note for
 // documents managers, the rejected status with its note, and a "No documents yet" state.
 import { useId, useState } from "react";
-import { Upload } from "lucide-react";
+import { FileQuestion, Upload } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Busy, buttonClass, cardClass, EmptyState, ErrorState, FormDialog, LoadingRows, primaryClass, SelectField, StatusPill } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
-import { failMessage } from "@/lib/api-result";
+import { toasts } from "@/components/app/toast";
+import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import {
   attachDocument,
@@ -18,6 +19,7 @@ import {
   DOCUMENT_TYPES,
   downloadLink,
   listDocuments,
+  listMyDocumentRequests,
   rejectDocument,
   verifyDocument,
   type DocumentScope,
@@ -57,44 +59,41 @@ export function DocumentsPanel({
   putFetch?: typeof fetch;
 }) {
   const [state, reload] = useLoad(() => listDocuments(api, scope), [api, scope.kind, scope.kind === "employee" ? scope.employeeId : ""]);
-  const [message, setMessage] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  // UX-B-013 (00275): on the person's own page, the documents HR asked for and not yet added.
+  const [asked, reloadAsked] = useLoad(
+    () => (scope.kind === "me" ? listMyDocumentRequests(api) : Promise.resolve<Result<never[]>>({ kind: "ok", data: [] })),
+    [api, scope.kind],
+  );
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<EmployeeDocument | null>(null);
 
-  function say(ok: string | null, bad: string | null = null) {
-    setMessage(ok);
-    setProblem(bad);
-  }
 
   async function download(d: EmployeeDocument) {
-    say(null);
     setBusy(`download-${d.id}`);
     const r = await downloadLink(api, d.file.id);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
     // Only an http(s) link is followed (Codex, IMP-120): never a javascript: or data: URL.
     if (r.kind === "ok" && isWebUrl(r.data.url)) return openUrl(r.data.url);
-    say(null, r.kind === "ok" || r.kind === "not_found" ? "This file can't be downloaded. Refresh the page." : failMessage(r));
+    toasts.error({ title: "Couldn't download the file", description: r.kind === "ok" || r.kind === "not_found" ? "This file can't be downloaded. Refresh the page." : failMessage(r) });
   }
 
   async function verify(d: EmployeeDocument) {
     if (scope.kind !== "employee") return;
-    say(null);
     setBusy(`verify-${d.id}`);
     const r = await verifyDocument(api, scope.employeeId, d.id);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") {
-      say(`${documentLabel(d.documentType)} verified.`);
+      toasts.success({ title: "Document verified", description: `${documentLabel(d.documentType)} verified.` });
       return reload();
     }
-    say(null, reviewProblem(r));
+    toasts.error({ title: "Couldn't verify the document", description: reviewProblem(r) });
   }
 
   const upload = canUpload ? (
-    <button type="button" className={primaryClass} onClick={() => (say(null), setUploading(true))}>
+    <button type="button" className={primaryClass} onClick={() => setUploading(true)}>
       <Upload aria-hidden="true" className="size-4" />
       Upload document
     </button>
@@ -108,15 +107,21 @@ export function DocumentsPanel({
         </h2>
         {state.kind === "ok" && state.data.length > 0 && upload}
       </div>
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          {problem}
-        </p>
+      {asked.kind === "ok" && asked.data.length > 0 && (
+        <section aria-labelledby="docs-asked-h" className={cn(cardClass, "border-ac-warning/40 bg-ac-warning-soft px-4 py-3")}>
+          <h3 id="docs-asked-h" className="flex items-center gap-2 text-[13.5px] font-semibold text-ac-fg">
+            <FileQuestion aria-hidden="true" className="size-4 text-ac-warning" />
+            HR asked you to upload
+          </h3>
+          <ul className="mt-1.5 grid gap-1 text-[13px] text-ac-fg">
+            {asked.data.map((r) => (
+              <li key={r.id} className="[overflow-wrap:anywhere]">
+                <span className="font-medium">{documentLabel(r.documentType)}</span>
+                {r.note && <span className="text-ac-muted">{` · ${r.note}`}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {state.kind === "loading" ? (
         <LoadingRows rows={3} label="Loading documents" />
@@ -133,7 +138,6 @@ export function DocumentsPanel({
       ) : (
         <div className={cn(cardClass, "min-w-0 overflow-hidden")}>
           {/* A wide table's sideways scroll, reachable by keyboard (WCAG 2.1.1). */}
-          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
           <div role="region" aria-label="Documents table" tabIndex={0} className="overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
             <table aria-label="Documents" className="w-full min-w-[640px] border-collapse text-[13px]">
               <thead>
@@ -172,7 +176,7 @@ export function DocumentsPanel({
                             </button>
                           )}
                           {scope.kind === "employee" && d.actions.includes("reject") && (
-                            <button type="button" className={buttonClass} aria-label={`Reject ${label}`} disabled={busy !== null} onClick={() => (say(null), setRejecting(d))}>
+                            <button type="button" className={buttonClass} aria-label={`Reject ${label}`} disabled={busy !== null} onClick={() => setRejecting(d)}>
                               Reject
                             </button>
                           )}
@@ -201,8 +205,9 @@ export function DocumentsPanel({
           onDone={(d) => {
             setUploading(false);
             const label = documentLabel(d.documentType);
-            say(d.status === "verified" ? `${label} uploaded and verified.` : `${label} uploaded. HR will review it.`);
+            toasts.success({ title: "Document uploaded", description: d.status === "verified" ? `${label} uploaded and verified.` : `${label} uploaded. HR will review it.` });
             reload();
+            reloadAsked();
           }}
         />
       )}
@@ -213,7 +218,7 @@ export function DocumentsPanel({
           doc={rejecting}
           onClose={() => setRejecting(null)}
           onDone={() => {
-            say(`${documentLabel(rejecting.documentType)} rejected. The employee sees your note.`);
+            toasts.success({ title: "Document rejected", description: `${documentLabel(rejecting.documentType)} rejected. The employee sees your note.` });
             setRejecting(null);
             reload();
           }}

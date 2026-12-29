@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { createApiClient } from "@acube/api-client";
 import { AssetRequests } from "./asset-requests";
-import { AssetInventory, AssetPage } from "./inventory";
+import { AssetInventory, AssetPage, CountedAssetTabs } from "./inventory";
 import { MyAccessories } from "./accessories";
 import { LicenceList, LicencePage, MyLicences } from "./licences";
 import { AssetDueReport } from "./due-report";
@@ -51,6 +51,18 @@ export function AssetInventoryScreen({
       today={today}
     />
   );
+}
+
+// The Assets tabs with their count pills (UX-E-101), for the Software licences page, whose header
+// the server draws: the counts are the asset summary's, read under the page's own permission.
+export function AssetTabsScreen({
+  csrfToken,
+  current,
+}: {
+  csrfToken: string;
+  current: "devices" | "licences";
+}) {
+  return <CountedAssetTabs api={useApi(csrfToken)} current={current} />;
 }
 
 // The asset import and printable labels (Z-37d, D-27 (9), (10)).
@@ -116,11 +128,14 @@ export function AssetScreen({
   assetId,
   canManage,
   today,
+  directory,
 }: {
   csrfToken: string;
   assetId: string;
   canManage: boolean;
   today: string;
+  /** The asset directory's search and category, from the address (UX-E-109). */
+  directory?: { q?: string; category?: string };
 }) {
   return (
     <AssetPage
@@ -128,6 +143,7 @@ export function AssetScreen({
       assetId={assetId}
       canManage={canManage}
       today={today}
+      directory={directory}
     />
   );
 }
@@ -136,16 +152,19 @@ export function AssetRequestsScreen({
   csrfToken,
   canManage,
   myEmployeeId,
+  canExport = false,
 }: {
   csrfToken: string;
   canManage: boolean;
   myEmployeeId: string | null;
+  canExport?: boolean;
 }) {
   return (
     <AssetRequests
       api={useApi(csrfToken)}
       canManage={canManage}
       myEmployeeId={myEmployeeId}
+      canExport={canExport}
     />
   );
 }

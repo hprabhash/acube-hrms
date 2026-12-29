@@ -13,10 +13,7 @@ export default async function AssetInventoryPage() {
     <>
       <AppHeader title="Asset inventory" />
       <PageMain>
-        <PageHeader
-          title="Asset inventory"
-          description="Company devices, who holds them and their warranty. Loss or damage is recorded with a note and handled by HR case by case; nothing is deducted from pay. Licences and maintenance wait for the asset policy."
-        />
+        {/* The header card with its tabs and actions is drawn by the screen (UX-E-100, 101, 103). */}
         {can("assets.view", "assets.manage") ? (
           <AssetInventoryScreen
             csrfToken={session.csrfToken}
@@ -24,7 +21,10 @@ export default async function AssetInventoryPage() {
             today={businessDate(session.organization.timezone)}
           />
         ) : (
-          <NoAccess what="the asset inventory" />
+          <>
+            <PageHeader title="Asset inventory" />
+            <NoAccess what="the asset inventory" />
+          </>
         )}
       </PageMain>
     </>

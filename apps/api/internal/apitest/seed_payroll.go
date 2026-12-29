@@ -299,7 +299,7 @@ func seedDemoLoans(e *Env, asha, priya, lakshmi Session) {
 	decide(ask(priya, map[string]any{"kind": "advance", "principal": "25000.00", "months": 3, "purpose": "Medical expense"}), "approve", nil)
 	decide(ask(lakshmi, map[string]any{"kind": "advance", "principal": "15000.00", "months": 2, "purpose": "Festival shopping"}), "reject",
 		map[string]any{"reason": "An advance is for urgent needs; the festival bonus run covers this."})
-	ask(lakshmi, map[string]any{"kind": "advance", "principal": "15000.00", "months": 4, "purpose": "Home repairs"})
+	ask(lakshmi, map[string]any{"kind": "advance", "principal": "15000.00", "months": 3, "purpose": "Home repairs"})
 }
 
 // demoClaim submits a fictional reimbursement claim through the API (IMP-111) and returns its id.

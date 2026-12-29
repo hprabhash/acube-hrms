@@ -1,8 +1,11 @@
 "use client";
 // Client entry points for attendance; each gets the session's CSRF token.
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { createApiClient } from "@acube/api-client";
 import { AttendanceExport } from "./attendance-export";
+import { AttendanceAdminTabs } from "./admin-tabs";
+import { AttendancePolicyActions } from "./attendance-policy";
+import type { TabLink } from "@/components/app/kit";
 import { OvertimeReport } from "./overtime";
 import { AttendanceCorrections } from "./corrections";
 import { EmployeeAttendance } from "./employee-attendance";
@@ -16,8 +19,30 @@ function useApi(csrfToken?: string) {
   return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
 }
 
-export function MyAttendanceScreen({ csrfToken, today, timeZone }: { csrfToken: string; today: string; timeZone: string }) {
-  return <MyAttendance api={useApi(csrfToken)} today={today} timeZone={timeZone} />;
+/** The HR attendance tabs with the pending corrections' count (D-70, UX-C-031). */
+export function AttendanceAdminTabsScreen({ csrfToken, current, tabs }: { csrfToken: string; current: string; tabs: TabLink[] }) {
+  return <AttendanceAdminTabs api={useApi(csrfToken)} current={current} tabs={tabs} />;
+}
+
+/** The attendance policy's Read policy and Download policy in a header (UX-C-032, D-82). */
+export function AttendancePolicyActionsScreen({ csrfToken }: { csrfToken: string }) {
+  return <AttendancePolicyActions api={useApi(csrfToken)} />;
+}
+
+export function MyAttendanceScreen({
+  csrfToken,
+  today,
+  timeZone,
+  header,
+  canExport = false,
+}: {
+  csrfToken: string;
+  today: string;
+  timeZone: string;
+  header?: { title: string; description?: ReactNode; actions?: ReactNode; tabs?: ReactNode };
+  canExport?: boolean;
+}) {
+  return <MyAttendance api={useApi(csrfToken)} today={today} timeZone={timeZone} header={header} canExport={canExport} />;
 }
 
 export function CorrectionsScreen({ csrfToken }: { csrfToken: string }) {
@@ -40,11 +65,11 @@ export function AttendanceExportScreen({ csrfToken, today }: { csrfToken: string
 }
 
 /** A manager's direct reports' month (Z-32c; D-01, D-22b (8)), and their overtime to approve (Z-32g2). */
-export function TeamAttendanceScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
+export function TeamAttendanceScreen({ csrfToken, today, timeZone }: { csrfToken: string; today: string; timeZone?: string }) {
   const api = useApi(csrfToken);
   return (
     <div className="grid gap-6">
-      <TeamAttendance api={api} today={today} />
+      <TeamAttendance api={api} today={today} timeZone={timeZone} />
       <TeamOvertime api={api} today={today} />
     </div>
   );

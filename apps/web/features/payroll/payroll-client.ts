@@ -220,9 +220,14 @@ export const SETUP_WORDS: Record<string, string> = {
 export const myPayslips = async (api: ApiClient) => list<PayslipSummary>(await call(() => api.GET("/me/payslips")));
 export const myPayslip = (api: ApiClient, lineId: string) =>
   call<Payslip>(() => api.GET("/me/payslips/{lineId}", { params: { path: { lineId } } }));
+/** The caller's salary revisions, newest effective date first (the Overview's annual CTC). */
+export const mySalary = async (api: ApiClient) => list<EmployeeSalary>(await call(() => api.GET("/me/salary")));
 /** The payslip as a PDF, fetched with the session (IMP-100). */
 export const myPayslipPdf = (api: ApiClient, lineId: string) =>
   call<Blob>(() => api.GET("/me/payslips/{lineId}/pdf", { params: { path: { lineId } }, parseAs: "blob" }));
+/** UX-D-006 (D-80 (8)): email the caller a sign-in link to the payslip; never the payslip itself. */
+export const emailMyPayslipLink = (api: ApiClient, lineId: string) =>
+  call<undefined>(() => api.POST("/me/payslips/{lineId}/email", { params: { path: { lineId } } }));
 
 /** Words for the run refusals the contract defines (409 and 403 codes). */
 export function runRefusal(code: string | undefined): string {
@@ -308,6 +313,9 @@ export const myTaxStatement = (api: ApiClient, taxYear?: number) => call<TaxStat
 export const myTaxEstimate = (api: ApiClient, taxYear: number) => call<TaxEstimate>(() => api.GET("/me/tax-declaration/estimate", year(taxYear)));
 export const listDeclarations = (api: ApiClient, taxYear?: number) =>
   call<Schemas["TaxDeclarationList"]>(() => api.GET("/payroll/tax-declarations", year(taxYear)));
+// UX-D-039 (D-80 (7)): remind those whose declaration is not submitted, in the app and by email, once a day.
+export const remindDeclarations = (api: ApiClient, taxYear: number) =>
+  call<Schemas["ReminderResult"]>(() => api.POST("/payroll/tax-declarations/reminders", { body: { taxYear } }));
 export const getDeclaration = (api: ApiClient, employeeId: string, taxYear: number) =>
   call<TaxDeclaration>(() => api.GET("/payroll/tax-declarations/{employeeId}", { params: { path: { employeeId }, query: { taxYear } } }));
 export const changeDeclaration = (api: ApiClient, employeeId: string, taxYear: number, body: Schemas["TaxDeclarationChange"]) =>
@@ -393,3 +401,9 @@ export const settlementStatementPdf = (api: ApiClient, runId: string) =>
 export const myGratuity = (api: ApiClient) => call<Schemas["MyGratuity"]>(() => api.GET("/me/gratuity"));
 export const estimateGratuity = (api: ApiClient, exitDate: string, wages: string | undefined, fixedTerm: boolean) =>
   call<Schemas["GratuityEstimate"]>(() => api.GET("/me/gratuity/estimate", { params: { query: { exitDate, fixedTerm, ...(wages ? { wages } : {}) } } }));
+
+// UX-D-023 (D-80 (11)): HR unlocks an approved month's attendance with a reason, and locks it again.
+export const unlockAttendance = (api: ApiClient, period: string, reason: string) =>
+  call<undefined>(() => api.POST("/attendance/locks/{period}/unlock", { params: { path: { period } }, body: { reason } }));
+export const relockAttendance = (api: ApiClient, period: string) =>
+  call<undefined>(() => api.POST("/attendance/locks/{period}/relock", { params: { path: { period } } }));

@@ -28,6 +28,10 @@ test("Payroll › Settings › Statutory rules", async ({ page }, info) => {
   await main.getByRole("tab", { name: "Professional tax" }).click();
   await panel.getByLabel("State").selectOption("pt:KA");
   await expect(panel.getByRole("heading", { name: "Professional tax, Karnataka" })).toBeVisible();
+  // UX-D-038 (D-80 (10)): the due dates, professional tax per state empty.
+  await main.getByRole("tab", { name: "Due dates" }).click();
+  await expect(panel.getByRole("heading", { name: "Statutory due dates" })).toBeVisible();
+  await expect(panel).toContainText("None set: Karnataka keeps its s.6A rule; other states have no due date");
   await main.getByRole("tab", { name: "Income tax" }).click();
   await expect(panel.getByRole("heading", { name: "Income tax (TDS on salary)" })).toBeVisible();
   await expect(panel).toContainText("New regime: Standard deduction");

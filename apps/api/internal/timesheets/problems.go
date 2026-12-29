@@ -2,10 +2,13 @@ package timesheets
 
 import "net/http"
 
-func (x problem) VisitGetMyTimesheetWeekResponse(w http.ResponseWriter) error      { return x.Write(w) }
-func (x problem) VisitGetTimesheetWeekResponse(w http.ResponseWriter) error        { return x.Write(w) }
-func (x problem) VisitListMyTimesheetWeeksResponse(w http.ResponseWriter) error    { return x.Write(w) }
-func (x problem) VisitListTimesheetWeeksResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitGetMyTimesheetWeekResponse(w http.ResponseWriter) error   { return x.Write(w) }
+func (x problem) VisitGetTimesheetWeekResponse(w http.ResponseWriter) error     { return x.Write(w) }
+func (x problem) VisitListMyTimesheetWeeksResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitListTimesheetWeeksResponse(w http.ResponseWriter) error   { return x.Write(w) }
+func (x problem) VisitGetTimesheetReviewSummaryResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
 func (x problem) VisitListMyTimesheetProjectsResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitGetMyProjectHoursResponse(w http.ResponseWriter) error       { return x.Write(w) }
 func (x problem) VisitAddTimesheetEntryResponse(w http.ResponseWriter) error       { return x.Write(w) }
@@ -21,3 +24,4 @@ func (x problem) VisitListProjectTimesheetEntriesResponse(w http.ResponseWriter)
 	return x.Write(w)
 }
 func (x problem) VisitExportTimesheetHoursResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitExportMyProjectHoursResponse(w http.ResponseWriter) error { return x.Write(w) }

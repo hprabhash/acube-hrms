@@ -56,6 +56,15 @@ func (s *dayShift) works(d time.Time) bool {
 // readShiftDays is each day's shift from the assignment or the branch default; days without
 // one are absent.
 func readShiftDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, from, to time.Time) (map[string]*dayShift, error) {
+	if b := batchOf(ctx); b.has(employee, from, to) {
+		out := map[string]*dayShift{}
+		for k, r := range b.shifts[empMonth{employee, from}] {
+			if r.shift != nil {
+				out[k] = r.shift
+			}
+		}
+		return out, nil
+	}
 	rows, err := tx.Query(ctx, `SELECT work_date, shift_id, name, kind, (extract(epoch FROM start_time) / 60)::int, (extract(epoch FROM end_time) / 60)::int,
 		break_minutes, weekdays::int[], (extract(epoch FROM core_start) / 60)::int, net_minutes, from_assignment, daily_cap_minutes, cap_source
 		FROM app.employee_shift_days($1, $2, $3) WHERE shift_id IS NOT NULL`, employee, from, to)
@@ -83,11 +92,19 @@ func readShiftDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, f
 }
 
 func companyZone(ctx context.Context, tx db.Tx) (*time.Location, error) {
+	m := memoOf(ctx)
+	if m != nil && m.zone != nil {
+		return m.zone, nil
+	}
 	var tz string
 	if err := tx.QueryRow(ctx, `SELECT timezone FROM tenants WHERE id = app.current_tenant_id()`).Scan(&tz); err != nil {
 		return nil, err
 	}
-	return time.LoadLocation(tz)
+	loc, err := time.LoadLocation(tz)
+	if err == nil && m != nil {
+		m.zone = loc
+	}
+	return loc, err
 }
 
 // Defaults of the flags for HR when a version predates them (IMP-156; owner decision 2026-12-16
@@ -164,6 +181,17 @@ func (g rulesOn) on(d time.Time) dayRules {
 }
 
 func attendanceRules(ctx context.Context, tx db.Tx) (rulesOn, error) {
+	if m := memoOf(ctx); m != nil && m.rules != nil {
+		return *m.rules, nil
+	}
+	g, err := readAttendanceRules(ctx, tx)
+	if m := memoOf(ctx); err == nil && m != nil {
+		m.rules = &g
+	}
+	return g, err
+}
+
+func readAttendanceRules(ctx context.Context, tx db.Tx) (rulesOn, error) {
 	var g rulesOn
 	if err := tx.QueryRow(ctx, `SELECT coalesce(s.grace_minutes, 15), coalesce(s.half_day_minutes, $1), coalesce(s.absent_flag_enabled, $2),
 		coalesce(s.early_leave_minutes, $3), coalesce(s.missed_checkout_flag_days, $4), coalesce(s.overtime_weekly_minutes, $5)

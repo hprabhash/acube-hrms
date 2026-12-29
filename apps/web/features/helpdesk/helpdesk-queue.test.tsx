@@ -111,7 +111,7 @@ describe("HelpdeskQueue", () => {
     const actions = await within(sheet).findByRole("group", { name: "Actions" });
     expect(within(actions).getAllByRole("button").map((b) => b.textContent)).toEqual(["Assign to me", "Ask requester", "Add a reply", "Resolve"]);
     await userEvent.click(within(actions).getByRole("button", { name: "Assign to me" }));
-    expect(await within(sheet).findByRole("status", { name: "Assigned to you" })).toBeTruthy();
+    expect(await screen.findByRole("status", { name: "Assigned to you" })).toBeTruthy();
     expect(calls.filter((c) => c.method === "POST").map((c) => c.url)).toEqual(["/tickets/q1/assign"]);
     expect(within(sheet).getByText("In progress")).toBeTruthy();
     // Focus leaves the removed button for the next action.
@@ -135,7 +135,7 @@ describe("HelpdeskQueue", () => {
     expect(within(ask).getByText("Question is required.")).toBeTruthy();
     await userEvent.type(within(ask).getByRole("textbox", { name: /^Question/ }), "Which model do they need?");
     await userEvent.click(within(ask).getByRole("button", { name: "Ask" }));
-    const said = await within(sheet).findByRole("status", { name: "Asked Tara for details" });
+    const said = await screen.findByRole("status", { name: "Asked Tara for details" });
     expect(said.textContent).toContain("Tara gets a notification.");
     expect(calls.find((c) => c.url === "/tickets/q1/ask")?.body).toEqual({ message: "Which model do they need?" });
     expect(within(sheet).getByText("Waiting on requester")).toBeTruthy();
@@ -157,7 +157,7 @@ describe("HelpdeskQueue", () => {
     const form = screen.getByRole("dialog", { name: "Resolve HD-2026-0011" });
     await userEvent.type(within(form).getByRole("textbox", { name: /^Resolution note/ }), "Card re-encoded at reception.");
     await userEvent.click(within(form).getByRole("button", { name: "Resolve ticket" }));
-    const said = await within(sheet).findByRole("status", { name: "Resolved" });
+    const said = await screen.findByRole("status", { name: "Resolved" });
     expect(said.textContent).toContain("Priya Venkatesh can reopen it until 22 Dec 2026, 11:30.");
     expect(calls.find((c) => c.url === "/tickets/q2/resolve")?.body).toEqual({ note: "Card re-encoded at reception." });
     await waitFor(() => expect(document.activeElement).toBe(within(sheet).getByRole("button", { name: "Reopen" })));
@@ -171,7 +171,7 @@ describe("HelpdeskQueue", () => {
     const sheet = await screen.findByRole("dialog", { name: "Access card not working at gate 2" });
     await userEvent.click(await within(sheet).findByRole("button", { name: "Resolve" }));
     await userEvent.click(within(screen.getByRole("dialog", { name: "Resolve HD-2026-0011" })).getByRole("button", { name: "Resolve ticket" }));
-    expect(await within(sheet).findByRole("status", { name: "Resolved" })).toBeTruthy();
+    expect(await screen.findByRole("status", { name: "Resolved" })).toBeTruthy();
     expect(calls.find((c) => c.url === "/tickets/q2/resolve")?.body).toEqual({});
   });
 
@@ -203,6 +203,95 @@ describe("HelpdeskQueue", () => {
     const history = within(sheet).getByRole("list", { name: "History" });
     expect(within(history).getAllByRole("listitem").map((li) => li.querySelector("b")?.textContent)).toEqual(["Raised by Tara T", "Picked up by Irfan IT", "Irfan IT asked the requester a question"]);
     expect(within(history).getAllByText("28 Nov 2026, 11:30")).toHaveLength(1);
+  });
+
+  it("shows no action of the ticket it moved away from while the next one loads", async () => {
+    // The sheet stays mounted on Next, and a load keeps its last answer until the new one arrives:
+    // the first ticket's subject and "Assign to me" must not stay up in the second ticket's place.
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    const base = fake();
+    const { api, calls } = routedApi(async (c) => {
+      if (c.method === "GET" && c.url === "/tickets/q2") await held;
+      const r = await base.api.GET(c.url as never, {} as never);
+      return [r.response.status, r.data ?? r.error] as Reply;
+    });
+    show(api);
+    await userEvent.click(await screen.findByRole("button", { name: "Open HD-2026-0010" }));
+    const sheet = await screen.findByRole("dialog", { name: "New joiner laptop for Rahul Menon" });
+    await within(sheet).findByRole("button", { name: "Assign to me" });
+    await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    await waitFor(() => expect(calls.some((c) => c.url === "/tickets/q2")).toBe(true));
+    expect(screen.queryByRole("button", { name: "Assign to me" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "New joiner laptop for Rahul Menon" })).toBeNull();
+    expect(screen.getByRole("status", { name: "Loading the ticket" })).toBeTruthy();
+    release();
+    const next = await screen.findByRole("dialog", { name: "Access card not working at gate 2" });
+    expect(within(next).queryByRole("button", { name: "Assign to me" })).toBeNull();
+    expect(within(next).getByRole("button", { name: "Resolve" })).toBeTruthy();
+  });
+
+  it("keeps the ticket now open when an action on the one just left answers late", async () => {
+    // "Assign to me" is still running when Next is pressed. Its answer is said and the list is read
+    // again, but the sheet neither reads the first ticket again nor waits on it.
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    const q1 = QUEUE[0]!;
+    const taken = detail({ ...q1, status: "in_progress", assignee: IRFAN }, { viewerRole: "handler", actions: ["ask", "reply", "resolve"] });
+    const base = fake();
+    const { api, calls } = routedApi(async (c) => {
+      if (c.url === "/tickets/q1/assign") {
+        await held;
+        return [200, taken];
+      }
+      const r = await base.api.GET(c.url as never, {} as never);
+      return [r.response.status, r.data ?? r.error] as Reply;
+    });
+    show(api);
+    await userEvent.click(await screen.findByRole("button", { name: "Open HD-2026-0010" }));
+    const sheet = await screen.findByRole("dialog", { name: "New joiner laptop for Rahul Menon" });
+    await userEvent.click(await within(sheet).findByRole("button", { name: "Assign to me" }));
+    await userEvent.click(within(sheet).getByRole("button", { name: "Next Access card not working at gate 2" }));
+    const next = await screen.findByRole("dialog", { name: "Access card not working at gate 2" });
+    const nextButton = within(next).getByRole("button", { name: "Next Jira access for the claims portal" });
+    nextButton.focus();
+    const queueReads = () => calls.filter((c) => c.url === "/helpdesk/queue").length;
+    const before = queueReads();
+    release();
+    expect(await screen.findByRole("status", { name: "Assigned to you" })).toBeTruthy();
+    await waitFor(() => expect(queueReads()).toBe(before + 1));
+    await waitFor(() => expect(within(next).getByRole<HTMLButtonElement>("button", { name: "Resolve" }).disabled).toBe(false));
+    expect(screen.getByRole("dialog", { name: "Access card not working at gate 2" })).toBeTruthy();
+    expect(screen.queryByRole("status", { name: "Loading the ticket" })).toBeNull();
+    expect(calls.filter((c) => c.method === "GET" && c.url === "/tickets/q1")).toHaveLength(1);
+    expect(document.activeElement).toBe(nextButton);
+  });
+
+  it("names the ticket just left in a toast when an action on it is refused late, with Open back to it (D-74)", async () => {
+    // "Assign to me" is refused after Next was pressed: the refusal is about the first ticket, so it
+    // is not drawn in the second ticket's pane but said in an error toast that names it.
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    const base = fake();
+    const { api } = routedApi(async (c) => {
+      if (c.url === "/tickets/q1/assign") {
+        await held;
+        return [409, { status: 409, code: "ticket_changed", title: "Conflict" }];
+      }
+      const r = await base.api.GET(c.url as never, {} as never);
+      return [r.response.status, r.data ?? r.error] as Reply;
+    });
+    show(api);
+    await userEvent.click(await screen.findByRole("button", { name: "Open HD-2026-0010" }));
+    const sheet = await screen.findByRole("dialog", { name: "New joiner laptop for Rahul Menon" });
+    await userEvent.click(await within(sheet).findByRole("button", { name: "Assign to me" }));
+    await userEvent.click(within(sheet).getByRole("button", { name: "Next Access card not working at gate 2" }));
+    const next = await screen.findByRole("dialog", { name: "Access card not working at gate 2" });
+    release();
+    const toast = await screen.findByRole("alert", { name: "Couldn't assign HD-2026-0010" });
+    expect(within(next).queryByRole("alert")).toBeNull();
+    await userEvent.click(within(toast).getByRole("button", { name: "Open" }));
+    expect(await screen.findByRole("dialog", { name: "New joiner laptop for Rahul Menon" })).toBeTruthy();
   });
 
   it("fails with a retry", async () => {

@@ -8,7 +8,7 @@ import { routedApi, type Call } from "@/lib/fake-api";
 import { axeViolations } from "@/test/axe";
 import { PayrollRunPage } from "./run";
 import { PayrollRuns } from "./runs";
-import { MyPayroll, MyPayslip } from "./payslips";
+import { MyPayroll } from "./payslips";
 import { runRefusal } from "./payroll-client";
 
 const push = vi.fn();
@@ -272,6 +272,12 @@ describe("PayrollRunPage", () => {
     await userEvent.type(screen.getByLabelText("Find an employee"), "ravi");
     expect(screen.queryByRole("button", { name: /^Asha A.*open pay$/ })).toBeNull();
     await userEvent.clear(screen.getByLabelText("Find an employee"));
+    await userEvent.type(screen.getByLabelText("Find an employee"), "zzz");
+    // UX-B-049: said where the rows would be, as a status, not as a second card with an icon.
+    expect(screen.getByText("No one matches").closest('[role="status"]')).not.toBeNull();
+    expect(screen.getByRole("region", { name: "Employees in this run" }).contains(screen.getByText("No one matches"))).toBe(true);
+    expect(document.querySelector(".lucide-inbox")).toBeNull();
+    await userEvent.clear(screen.getByLabelText("Find an employee"));
     await userEvent.click(screen.getByRole("button", { name: /^Asha A.*open pay$/ }));
     const dialog = await screen.findByRole("dialog");
     expect(await within(dialog).findByRole("rowheader", { name: "Basic" })).toBeTruthy();
@@ -455,22 +461,87 @@ const slip = (period: string, over: Record<string, unknown> = {}) => ({
 });
 
 describe("MyPayroll", () => {
-  it("shows the latest net pay, tax this year, the trend and every payslip", async () => {
-    const { api: client } = routedApi(() => [200, { data: [slip("2026-11"), slip("2026-10", { net: "109800.00" }), slip("2026-03")] }]);
-    const { container } = render(<MyPayroll api={client} />);
+  // UX-D-001: every payslip is listed in the Payslips tab's library (payslips.test.tsx), not here.
+  // UX-D-015 to UX-D-020 (Payslips.dc.html L1180-1218): the latest pay with the credited account and
+  // the take-home bar, tax paid of the year's tax from the tax statement, four KPIs of the tax year,
+  // the trend and the to-do list, each card from its own read.
+  const statement = { taxYear: 2026, netTax: "60000.00", taxDeducted: "24000.00", monthsLeft: 4, perMonth: "9000.00", regime: "new", regimeDeclared: true };
+  const overviewApi = (over: (url: string) => [number, unknown?] | undefined = () => undefined) =>
+    routedApi((c) => {
+      const o = over(c.url);
+      if (o) return o;
+      if (c.url === "/me/payslips") return [200, { data: [slip("2026-11"), slip("2026-10", { net: "109800.00" }), slip("2026-03")] }];
+      if (c.url === "/me/payslips/p-2026-11") return [200, { ...slip("2026-11"), bankAccount: "••••4417" }];
+      if (c.url.startsWith("/me/tax-statement")) return [200, statement];
+      if (c.url === "/me/salary") return [200, { data: [{ effectiveFrom: "2027-04-01", annualCtc: "1500000.00" }, { effectiveFrom: "2026-04-01", annualCtc: "1200000.00" }] }];
+      if (c.url.startsWith("/me/tax-declaration"))
+        return [200, { status: "submitted", submittedAt: "2026-04-30T10:00:00Z", editable: true, taxYear: 2026, values: { regime: "old" } }];
+      if (c.url.startsWith("/me/tax-proofs"))
+        return [200, { regime: "old", proofsDue: "2027-01-15", items: [{ section: "c80", item: null, declared: "150000.00", proof: null }, { section: "hra", item: null, declared: "0.00", proof: null }] }];
+      return [404];
+    });
+
+  it("shows the latest net pay, tax this year, the year's KPIs, the trend and the to-do list", async () => {
+    const { api: client } = overviewApi();
+    const { container } = render(<MyPayroll api={client} today="2026-12-20" />);
     expect(await screen.findByText("November 2026 · net pay")).toBeTruthy();
-    expect((screen.getByRole("link", { name: "View payslip" })).getAttribute("href")).toBe("/me/payroll/p-2026-11");
-    expect(within(screen.getByRole("region", { name: "Latest payslip" })).getByRole("button", { name: "Download PDF" })).toBeTruthy();
-    expect(screen.getByText("Tax year 2026–27")).toBeTruthy();
-    expect(screen.getByText("₹24,000")).toBeTruthy();
-    expect(screen.getByText(/over 2 months/)).toBeTruthy();
+    const latest = screen.getByRole("region", { name: "Latest payslip" });
+    expect(within(latest).getByRole("link", { name: "View payslip" }).getAttribute("href")).toBe("/me/payroll/p-2026-11");
+    expect(within(latest).getByRole("button", { name: "Download PDF" })).toBeTruthy();
+    expect(await within(latest).findByText("Credited 28 Nov 2026 to account ••••4417")).toBeTruthy();
+    expect(within(latest).getByRole("img", { name: "Gross ₹1,00,000: take-home ₹84,800, deductions ₹15,200" })).toBeTruthy();
+
+    const tax = screen.getByRole("region", { name: "Tax this year" });
+    expect(within(tax).getByText("Tax year 2026–27")).toBeTruthy();
+    expect(await within(tax).findByRole("img", { name: "Tax paid 40 percent" })).toBeTruthy();
+    expect(within(tax).getByText("₹60,000")).toBeTruthy();
+    expect(within(tax).getByText(/4 months left/)).toBeTruthy();
+    expect(within(tax).getByText("New regime")).toBeTruthy();
+    expect(within(tax).getByRole("link", { name: "See tax statement" }).getAttribute("href")).toBe("/me/payroll?tab=stmt");
+
+    // Sums of the tax year's two payslips (March is the year before).
+    const kpis = screen.getByRole("region", { name: "This tax year so far" });
+    expect(within(kpis).getByText("₹2,00,000")).toBeTruthy();
+    expect(within(kpis).getByText("₹1,94,600")).toBeTruthy();
+    expect(within(kpis).getByText("₹24,000")).toBeTruthy();
+    expect(within(kpis).getByText("2 of 12 months")).toBeTruthy();
+    // The salary in force today, not the revision still to come.
+    expect(await within(kpis).findByText("₹12,00,000")).toBeTruthy();
+
     expect(within(screen.getByRole("list", { name: "Net pay by month" })).getAllByRole("listitem")).toHaveLength(2);
-    expect(screen.getByRole("link", { name: "March 2026" })).toBeTruthy();
+
+    const todo = screen.getByRole("region", { name: "To do this year" });
+    expect(await within(todo).findByText("Tax regime chosen")).toBeTruthy();
+    expect(within(todo).getByText("Old regime · submitted 30 Apr 2026")).toBeTruthy();
+    expect(within(todo).getByText("0 of 1 submitted · due 15 Jan 2027")).toBeTruthy();
+    expect(within(todo).getByRole("link", { name: "Upload: Submit investment proofs" }).getAttribute("href")).toBe("/me/payroll?tab=proofs");
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  // UX-D-020 (D-81 (4)): the year just ended's Form 16, to download once payroll issues it.
+  it("lists last year's Form 16: waiting, then ready to download", async () => {
+    const cert = { id: "c1", taxYear: 2025, form: "form16", part: "A", issuedAt: "2026-06-10T05:31:00Z",
+      file: { id: "f1", purpose: "tax_certificate", originalName: "A.pdf", contentType: "application/pdf", sizeBytes: 1, status: "ready", createdAt: "2026-06-10T05:30:00Z" } };
+    const first = render(<MyPayroll api={overviewApi((url) => (url === "/me/tax-certificates" ? [200, { data: [] }] : undefined)).api} today="2026-12-20" />);
+    const waiting = await within(await screen.findByRole("region", { name: "To do this year" })).findByText("Form 16 for 2025-26");
+    expect(waiting.parentElement!.textContent).toContain("Not issued yet · you'll be told when it's ready");
+    first.unmount();
+    render(<MyPayroll api={overviewApi((url) => (url === "/me/tax-certificates" ? [200, { data: [cert] }] : undefined)).api} today="2026-12-20" />);
+    const todo = await screen.findByRole("region", { name: "To do this year" });
+    expect(await within(todo).findByText("Form 16 for 2025-26")).toBeTruthy();
+    expect(within(todo).getByRole("link", { name: "Download: Form 16 for 2025-26" }).getAttribute("href")).toBe("/me/payroll?tab=f16");
+  });
+
+  it("keeps the payslips when the year's tax and the to-do list can't be read", async () => {
+    const { api: client } = overviewApi((url) => (url === "/me/payslips" ? undefined : url.startsWith("/me/payslips/") ? undefined : [500]));
+    render(<MyPayroll api={client} />);
+    expect(await screen.findByText("November 2026 · net pay")).toBeTruthy();
+    expect(await screen.findByText(/The year's tax can't be shown now/)).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "To do this year" })).queryByText("Tax regime chosen")).toBeNull();
+  });
+
   it("marks a held salary", async () => {
-    const { api: client } = routedApi(() => [200, { data: [slip("2026-11", { held: true })] }]);
+    const { api: client } = routedApi((c) => (c.url === "/me/payslips" ? [200, { data: [slip("2026-11", { held: true })] }] : [404]));
     render(<MyPayroll api={client} />);
     expect(await screen.findByText("On hold: not paid to your bank. Ask payroll why.")).toBeTruthy();
   });
@@ -484,84 +555,4 @@ describe("MyPayroll", () => {
   });
 });
 
-describe("MyPayslip", () => {
-  it("shows every earning and deduction, and prints", async () => {
-    const print = vi.spyOn(window, "print").mockImplementation(() => {});
-    const { api: client } = routedApi(() => [
-      200,
-      {
-        lineId: "p1",
-        period: "2026-11",
-        payDate: "2026-11-30",
-        employee: asha,
-        pan: "•••••3412K",
-        branch: "Head office",
-        periodDays: 30,
-        paidDays: 28,
-        lopDays: 2,
-        gross: "98333.00",
-        deductions: "3200.00",
-        net: "95133.00",
-        tds: "0.00",
-        held: false,
-        taxable: "98333.00",
-        projectedTaxable: "1180000.00",
-        items: [
-          { componentId: "c1", code: "BASIC", name: "Basic", kind: "earning", value: "40000.00" },
-          { componentId: null, code: "PT", name: "Professional tax", kind: "deduction", value: "200.00" },
-        ],
-        employer: { epf: "917.00", eps: "2083.00", edli: "125.00", esi: "0.00", lwf: "0.00" },
-        issuer: { legalName: "Fictional Example Technologies Private Limited", registeredAddress: "No. 1, Example Road\nBengaluru 560038", pan: "AAACF1234E", tan: null, gstin: null, epfEstablishmentCode: null, esiEmployerCode: null, ptRegistration: null, lwfRegistration: null, shopsActRegistration: null },
-      },
-    ]);
-    const { container } = render(<MyPayslip api={client} lineId="p1" organization="Acube Technologies" />);
-    expect(await screen.findByRole("heading", { name: "Payslip for November 2026" })).toBeTruthy();
-    expect(screen.getByText("28 of 30 (2 loss of pay)")).toBeTruthy();
-    expect(screen.getByText("•••••3412K")).toBeTruthy();
-    expect(screen.getByRole("rowheader", { name: "Professional tax" })).toBeTruthy();
-    expect(screen.getByText("₹95,133")).toBeTruthy();
-    // IMP-175: the employer details as issued, "Not set" for what is not entered.
-    const employer = screen.getByRole("region", { name: "Employer details" });
-    expect(within(employer).getByText("Fictional Example Technologies Private Limited")).toBeTruthy();
-    expect(within(employer).getAllByText("Not set")).toHaveLength(7);
-    expect(await axeViolations(container)).toEqual([]);
-    await userEvent.click(screen.getByRole("button", { name: "Print" }));
-    expect(print).toHaveBeenCalled();
-  });
-
-  it("says when the payslip is not the caller's or not paid yet", async () => {
-    render(<MyPayslip api={routedApi(() => [404]).api} lineId="p9" organization="Acube" />);
-    expect(await screen.findByText("Payslip not found")).toBeTruthy();
-  });
-
-  // IMP-100: Download PDF fetches the file with the session and saves it under the payslip's
-  // name; a failure says so and the button can be used again.
-  it("downloads the payslip as a PDF, and says when it can't", async () => {
-    const slip = {
-      lineId: "p1", period: "2026-11", payDate: "2026-11-30", employee: asha, pan: null, branch: null, periodDays: 30, paidDays: 30, lopDays: 0,
-      gross: "1000.00", deductions: "0.00", net: "1000.00", tds: "0.00", held: false, taxable: "1000.00", projectedTaxable: "12000.00",
-      items: [], employer: { epf: "0.00", eps: "0.00", edli: "0.00", esi: "0.00", lwf: "0.00" }, kind: "regular", label: null,
-      issuer: { legalName: null, registeredAddress: null, pan: null, tan: null, gstin: null, epfEstablishmentCode: null, esiEmployerCode: null, ptRegistration: null, lwfRegistration: null, shopsActRegistration: null },
-    };
-    let fail = false;
-    const { api: client, calls } = routedApi((c) => (c.url.endsWith("/pdf") ? (fail ? [500] : [200, "%PDF-1.4"]) : [200, slip]));
-    const created = vi.fn((_: Blob) => "blob:payslip");
-    const revoke = vi.fn();
-    Object.assign(URL, { createObjectURL: created, revokeObjectURL: revoke });
-    const clicks: string[] = [];
-    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
-      clicks.push(this.download);
-    });
-    render(<MyPayslip api={client} lineId="p1" organization="Acube" />);
-    await userEvent.click(await screen.findByRole("button", { name: "Download PDF" }));
-    await vi.waitFor(() => expect(clicks).toEqual(["Payslip_2026-11.pdf"]));
-    expect(calls.some((c) => c.url === "/me/payslips/p1/pdf" && c.method === "GET")).toBe(true);
-    expect(created.mock.calls[0]![0]).toBeInstanceOf(Blob);
-
-    fail = true;
-    await userEvent.click(screen.getByRole("button", { name: "Download PDF" }));
-    expect((await screen.findByRole("alert")).textContent).toMatch(/couldn't download the PDF/i);
-    expect((screen.getByRole("button", { name: "Download PDF" }) as HTMLButtonElement).disabled).toBe(false);
-    click.mockRestore();
-  });
-});
+// One payslip in full (UX-D-001 to UX-D-007) is tested with the Payslips tab in payslips.test.tsx.

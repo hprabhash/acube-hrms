@@ -152,20 +152,29 @@ describe("TaxDeclarations", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  // UX-D-035: the KPIs sit in the page header card, under the title.
+  it("draws the KPIs inside the page header card", async () => {
+    render(<TaxDeclarations api={api().api} {...props} />);
+    const title = await screen.findByRole("heading", { level: 1, name: "Tax declarations" });
+    const card = title.closest("div.rounded-\\[14px\\]") as HTMLElement;
+    expect(within(card).getByRole("region", { name: "Declarations at a glance" })).toBeTruthy();
+  });
+
   it("filters by status, search and regime", async () => {
     render(<TaxDeclarations api={api().api} {...props} />);
     await screen.findByRole("rowheader", { name: /Asha A/ });
-    const tabs = screen.getByRole("tablist", { name: "Declaration status" });
+    // UX-F-023: the status segment is a filter (no panels), so a radio group, not tabs.
+    const tabs = screen.getByRole("radiogroup", { name: "Declaration status" });
     expect(
       within(tabs)
-        .getAllByRole("tab")
+        .getAllByRole("radio")
         .map((t) => t.textContent),
     ).toEqual(["All3", "Submitted1", "Draft1", "Not started1"]);
-    await userEvent.click(within(tabs).getByRole("tab", { name: /Draft/ }));
+    await userEvent.click(within(tabs).getByRole("radio", { name: /Draft/ }));
     expect(screen.getAllByRole("rowheader").map((r) => r.textContent)).toEqual([
       expect.stringContaining("Priya P"),
     ]);
-    await userEvent.click(within(tabs).getByRole("tab", { name: /All/ }));
+    await userEvent.click(within(tabs).getByRole("radio", { name: /All/ }));
     await userEvent.type(
       screen.getByRole("searchbox", { name: "Search employees" }),
       "000003",
@@ -176,16 +185,37 @@ describe("TaxDeclarations", () => {
     await userEvent.clear(
       screen.getByRole("searchbox", { name: "Search employees" }),
     );
-    await userEvent.selectOptions(screen.getByLabelText("Regime"), "old");
+    // UX-D-036: the regime filter is the kit's Filter menu.
+    const pickRegime = async (name: RegExp) => {
+      await userEvent.click(screen.getByRole("button", { name: /^Filter/ }));
+      await userEvent.click(await screen.findByRole("menuitem", { name: /Regime/ }));
+      await userEvent.click(await screen.findByRole("menuitemcheckbox", { name }));
+      await userEvent.keyboard("{Escape}");
+    };
+    await pickRegime(/Old regime/);
     expect(screen.getAllByRole("rowheader").map((r) => r.textContent)).toEqual([
       expect.stringContaining("Asha A"),
     ]);
-    await userEvent.selectOptions(screen.getByLabelText("Regime"), "new");
+    await pickRegime(/Old regime/);
+    await pickRegime(/New regime/);
     await userEvent.type(
       screen.getByRole("searchbox", { name: "Search employees" }),
       "nobody",
     );
     expect(screen.getByText("No declarations match.")).toBeTruthy();
+  });
+
+  it("sorts the declarations loaded by the field picked, the API's employee code first (UX-D-036)", async () => {
+    render(<TaxDeclarations api={api().api} {...props} />);
+    await screen.findByRole("rowheader", { name: /Asha A/ });
+    const names = () => screen.getAllByRole("rowheader").map((r) => r.textContent?.match(/^[A-Za-z]+ [A-Z]/)?.[0]);
+    const before = names();
+    await userEvent.click(screen.getByRole("button", { name: "Sort: Employee code, ascending" }));
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "Name" }));
+    expect(names()).toEqual([...before].sort());
+    await userEvent.click(screen.getByRole("button", { name: "Sort: Name, ascending" }));
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "Descending" }));
+    expect(names()).toEqual([...before].sort().reverse());
   });
 
   it("opens a declaration in a sheet, read-only, and moves to the next", async () => {
@@ -285,7 +315,7 @@ describe("TaxDeclarations", () => {
       reason: "Proof shows a higher PPF deposit",
     });
     expect(body.values.section80C.ppf).toBe("60000.00");
-    expect((await screen.findByRole("status")).textContent).toContain(
+    expect((await screen.findByRole("status", { name: "Declaration submitted" })).textContent).toContain(
       "Asha A's declaration changed and submitted.",
     );
     expect(
@@ -420,5 +450,21 @@ describe("TaxDeclarations", () => {
     expect(
       await screen.findByText("Nobody is employed in Tax Year 2026–27"),
     ).toBeTruthy();
+  });
+});
+
+// D-75 (UX-D-039): Export for TDS, the year on screen, for holders of payroll.declarations.export only.
+describe("TaxDeclarations export", () => {
+  it("exports the tax year on screen for a holder, and shows no Export to anyone else", async () => {
+    const user = userEvent.setup();
+    const f = api();
+    const { unmount } = render(<TaxDeclarations api={f.api} {...props} />);
+    await screen.findByRole("rowheader", { name: /Asha A/ });
+    expect(screen.queryByRole("button", { name: "Export for TDS" })).toBeNull();
+    unmount();
+    render(<TaxDeclarations api={f.api} {...props} canExport />);
+    await screen.findByRole("rowheader", { name: /Asha A/ });
+    await user.click(screen.getByRole("button", { name: "Export for TDS" }));
+    await waitFor(() => expect(f.calls.find((c) => c.url === "/payroll/tax-declarations/exports")?.body).toEqual({ taxYear: 2026 }));
   });
 });

@@ -18,7 +18,9 @@ for (const [who, token, twoStep] of [
     await signInAs(page, token);
     await page.goto("/me/profile/security");
     const main = page.getByRole("main");
-    await expect(main.getByRole("heading", { name: "My profile" })).toBeVisible();
+    // The hero names the person in the page's h1 (UX-B-020); "My profile" is the top bar's title.
+    await expect(main.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await expect(main.getByRole("navigation", { name: "Profile sections" }).getByRole("link", { name: "Security" })).toHaveAttribute("aria-current", "page");
     await expect(main.getByText("Safari on iPhone")).toBeVisible();
     await expect(main.getByText("Trusted browser 1")).toBeVisible();
     const twoStepCard = main.getByRole("region", { name: "Two-step verification" });

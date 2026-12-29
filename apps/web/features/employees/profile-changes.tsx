@@ -12,10 +12,9 @@
 //   (audited by the API), then Approve or Reject. Fictional data only in tests; no Aadhaar.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { Lock } from "lucide-react";
+import { Lock, Check } from "lucide-react";
 import {
   Busy,
-  EmptyState,
   ErrorState,
   FormDialog,
   LoadingRows,
@@ -102,13 +101,13 @@ const CONTACT_FIELDS: {
   { key: "emergencyContactPhone", type: "tel", max: 20 },
 ];
 
-function Rows({ rows }: { rows: [string, ReactNode][] }) {
+function Rows({ rows, empty }: { rows: [string, ReactNode][]; /** What a missing value says. */ empty: string }) {
   return (
-    <dl className="grid grid-cols-1 gap-x-6 gap-y-4 px-5 py-5 sm:grid-cols-2">
+    <dl className="grid grid-cols-1 gap-x-6 gap-y-4 px-5 py-5 sm:grid-cols-2 xl:grid-cols-3">
       {rows.map(([k, v]) => (
         <div key={k} className="grid min-w-0 grid-cols-1 gap-0.5">
           <dt className="text-[12px] text-ac-muted">{k}</dt>
-          <dd className="text-[14px] break-words text-ac-fg">{v}</dd>
+          <dd className={cn("text-[14px] break-words", v === "—" ? "text-ac-muted" : "text-ac-fg")}>{v === "—" ? empty : v}</dd>
         </div>
       ))}
     </dl>
@@ -128,7 +127,7 @@ function SectionHead({
 }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-ac-border px-5 py-4">
-      <div className="grid min-w-0 gap-0.5">
+      <div className="grid min-w-0 flex-1 basis-[220px] gap-0.5">
         <h3 id={id} className="text-[15px] font-semibold text-ac-fg">
           {title}
         </h3>
@@ -187,6 +186,7 @@ export function ContactCard({
         }
       />
       <Rows
+        empty="Not added yet"
         rows={[
           ["Preferred name", dash(profile.employee?.preferredName)],
           ["Mobile", dash(c?.mobilePhone)],
@@ -370,7 +370,7 @@ export function HrOwnedCard({
           </button>
         }
       />
-      {rows.length > 0 && <Rows rows={rows} />}
+      {rows.length > 0 && <Rows rows={rows} empty="Not on record" />}
       <p className="border-t border-ac-border px-5 py-3 text-[12px] text-ac-muted">
         {`Also held by HR: ${owned
           .filter((f) => value[f] === undefined)
@@ -392,7 +392,9 @@ export function HrOwnedCard({
   );
 }
 
-function AskHrDialog({
+/** Asking HR to change a field HR holds. The Held by HR card and the hero's "Request a change"
+ * (UX-B-022) both open it. */
+export function AskHrDialog({
   api,
   fields,
   onClose,
@@ -982,11 +984,7 @@ export function RequestHistory({
           <ErrorState message={failMessage(state)} onRetry={retry} />
         </div>
       ) : state.data.length === 0 ? (
-        <div className="p-5">
-          <EmptyState title="No change requests yet">
-            A bank account or PAN change you send for approval is listed here.
-          </EmptyState>
-        </div>
+        <p className="px-5 py-4 text-[13px] text-ac-muted">No change requests yet. A bank account or PAN change you send for approval is listed here.</p>
       ) : (
         <ScrollRegion label="My change requests, scrollable">
           <table
@@ -1342,7 +1340,7 @@ export function ChangeReview({
             disabled={busy}
             onClick={() => void approve()}
           >
-            <Busy busy={busy} label="Approving…">
+            <Busy icon={Check} busy={busy} label="Approving…">
               Approve
             </Busy>
           </button>

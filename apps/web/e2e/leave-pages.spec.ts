@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectClean, signInAs } from "./checks";
+import { expectClean, expectInView, signInAs } from "./checks";
 
 // Leave, the approvals inbox, leave policy and an employee's leave at every size and theme
 // (07-01, 05-01, 06-03): layout and accessibility over e2e/mock-api.mjs data with worst-case
@@ -13,6 +13,8 @@ test("my leave", async ({ page }, info) => {
   const main = page.getByRole("main");
   await expect(main.getByRole("list", { name: "Balances for 2026" })).toContainText("Earned leave", { timeout: 15_000 });
   await expect(main.getByRole("table", { name: "My requests" })).toContainText("Release day for the Northwind portal");
+  // IMP-420: a phone shows each request's status and actions without scrolling sideways.
+  await expectInView(page, main.getByRole("table", { name: "My requests" }).getByRole("cell"));
   // IMP-155: days carried forward and work from home against the monthly cap.
   await expect(main.getByRole("list", { name: "Balances for 2026" })).toContainText("28.5 days carried forward from last year");
   await expect(main.getByRole("region", { name: "Work from home", exact: true })).toContainText("of 6 days");
@@ -43,6 +45,8 @@ test("the approvals inbox", async ({ page }, info) => {
   test.setTimeout(60_000);
   await signInAs(page, "e2e-admin");
   await page.goto("/team/approvals");
+  // The inbox opens on the first tab with something waiting (Timesheets first, UX-C-018).
+  await page.getByRole("main").getByRole("button", { name: /^Leave/ }).click({ timeout: 15_000 });
   const list = page.getByRole("list", { name: "Waiting for your decision" });
   await expect(list).toContainText("Meenakshi Sundaram Ramachandran Venkataraghavan", { timeout: 15_000 });
   // The inbox's own items: since Z-30a2 an item may hold its own list of documents.
@@ -93,7 +97,7 @@ test("the leave policy tab", async ({ page }, info) => {
   const accrual = policy.getByRole("group", { name: "Accrual", exact: true });
   await expect(accrual.getByLabel("Leave dated ahead")).toHaveValue("true");
   await expect(accrual.getByLabel("Joiners during the year")).toHaveValue("true");
-  await expect(policy).toContainText("Below the minimum of 5 working days (Owner decision 2026-12-16 (item 5))");
+  await expect(policy).toContainText("Below the minimum of 5 working days (Default set on 16 Dec 2026)");
   // Z-29a (KL-141; s.64): free maternity care stops the medical bonus payroll pays.
   await expect(policy.getByLabel("Free pre-natal and post-natal care")).toHaveValue("false");
   // Z-92c (D-43): the encashment limit, empty for the days above the carry-forward cap.

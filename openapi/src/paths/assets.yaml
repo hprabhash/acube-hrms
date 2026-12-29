@@ -166,6 +166,10 @@ _request: &request
   resolutionNote: null
   createdAt: "2026-12-08T04:00:00Z"
   updatedAt: "2026-12-08T04:00:00Z"
+  closedAt: null
+  dueOn: "2026-12-11"
+  loanerWanted: true
+  loaner: null
 _assetWrite: &assetWrite
   tag: LAP-0042
   category: laptop
@@ -246,7 +250,7 @@ me-asset-requests:
           application/json:
             schema:
               $ref: "../components/assets.yaml#/AssetRequestPage"
-            example: { data: [*request], page: { limit: 25, nextCursor: null } }
+            example: { data: [*request], page: { limit: 25, nextCursor: null }, sla: { repairDays: 3, replacementDays: 5 } }
       "409": *r409
       "422": *r422
   post:
@@ -269,7 +273,7 @@ me-asset-requests:
         application/json:
           schema:
             $ref: "../components/assets.yaml#/AssetRequestWrite"
-          example: { kind: repair, assetId: 00000000-0000-7000-8000-0000000000fa, details: Two keys stick on the keyboard, urgency: normal }
+          example: { kind: repair, assetId: 00000000-0000-7000-8000-0000000000fa, details: Two keys stick on the keyboard, urgency: normal, loanerWanted: true }
     responses:
       <<: *self
       "201":
@@ -339,6 +343,19 @@ assets:
         schema:
           type: string
           maxLength: 100
+      - name: sort
+        in: query
+        description: >-
+          UX-E-104 (D-79): the order, the tag by default; ties and the page cursor go by the tag. A
+          device without the value (no holder, no purchase date, no warranty end) comes last.
+        schema:
+          $ref: "../components/assets.yaml#/AssetSort"
+      - name: dir
+        in: query
+        description: Ascending by default.
+        schema:
+          type: string
+          enum: [asc, desc]
       - *cursor
       - *limit
     responses:
@@ -658,6 +675,55 @@ asset-due-dates:
               $ref: "../components/assets.yaml#/AssetDueList"
             example: { data: [*asset], withinDays: 90 }
 
+asset-summary:
+  get:
+    operationId: getAssetSummary
+    tags: [Assets]
+    summary: Inventory figures
+    description: >-
+      Counts of the devices and licences the caller's own lists return (`GET /assets`,
+      `GET /licences`): devices by status, and those not retired whose warranty ends within the
+      days asked (90 by default, as for the due report) or has already ended. Nothing is stored;
+      every figure is counted on request.
+    x-acube-authorization: *view
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - name: withinDays
+        in: query
+        description: How many days ahead a warranty end counts as ending soon.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 730
+          default: 90
+      - name: branchId
+        in: query
+        description: Only devices and licences kept by this branch.
+        schema:
+          type: string
+          format: uuid
+    responses:
+      <<: *guarded
+      "200":
+        description: Figures.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/AssetSummary"
+            example:
+              total: 42
+              byStatus: { in_stock: 9, assigned: 30, in_repair: 2, retired: 1 }
+              withinDays: 90
+              warrantyEndingSoon: 3
+              warrantyEnded: 1
+              licences: 6
+              byCategory: { laptop: 24, desktop: 4, monitor: 10, phone: 2, tablet: 0, accessory: 2, other: 0 }
+              inStockByCategory: { laptop: 5, desktop: 1, monitor: 3, phone: 0, tablet: 0, accessory: 0, other: 0 }
+      "422": *r422
+
 team-assets:
   get:
     operationId: listTeamAssets
@@ -713,7 +779,9 @@ asset-requests:
     operationId: listAssetRequests
     tags: [Assets]
     summary: Requests to IT
-    description: Everyone's requests, newest first, by status.
+    description: >-
+      Everyone's requests, newest first, by status. The answer also counts the requests in the
+      caller's reach by stage and by kind (`statusCounts`, `kindCounts`).
     x-acube-authorization: *view
     x-acube-rate-limit: standard-read
     x-acube-sensitivity: internal
@@ -723,6 +791,19 @@ asset-requests:
         in: query
         schema:
           $ref: "../components/assets.yaml#/AssetRequestStatus"
+      - name: statuses
+        in: query
+        description: >-
+          Several stages at once (`statuses=submitted&statuses=approved`): a request in any of
+          them is listed. Given with `status`, that stage is one more of them.
+        style: form
+        explode: true
+        schema:
+          type: array
+          maxItems: 7
+          uniqueItems: true
+          items:
+            $ref: "../components/assets.yaml#/AssetRequestStatus"
       - *cursor
       - *limit
     responses:
@@ -734,7 +815,49 @@ asset-requests:
           application/json:
             schema:
               $ref: "../components/assets.yaml#/AssetRequestPage"
-            example: { data: [*request], page: { limit: 25, nextCursor: null } }
+            example: { data: [*request], page: { limit: 25, nextCursor: null }, sla: { repairDays: 3, replacementDays: 5 } }
+      "422": *r422
+
+asset-request-loaner:
+  parameters:
+    - *requestIdParam
+  post:
+    operationId: handOverAssetLoaner
+    tags: [Assets]
+    summary: Hand over a loaner for a repair
+    description: >-
+      D-80 (12): for a repair request that asked for one, IT hands an in-stock device (409 not_in_stock)
+      to the requester as an ordinary custody due back on the return-by date, once (409 loaner_given),
+      while the request is open (409 not_open). A request without the ask is a 409 no_loaner_asked.
+      Nobody hands a loaner for their own request (404). The loaner is out until that custody is
+      returned through the asset's return.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: asset_request.loaner_given
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/assets.yaml#/AssetLoanerHandover"
+          example: { assetId: 00000000-0000-7000-8000-0000000000fb, returnBy: "2026-12-15", condition: good }
+    responses:
+      <<: *guarded
+      "200":
+        description: Handed over.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/AssetRequest"
+            example:
+              <<: *request
+              status: approved
+              loaner: { asset: { id: 00000000-0000-7000-8000-0000000000fb, tag: LAP-0050, name: Dell Latitude 5440, category: laptop }, returnBy: "2026-12-15", returnedOn: null, overdue: false }
+      "404": *r404
+      "409": *r409
       "422": *r422
 
 asset-request-advance:
@@ -772,6 +895,44 @@ asset-request-advance:
             example: { <<: *request, status: approved, resolutionNote: Booked with the vendor }
       "404": *r404
       "409": *r409
+      "422": *r422
+
+asset-request-bulk-advance:
+  post:
+    operationId: advanceAssetRequestsInBulk
+    tags: [Assets]
+    summary: Approve or reject several submitted requests at once
+    description: >-
+      UX-E-120 (owner decision D-79): one confirmation approves, or rejects with one note, up to 50
+      submitted requests, as advanceAssetRequest would one by one: each in its own transaction,
+      each audited (asset_request.advanced), each requester told. A rejection needs the note, given
+      to each request. A request no longer submitted is refused (bad_stage), one the caller may not
+      act on is refused (not_found or forbidden), and nobody moves their own (not_found). One
+      refusal never stops the others; each request's outcome is returned in the order sent.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: asset_request.advanced
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/assets.yaml#/AssetRequestBulkAdvance"
+          example: { status: approved, requestIds: [00000000-0000-7000-8000-0000000000fc] }
+    responses:
+      <<: *guarded
+      "200":
+        description: Each request's outcome, in the order sent.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/AssetRequestBulkResult"
+            example:
+              data:
+                - { requestId: 00000000-0000-7000-8000-0000000000fc, outcome: advanced, code: null, message: null }
       "422": *r422
 
 _licence: &licence

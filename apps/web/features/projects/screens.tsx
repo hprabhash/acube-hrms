@@ -40,16 +40,16 @@ export function ProjectDetailScreen({
   return <ProjectDetail api={useApi(csrfToken)} {...props} />;
 }
 
-export function MyProjectsScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
-  return <MyProjects api={useApi(csrfToken)} today={today} />;
+export function MyProjectsScreen({ csrfToken, today, canExport = false }: { csrfToken: string; today: string; canExport?: boolean }) {
+  return <MyProjects api={useApi(csrfToken)} today={today} canExport={canExport} />;
 }
 
 export function PmDashboardScreen({ csrfToken, today, week }: { csrfToken: string; today: string; week?: string }) {
   return <PmDashboard api={useApi(csrfToken)} today={today} initialWeek={week} />;
 }
 
-export function ResourcePlannerScreen({ csrfToken, today, month, canEdit }: { csrfToken: string; today: string; month?: string; canEdit: boolean }) {
-  return <ResourcePlanner api={useApi(csrfToken)} today={today} initialMonth={month} canEdit={canEdit} />;
+export function ResourcePlannerScreen({ csrfToken, today, month, canEdit, canRequest }: { csrfToken: string; today: string; month?: string; canEdit: boolean; canRequest?: boolean }) {
+  return <ResourcePlanner api={useApi(csrfToken)} today={today} initialMonth={month} canEdit={canEdit} canRequest={canRequest} />;
 }
 
 // Z-36 (D-26 (8)): the company's project income.

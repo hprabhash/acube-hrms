@@ -3,7 +3,7 @@
 // for all-scope billing holders only — the rate in force today for each billable assignment,
 // with its history and a Set rate dialog. Assignments never carry rates; rates come from the
 // billing endpoints, which refuse everyone else.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, History, Pencil, Plus } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
@@ -32,6 +32,7 @@ import { BillablePill, ProjectDialog, ProjectStatusPill } from "./projects";
 import { ProjectHours } from "./project-hours";
 import { ProjectIncome } from "./income";
 import { assignmentConflict, assignmentFieldText } from "./assignment-rules";
+import { initials } from "./directory-logic";
 
 export function ProjectDetail({
   api,
@@ -55,35 +56,36 @@ export function ProjectDetail({
 }) {
   const [state, reload] = useLoad(() => getProject(api, projectId), [api, projectId]);
   const [editing, setEditing] = useState(false);
-  const [project, setProject] = useState<Project | null>(null);
+  // The project as saved here, kept with the load it was saved over: the next load replaces it.
+  const [edited, setEdited] = useState<{ project: Project; over: typeof state } | null>(null);
+  const project = edited && edited.over === state ? edited.project : null;
   // Bumped when assignments change, so the rates (which list billable assignments) reload.
   const [changes, setChanges] = useState(0);
-  useEffect(() => setProject(null), [state]);
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading the project" />;
   if (state.kind === "not_found") return <EmptyState title="Project not found">It does not exist, or it is not one of the projects you can see.</EmptyState>;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
   const p = project ?? state.data;
   return (
     <div className="grid gap-6">
-      <Link href="/projects" className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-ac-primary hover:underline">
+      <Link href="/projects" className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-ac-link hover:underline">
         <ArrowLeft aria-hidden="true" className="size-4" />
         All projects
       </Link>
       <section aria-labelledby="project-h" className={cn(cardClass, "min-w-0")}>
         <div className="flex flex-wrap items-start gap-4 px-5 py-5">
-          <span aria-hidden="true" className="grid h-12 min-w-14 shrink-0 place-items-center rounded-lg bg-ac-primary-soft px-2 font-mono text-[13px] font-bold text-ac-primary-soft-fg">
-            {p.code.slice(0, 5)}
+          <span aria-hidden="true" className="grid h-12 min-w-14 shrink-0 place-items-center rounded-lg bg-ac-primary-soft px-2 text-[15px] font-bold text-ac-primary-soft-fg max-sm:hidden">
+            {initials(p.name)}
           </span>
           <div className="grid min-w-0 flex-1 gap-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 id="project-h" className="text-[20px] font-bold break-words text-ac-fg">
+              <h1 id="project-h" className="text-[20px] leading-7 font-bold break-words text-ac-fg">
                 {p.name}
-              </h2>
+              </h1>
               <ProjectStatusPill status={p.status} />
               <BillablePill billable={p.billable} />
             </div>
             <p className="text-[13px] text-ac-muted">
-              {p.client.name} · <span className="font-mono">{p.code}</span>
+              {p.client.name} · <span className="font-mono whitespace-nowrap">{p.code}</span>
             </p>
             {p.description && <p className="mt-1 max-w-[720px] text-[13px] break-words text-ac-fg-2">{p.description}</p>}
           </div>
@@ -112,7 +114,7 @@ export function ProjectDetail({
           project={p}
           onClose={() => setEditing(false)}
           onSaved={(saved) => {
-            setProject(saved);
+            setEdited({ project: saved, over: state });
             setEditing(false);
           }}
         />
@@ -160,8 +162,8 @@ function Assignments({ api, project, canAssign, onChanged }: { api: ApiClient; p
           <ErrorState message={state.kind === "forbidden" ? "You don't have access to this project's assignments." : failMessage(state)} onRetry={reload} />
         </div>
       ) : state.data.data.length === 0 ? (
-        <div className="p-5">
-          <EmptyState title="Nobody is assigned yet" />
+        <div className="-mt-px">
+          <EmptyState inCard title="Nobody is assigned yet" />
         </div>
       ) : (
         <ScrollRegion label="Assignments, scrollable">
@@ -227,7 +229,7 @@ export function Allocation({ percent }: { percent: string }) {
     <span className="grid w-28 gap-1">
       <span className="font-medium">{Number(percent)}%</span>
       <span aria-hidden="true" className="h-1.5 rounded-full bg-ac-hover">
-        <span className="block h-1.5 rounded-full bg-ac-primary" style={{ width: `${n}%` }} />
+        <span className="transition-[width] duration-(--duration-slow) ease-(--ease-out) block h-1.5 rounded-full bg-ac-primary" style={{ width: `${n}%` }} />
       </span>
     </span>
   );
@@ -374,8 +376,8 @@ function Rates({ api, project, today, canSetRates, changes }: { api: ApiClient; 
           <ErrorState message={state.kind === "forbidden" ? "Billing rates need billing access for all branches." : failMessage(state)} onRetry={reload} />
         </div>
       ) : state.data.length === 0 ? (
-        <div className="p-5">
-          <EmptyState title="No billable work today">{project.billable ? "Billable assignments in force today appear here." : "This project is not billable."}</EmptyState>
+        <div className="-mt-px">
+          <EmptyState inCard title="No billable work today">{project.billable ? "Billable assignments in force today appear here." : "This project is not billable."}</EmptyState>
         </div>
       ) : (
         <ScrollRegion label="Billing rates, scrollable">
@@ -443,7 +445,14 @@ function Rates({ api, project, today, canSetRates, changes }: { api: ApiClient; 
 
 function RateHistory({ api, projectId, assignmentId }: { api: ApiClient; projectId: string; assignmentId: string }) {
   const [state] = useLoad(() => listAssignmentRates(api, projectId, assignmentId), [api, projectId, assignmentId]);
-  if (state.kind === "loading") return <p className="mt-2 text-left text-[12px] text-ac-muted">Loading history…</p>;
+  // Two lines of the list's shape while it loads (UX-F-044).
+  if (state.kind === "loading")
+    return (
+      <div role="status" aria-label="Loading history" className="mt-2 grid gap-1.5">
+        <span aria-hidden="true" className="ac-shimmer h-3 w-3/5 rounded" />
+        <span aria-hidden="true" className="ac-shimmer h-3 w-2/5 rounded" />
+      </div>
+    );
   if (state.kind !== "ok") return <p className="mt-2 text-left text-[12px] text-ac-error">{failMessage(state)}</p>;
   if (state.data.length === 0) return <p className="mt-2 text-left text-[12px] text-ac-muted">No rates set yet.</p>;
   return (

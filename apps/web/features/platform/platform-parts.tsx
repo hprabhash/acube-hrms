@@ -2,6 +2,7 @@
 // Shared pieces of the platform screens (IMP-130): the API client for the platform session, loading
 // with a signed-out answer sent to the platform's own sign-in (never the company sign-in), dates,
 // and the company health pill.
+import { fullLoad } from "@/lib/full-load";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { LogIn } from "lucide-react";
@@ -26,20 +27,35 @@ export function usePlatformApi(): ApiClient {
 
 export type Loading<T> = { kind: "loading" } | Load<T>;
 
-/** One platform API result for a screen, with a reload; a signed-out answer goes to the platform sign-in. */
+/**
+ * One platform API result for a screen, with a reload; a signed-out answer goes to the platform sign-in.
+ * `load` keeps its identity between renders (useCallback): a new one is a new request.
+ */
 export function usePlatformLoad<T>(load: () => Promise<Load<T>>): { state: Loading<T>; reload: () => void; set: (data: T) => void } {
   const [state, setState] = useState<Loading<T>>({ kind: "loading" });
   const seq = useRef(0);
-  const run = useCallback(() => {
+  // Sends the request; its answer is kept when it arrives, unless a later request has started.
+  const start = useCallback(() => {
     const n = ++seq.current;
-    setState((s) => (s.kind === "ok" ? s : { kind: "loading" }));
     void load().then((r) => {
       if (n !== seq.current) return;
       setState(r);
-      if (r.kind === "signed_out") window.location.assign("/platform/sign-in");
+      if (r.kind === "signed_out") fullLoad("/platform/sign-in");
     });
   }, [load]);
-  useEffect(() => run(), [run]);
+  // Data on screen stays while it is read again; anything else shows loading.
+  const run = useCallback(() => {
+    setState((s) => (s.kind === "ok" ? s : { kind: "loading" }));
+    start();
+  }, [start]);
+  // A new loader does the same before its request starts; compared while rendering, not in the
+  // effect that sends the request.
+  const [loader, setLoader] = useState(() => load);
+  if (loader !== load) {
+    setLoader(() => load);
+    setState((s) => (s.kind === "ok" ? s : { kind: "loading" }));
+  }
+  useEffect(() => start(), [start]);
   const set = useCallback((data: T) => setState({ kind: "ok", data }), []);
   return { state, reload: run, set };
 }

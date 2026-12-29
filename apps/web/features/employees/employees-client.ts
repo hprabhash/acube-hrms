@@ -1,7 +1,7 @@
 // Browser calls for employee records (03-02 directory, 01-02 a person's profile; HR-001 to
 // HR-004, HR-016). Every answer goes through the shared result mapping (lib/api-result.ts).
 import type { ApiClient, Schemas } from "@acube/api-client";
-import { call, type Result } from "@/lib/api-result";
+import { call, failMessage, type Fail, type Result } from "@/lib/api-result";
 
 export type Employee = Schemas["Employee"];
 export type EmployeeSummary = Schemas["EmployeeSummary"];
@@ -35,6 +35,34 @@ export const listEmployees = (api: ApiClient, query: DirectoryQuery) =>
   call<EmployeePage>(() => api.GET("/employees", { params: { query } }));
 export const getEmployee = (api: ApiClient, employeeId: string) =>
   call<Employee>(() => api.GET("/employees/{employeeId}", { params: { path: { employeeId } } }));
+// UX-B-016, UX-B-019 (D-80 (1), (2), (3)): online, "Verified by HR" and Profile strength.
+export type ProfileStatus = Schemas["ProfileStatus"];
+export type ProfileStrengthItem = Schemas["ProfileStrengthItem"];
+export const getProfileStatus = (api: ApiClient, employeeId: string) =>
+  call<ProfileStatus>(() => api.GET("/employees/{employeeId}/profile-status", { params: { path: { employeeId } } }));
+export const getMyProfileStatus = (api: ApiClient) => call<ProfileStatus>(() => api.GET("/me/profile-status"));
+export const verifyEmployee = (api: ApiClient, employeeId: string) =>
+  call<ProfileStatus>(() => api.POST("/employees/{employeeId}/verification", { params: { path: { employeeId } } }));
+/** The Profile strength items' names (D-80 (1)). */
+export const STRENGTH_LABELS: Record<ProfileStrengthItem, string> = {
+  personal_email: "Personal email",
+  mobile: "Mobile number",
+  current_address: "Current address",
+  emergency_contact: "Emergency contact",
+  bank_account: "Bank account",
+  pan: "PAN",
+  aadhaar_consent: "Aadhaar consent",
+  education: "Education",
+  family: "Family details",
+  document: "A document",
+};
+/** What cleared a verification (D-80 (3)). */
+export const CLEARED_WORDS: Record<NonNullable<ProfileStatus["cleared"]>["reason"], string> = {
+  profile_change: "an approved profile change",
+  bank_account: "the bank account changed",
+  pan: "the PAN changed",
+  address: "the address changed",
+};
 export const createEmployee = (api: ApiClient, body: EmployeeCreate) => call<Employee>(() => api.POST("/employees", { body }));
 export const updateEmployee = (api: ApiClient, employeeId: string, version: string, body: EmployeePatch) =>
   call<Employee>(() => api.PATCH("/employees/{employeeId}", { params: { path: { employeeId }, header: { "If-Match": version } }, body }));
@@ -95,9 +123,56 @@ export const changeBankAccount = (api: ApiClient, employeeId: string, accountId:
 };
 export const inviteEmployee = (api: ApiClient, employeeId: string) =>
   call<Invitation>(() => api.POST("/employees/{employeeId}/invitation", { params: { path: { employeeId } } }));
+/** Why an invitation was not sent, for the employee record and Users & roles' Invite user. */
+export function invitationProblem(f: Fail): string {
+  if (f.kind === "conflict") {
+    switch (f.code) {
+      case "no_work_email":
+        return "Add a work email before sending an invitation: Edit profile, then Work email.";
+      case "already_signed_in":
+        return "This person already signs in. Nothing was sent.";
+      case "invitation_refused":
+        return "This invitation can't be sent. The work email may already belong to another account.";
+    }
+  }
+  if (f.kind === "not_found") return "This employee can't be found, or is outside your branches.";
+  return failMessage(f);
+}
 
 export const getMyProfile = (api: ApiClient) => call<MyProfile>(() => api.GET("/me/profile"));
 export const listMyBankAccounts = async (api: ApiClient): Promise<Result<BankAccount[]>> => {
   const r = await call<{ data: readonly BankAccount[] }>(() => api.GET("/me/bank-accounts"));
   return r.kind === "ok" ? { kind: "ok", data: Array.from(r.data.data) } : r;
+};
+
+// UX-B-013 (D-80 (13)): the directory's bulk actions, each person done or skipped with the reason.
+export type BulkResult = Schemas["BulkActionResult"];
+export type BulkSkipReason = Schemas["BulkSkipReason"];
+export type RequestableDocumentType = Schemas["RequestableDocumentType"];
+const once = () => ({ header: { "Idempotency-Key": crypto.randomUUID() } });
+export const bulkAnnounce = (api: ApiClient, body: Schemas["BulkAnnounce"]) =>
+  call<BulkResult>(() => api.POST("/employees/bulk/announce", { params: once(), body }));
+export const bulkAssignManager = (api: ApiClient, body: Schemas["BulkAssignManager"]) =>
+  call<BulkResult>(() => api.POST("/employees/bulk/manager", { params: once(), body }));
+export const bulkMoveBranch = (api: ApiClient, body: Schemas["BulkMoveBranch"]) =>
+  call<BulkResult>(() => api.POST("/employees/bulk/branch", { params: once(), body }));
+export const bulkRequestDocument = (api: ApiClient, body: Schemas["BulkDocumentRequest"]) =>
+  call<BulkResult>(() => api.POST("/employees/bulk/document-request", { params: once(), body }));
+export const bulkRevokeAccess = (api: ApiClient, employeeIds: string[]) =>
+  call<BulkResult>(() => api.POST("/employees/bulk/revoke-access", { params: once(), body: { employeeIds } }));
+
+/** Why a person was skipped, in words. */
+export const SKIP_WORDS: Record<BulkSkipReason, string> = {
+  not_found: "Outside your access",
+  exited: "Has left the company",
+  no_position: "No position today",
+  self_manager: "Is the new manager",
+  same_manager: "Already reports to them",
+  same_branch: "Already in that branch",
+  not_after_current: "Their current position starts on or after that date",
+  already_requested: "Already asked for this document",
+  no_account: "Has no sign-in account",
+  no_exit_date: "No exit date: start the exit first",
+  already_disabled: "Sign-in already disabled",
+  refused: "The account rules refuse it",
 };

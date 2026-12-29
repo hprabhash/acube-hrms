@@ -291,19 +291,89 @@ func RecordAuditDetails(ctx context.Context, tx Tx, b Binding, action, entityTyp
 	return err
 }
 
+// RecordSensitiveRead is RecordAuditDetails for a read of bank details, PAN, Aadhaar, salary, a
+// payslip or a document (owner decision D-80 (4)): the event is marked with kind unless subject,
+// the employee read, is the caller themself; an empty subject is a read of other people's records
+// (a list), always marked. The database lets only the read actions of app.sensitive_read_actions
+// carry each kind. details may be nil.
+func RecordSensitiveRead(ctx context.Context, tx Tx, b Binding, action, entityType, entityID, requestID, kind, subject string, details map[string]string) error {
+	if details == nil {
+		details = map[string]string{}
+	}
+	d, err := json.Marshal(details)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO audit_events (tenant_id, actor_type, actor_user_id, action, entity_type, entity_id, request_id, details, sensitive)
+		VALUES ($1::uuid, 'user', $2::uuid, $3, $4, $5::uuid, $6, $7::jsonb,
+		        CASE WHEN $9::uuid IS NOT NULL AND EXISTS (SELECT 1 FROM employees e WHERE e.id = $9::uuid AND e.user_id = $2::uuid) THEN NULL ELSE $8 END)`,
+		b.TenantID, b.UserID, action, entityType, nullable(entityID), nullable(requestID), string(d), kind, nullable(subject))
+	if err != nil {
+		return fmt.Errorf("db: record sensitive read: %w", err)
+	}
+	return nil
+}
+
+// AuditChange is one field of a company settings change, with its value before and after; never a
+// person's data, a secret or a sensitive value.
+type AuditChange struct {
+	Field  string `json:"field"`
+	Before any    `json:"before"`
+	After  any    `json:"after"`
+}
+
+// RecordAuditChanges is RecordAuditDetails with the changed settings' values (audit_events.changes).
+func RecordAuditChanges(ctx context.Context, tx Tx, b Binding, action, entityType, entityID, requestID string, details map[string]string, changes []AuditChange) error {
+	if len(changes) == 0 {
+		return RecordAuditDetails(ctx, tx, b, action, entityType, entityID, requestID, details)
+	}
+	if details == nil {
+		details = map[string]string{}
+	}
+	d, err := json.Marshal(details)
+	if err != nil {
+		return err
+	}
+	c, err := json.Marshal(changes)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO audit_events (tenant_id, actor_type, actor_user_id, action, entity_type, entity_id, request_id, details, changes)
+		VALUES ($1::uuid, 'user', $2::uuid, $3, $4, $5::uuid, $6, $7::jsonb, $8::jsonb)`,
+		b.TenantID, b.UserID, action, entityType, nullable(entityID), nullable(requestID), string(d), string(c))
+	if err != nil {
+		return fmt.Errorf("db: record audit changes: %w", err)
+	}
+	return nil
+}
+
 // TouchDue reports whether the bound session's idle expiry should be extended: more than half
 // of the company's longer idle window has passed. app_touch_session picks the user's own
 // window, which is never longer, so this touches at least as often as the design asks
 // (TENANT_CONTEXT_DESIGN §8, `app_touch_session`; IMP-049).
-func TouchDue(ctx context.Context, tx Tx, b Binding) (bool, error) {
-	var due bool
-	err := tx.QueryRow(ctx, `SELECT $2::timestamptz - now() <
-		make_interval(mins => greatest(idle_timeout_minutes, idle_timeout_privileged_minutes)) / 2
-		FROM organization_settings WHERE tenant_id = $1::uuid`, b.TenantID, b.IdleExpiresAt).Scan(&due)
+//
+// presence says whether the user's last activity (user_presence, D-80 (2)) is over 2 minutes old
+// or unknown, so that NotePresence is due: one query answers both, and a read writes neither in
+// all but one request in 2 minutes.
+func TouchDue(ctx context.Context, tx Tx, b Binding) (touch, presence bool, err error) {
+	err = tx.QueryRow(ctx, `SELECT $2::timestamptz - now() <
+		make_interval(mins => greatest(idle_timeout_minutes, idle_timeout_privileged_minutes)) / 2,
+		coalesce((SELECT p.seen_at < now() - interval '2 minutes' FROM user_presence p
+		          WHERE p.tenant_id = $1::uuid AND p.user_id = app.current_user_id()), true)
+		FROM organization_settings WHERE tenant_id = $1::uuid`, b.TenantID, b.IdleExpiresAt).Scan(&touch, &presence)
 	if err != nil {
-		return false, fmt.Errorf("db: touch due: %w", err)
+		return false, false, fmt.Errorf("db: touch due: %w", err)
 	}
-	return due, nil
+	return touch, presence, nil
+}
+
+// NotePresence records that the bound user is active now (app_note_presence; D-80 (2)); the
+// caller commits.
+func NotePresence(ctx context.Context, tx Tx) error {
+	if _, err := tx.Exec(ctx, `SELECT app.app_note_presence()`); err != nil {
+		return fmt.Errorf("db: note presence: %w", err)
+	}
+	return nil
 }
 
 // TouchSession extends the bound session's idle expiry (app_touch_session); the caller commits.

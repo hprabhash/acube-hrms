@@ -7,15 +7,17 @@
 // While on, new sign-ins from outside every range are refused; signed-in sessions run to their end.
 // The ip_allowlist policy area: each applied change is a version, and an org admin's lock makes it
 // read-only. The API and the database check again.
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import Link from "next/link";
 import type { ApiClient, Schemas } from "@acube/api-client";
 import { Busy, ErrorState, FormDialog, LoadingRows, StatusPill, buttonClass, cardClass, dangerClass, inputClass, primaryClass } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { call, failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { formatDateTime } from "@/features/security/format";
 import { AreaLockNote, useAreaLock } from "@/features/policy-settings/area-lock";
+import { Check } from "lucide-react";
 
 type IpAllowlist = Schemas["IpAllowlist"];
 
@@ -67,16 +69,18 @@ export function IpAllowlistPanel({ api, canManage, timeZone }: { api: ApiClient;
   const [text, setText] = useState("");
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [turningOn, setTurningOn] = useState(false);
   const [warn, setWarn] = useState<Pending | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const ids = { ranges: useId(), hint: useId(), err: useId() };
   const loaded = state.kind === "ok" ? state.data : null;
-  useEffect(() => {
-    if (loaded) setText(loaded.ranges.join("\n"));
-  }, [loaded]);
+  // Each list that arrives fills the textarea; compared while rendering, not in an effect.
+  const [seeded, setSeeded] = useState<IpAllowlist | null>(null);
+  if (loaded && seeded !== loaded) {
+    setSeeded(loaded);
+    setText(loaded.ranges.join("\n"));
+  }
 
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading the IP allow-list" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
@@ -86,12 +90,12 @@ export function IpAllowlistPanel({ api, canManage, timeZone }: { api: ApiClient;
   const req = s.request;
   const open = req && req.status === "open" ? req : null;
 
-  function after(r: Result<IpAllowlist>, done: string, retry: Pending) {
+  function after(r: Result<IpAllowlist>, title: string, done: string, retry: Pending) {
     setBusy(false);
     if (r.kind === "ok") {
       setWarn(null);
       setTurningOn(false);
-      setMessage(done);
+      toasts.success({ title, description: done });
       reload();
       return;
     }
@@ -122,24 +126,21 @@ export function IpAllowlistPanel({ api, canManage, timeZone }: { api: ApiClient;
     setBusy(true);
     setProblem(null);
     setFieldError(null);
-    setMessage("");
     const r = await saveIpAllowlist(api, etag, { enabled, ranges: rangesOf(text), ...(accept ? { acceptSelfLockout: true } : {}) });
     const filed = r.kind === "ok" && enabled && !r.data.enabled;
-    after(r, filed ? "Request sent. Another org admin must approve it within 72 hours." : enabled ? "The allow-list is saved." : s.enabled ? "The allow-list is off." : "The ranges are saved. The list is still off.", { what: "save", enabled });
+    after(r, filed ? "Request sent" : "IP allow-list saved", filed ? "Request sent. Another org admin must approve it within 72 hours." : enabled ? "The allow-list is saved." : s.enabled ? "The allow-list is off." : "The ranges are saved. The list is still off.", { what: "save", enabled });
   }
 
   async function approve(id: string, accept = false) {
     setBusy(true);
     setProblem(null);
-    setMessage("");
-    after(await decideIpRequest(api, id, true, accept), "Approved. The allow-list is on for new sign-ins.", { what: "approve", id });
+    after(await decideIpRequest(api, id, true, accept), "Request approved", "Approved. The allow-list is on for new sign-ins.", { what: "approve", id });
   }
 
   async function reject(id: string) {
     setBusy(true);
     setProblem(null);
-    setMessage("");
-    after(await decideIpRequest(api, id, false), "Rejected. The list stays off.", { what: "approve", id });
+    after(await decideIpRequest(api, id, false), "Request rejected", "Rejected. The list stays off.", { what: "approve", id });
   }
 
   return (
@@ -157,9 +158,6 @@ export function IpAllowlistPanel({ api, canManage, timeZone }: { api: ApiClient;
       <p className="text-[13px] text-ac-fg">
         Your address: <span className="font-mono">{s.callerAddress ?? "unknown"}</span>{" "}
         {s.ranges.length > 0 && (s.callerAllowed ? <span className="text-ac-success">is in the list</span> : <span className="text-ac-error">is not in the list</span>)}
-      </p>
-      <p role="status" className={cn("text-[13px] text-ac-fg", message && "rounded-lg bg-ac-info-soft px-4 py-3")}>
-        {message}
       </p>
       {problem && (
         <p role="alert" className="rounded-lg bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
@@ -184,6 +182,7 @@ export function IpAllowlistPanel({ api, canManage, timeZone }: { api: ApiClient;
               {!open.requestedByMe && (
                 <>
                   <button type="button" className={primaryClass} disabled={busy} onClick={() => void approve(open.id)}>
+                    <Check aria-hidden="true" className="size-4" />
                     Approve and turn on
                   </button>
                   <button type="button" className={buttonClass} disabled={busy} onClick={() => void reject(open.id)}>
@@ -251,7 +250,7 @@ export function IpAllowlistPanel({ api, canManage, timeZone }: { api: ApiClient;
       {editable && !s.enabled && !s.secondAdminAvailable && (
         <p className="text-[12px] text-ac-muted">
           Turning the list on needs a second org admin to approve it.{" "}
-          <Link href="/admin/users?tab=second-admin" className="text-ac-primary underline">
+          <Link href="/admin/users?tab=second-admin" className="text-ac-link underline">
             Ask for a second administrator
           </Link>
           .
@@ -303,7 +302,7 @@ export function IpAllowlistPanel({ api, canManage, timeZone }: { api: ApiClient;
               setBusy(false);
               setCancelling(false);
               if (r.kind === "ok") {
-                setMessage("Request cancelled. The list stays off.");
+                toasts.success({ title: "Request cancelled", description: "Request cancelled. The list stays off." });
                 reload();
               } else setProblem(problemOf(r));
             })()

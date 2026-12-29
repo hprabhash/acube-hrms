@@ -3,7 +3,7 @@
 // prompt says why the features are missing.
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
-import { primaryClass } from "@/components/app/kit";
+import { primaryClass } from "@/components/app/classes";
 
 export function TwoStepPrompt({ required, enabled }: { required: boolean; enabled: boolean }) {
   if (!required || enabled) return null;

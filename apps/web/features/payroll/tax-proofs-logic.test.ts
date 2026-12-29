@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { Schemas } from "@acube/api-client";
 import {
+  proofsToDo,
   proofWords,
   deadlineWords,
   eventWords,
@@ -58,6 +59,27 @@ describe("itemState and progress", () => {
     ];
     expect(progress(items)).toEqual({ done: 2, req: 4, pct: 50 });
     expect(progress([item("c80", "0.00")])).toEqual({ done: 0, req: 0, pct: 100 });
+  });
+});
+
+describe("proofsToDo", () => {
+  // D-70 (UX-D-014): the Proofs tab's chip, the declared items still waiting on the employee: no
+  // proof yet, payroll asked for more, or rejected. None once the year is closed or off the old regime.
+  const items = [
+    item("c80", "150000.00", proof()),
+    item("hra", "216000.00", proof({ section: "hra", status: "needs_info" })),
+    item("home_loan", "200000.00", proof({ section: "home_loan", status: "rejected" })),
+    item("d80d_self", "25000.00", proof({ section: "d80d_self", status: "verified", verified: "25000.00" })),
+    item("d80e", "30000.00"),
+    item("d80g", "0.00"),
+  ];
+  it("counts the items the employee has to act on", () => {
+    expect(proofsToDo({ regime: "old", yearClosed: false, items })).toBe(3);
+  });
+  it("is none off the old regime or once the year is closed", () => {
+    expect(proofsToDo({ regime: "new", yearClosed: false, items })).toBe(0);
+    expect(proofsToDo({ regime: null, yearClosed: false, items })).toBe(0);
+    expect(proofsToDo({ regime: "old", yearClosed: true, items })).toBe(0);
   });
 });
 

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectClean, signInAs } from "./checks";
+import { expectClean, expectInView, signInAs } from "./checks";
 
 // Attendance, corrections in the approvals inbox, HR's corrections and an employee's
 // attendance at every size and theme (06-01, 06-02, 05-01): layout and accessibility over
@@ -16,6 +16,9 @@ test("my attendance", async ({ page }, info) => {
   await expect(main.getByRole("list", { name: /^Days of / })).toBeVisible();
   await expect(main.getByRole("table", { name: "My corrections" })).toContainText("Work from home is not available");
   await expectClean(page);
+  // IMP-420: a phone shows the whole week and each correction's status without scrolling sideways.
+  await expectInView(page, main.getByRole("list", { name: /^Days of / }).getByRole("listitem"));
+  await expectInView(page, main.getByRole("table", { name: "My corrections" }).getByRole("cell"));
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-attendance.png`, fullPage: true });
   // Z-32b (D-22b (7)): a night shift's correction shows its next-day check-out.
   await expect(main.getByRole("table", { name: "My corrections" })).toContainText("22:00 – 06:00 next day");
@@ -106,7 +109,7 @@ test("flags for HR (IMP-157)", async ({ page }, info) => {
   await page.goto("/hr/attendance?tab=shifts");
   const rules = page.getByRole("main").getByRole("region", { name: "Attendance rules" });
   await expect(rules).toContainText("Under 4 h 30 m worked · flagged for HR", { timeout: 15_000 });
-  await expect(rules).toContainText("Owner decision 2026-12-16 (items 2, 3)");
+  await expect(rules).toContainText("Default set on 16 Dec 2026");
   // Z-32a (D-22b (1), (2)): early leave and the missed check-out flag days.
   await expect(rules).toContainText("Checked out over 15 minutes before the shift ends · recorded only, never leave or pay");
   await expect(rules).toContainText("flagged for HR after 3 working days");

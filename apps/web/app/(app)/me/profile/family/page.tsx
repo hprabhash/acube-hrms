@@ -15,7 +15,7 @@ export default async function MyFamilyPage() {
     <>
       <AppHeader title="Family" />
       <PageMain>
-        <MyProfileHeader current="family" name={session.user.displayName} company={session.organization.name} />
+        <MyProfileHeader current="family" name={session.employee?.displayName ?? session.user.displayName} company={session.organization.name} csrfToken={session.csrfToken} />
         <MyFamilyScreen csrfToken={session.csrfToken} timeZone={session.organization.timezone} />
       </PageMain>
     </>

@@ -102,24 +102,36 @@ describe("MyTickets", () => {
   it("filters by category, priority and status, with is and is not chips (L1079-1116, L2314)", async () => {
     show(fake().api);
     await userEvent.click(await screen.findByRole("radio", { name: /^All/ }));
-    const filter = screen.getByRole("button", { name: "Filter" });
-    expect(filter.getAttribute("aria-expanded")).toBe("false");
-    await userEvent.click(filter);
-    expect(filter.getAttribute("aria-expanded")).toBe("true");
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Category" }), "hr");
+    // UX-E-202: the kit's Filter popover, fields with icons, values with counts, several per field.
+    const pick = async (field: RegExp, value: RegExp) => {
+      const filter = screen.getByRole("button", { name: /^Filter/ });
+      filter.focus();
+      await userEvent.keyboard("{Enter}");
+      const item = await screen.findByRole("menuitem", { name: field });
+      item.focus();
+      await userEvent.keyboard("{ArrowRight}");
+      await userEvent.click(await screen.findByRole("menuitemcheckbox", { name: value }));
+      await userEvent.keyboard("{Escape}{Escape}");
+    };
+    await pick(/Category/, /^HR/);
     expect(rowTexts()).toEqual(["Update permanent addressHD-2026-0003 · HR"]);
     const chip = screen.getByRole("group", { name: "Filter: Category is HR" });
     await userEvent.click(within(chip).getByRole("button", { name: "Operator is. Switch to is not" }));
     expect(screen.getByRole("group", { name: "Filter: Category is not HR" })).toBeTruthy();
     expect(rowTexts()).toHaveLength(3);
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Priority" }), "urgent");
+    await pick(/Priority/, /^Urgent/);
     expect(rowTexts()).toEqual(["Access card not working at gate 2HD-2026-0004 · Facilities"]);
-    expect(screen.getByRole("button", { name: "Filter, 2 active" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Filter, 2 applied" })).toBeTruthy();
     await userEvent.click(within(screen.getByRole("group", { name: "Filter: Priority is Urgent" })).getByRole("button", { name: "Remove Priority filter" }));
     expect(rowTexts()).toHaveLength(3);
     await userEvent.click(screen.getByRole("button", { name: "Clear all" }));
     expect(rowTexts()).toHaveLength(4);
     expect(screen.queryByRole("group", { name: /^Filter:/ })).toBeNull();
+    // Two values of one field: either matches.
+    await pick(/Category/, /^HR/);
+    await pick(/Category/, /^Facilities/);
+    expect(screen.getByRole("group", { name: "Filter: Category is HR or Facilities" })).toBeTruthy();
+    expect(rowTexts()).toHaveLength(2);
   });
 
   it("opens the form from a topic, preset to its team, Normal and the topic in the subject (L2307)", async () => {
@@ -133,6 +145,14 @@ describe("MyTickets", () => {
     // No attachment switch until uploads exist, and no paging note (KL-109).
     expect(within(form).queryByRole("switch")).toBeNull();
     expect(within(form).queryByText(/on-call/)).toBeNull();
+  });
+
+  // UX-D-013: My payroll's "Ask payroll" opens the help desk with the form preset to the payroll team.
+  it("opens the form preset to a team when the page asks for it", async () => {
+    render(<MyTickets api={fake().api} timeZone={TZ} raise="payroll" />);
+    const form = await screen.findByRole("dialog", { name: "Raise a ticket" });
+    expect(within(within(form).getByRole("radiogroup", { name: /^Team/ })).getByRole("radio", { name: "Payroll" }).getAttribute("aria-checked")).toBe("true");
+    expect((within(form).getByRole("textbox", { name: /^Subject/ }) as HTMLInputElement).value).toBe("Payroll: ");
   });
 
   it("checks the form, focuses the first field in error, then raises the ticket and quotes its target (L2176, L2335)", async () => {
@@ -225,7 +245,7 @@ describe("MyTickets", () => {
     expect(within(reply).getByText("Message is required.")).toBeTruthy();
     await userEvent.type(within(reply).getByRole("textbox", { name: /^Message/ }), "Attached to my email.");
     await userEvent.click(within(reply).getByRole("button", { name: "Send reply" }));
-    expect((await within(sheet).findByRole("status", { name: "Reply sent" })).textContent).toContain("The help desk gets a notification.");
+    expect((await screen.findByRole("status", { name: "Reply sent" })).textContent).toContain("The help desk gets a notification.");
     expect(screen.queryByRole("dialog", { name: "Add a reply" })).toBeNull();
     expect(calls.find((c) => c.url === "/tickets/t2/messages")?.body).toEqual({ body: "Attached to my email." });
     expect(within(sheet).getByText("In progress")).toBeTruthy();
@@ -247,7 +267,7 @@ describe("MyTickets", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Open HD-2026-0001" }));
     const sheet = await screen.findByRole("dialog", { name: "VPN disconnects every 20 minutes" });
     await userEvent.click(await within(sheet).findByRole("button", { name: "Close ticket" }));
-    expect(await within(sheet).findByRole("status", { name: "HD-2026-0001 closed" })).toBeTruthy();
+    expect(await screen.findByRole("status", { name: "HD-2026-0001 closed" })).toBeTruthy();
     expect(calls.filter((c) => c.method === "POST").map((c) => c.url)).toEqual(["/tickets/t1/close"]);
     await waitFor(() => expect(document.activeElement).toBe(within(sheet).getByRole("button", { name: "Reopen" })));
   });

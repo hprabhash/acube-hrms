@@ -38,7 +38,10 @@ type trackedFiling struct {
 }
 
 // taxYearFilings derives the tax year's filings (taxYear by its first calendar year).
-func taxYearFilings(ctx context.Context, tx db.Tx, taxYear int, rules *statutory.Rules) ([]trackedFiling, error) {
+// The second result names the company's PT state when it has no due date (UX-D-038), else is empty.
+func taxYearFilings(ctx context.Context, tx db.Tx, taxYear int, rules *statutory.Rules) ([]trackedFiling, string, error) {
+	var unset string
+	ptUnset := &unset
 	from := time.Date(taxYear, time.April, 1, 0, 0, 0, 0, time.UTC)
 	rows, err := tx.Query(ctx, `SELECT r.period, coalesce(sum(l.tds), 0)::text,
 		coalesce(sum(l.pf_employee + l.pf_employer_epf + l.pf_eps + l.pf_edli + l.pf_admin), 0)::text,
@@ -48,7 +51,7 @@ func taxYearFilings(ctx context.Context, tx db.Tx, taxYear int, rules *statutory
 		WHERE r.status IN ('approved', 'disbursed') AND r.period >= $1 AND r.period < $2
 		GROUP BY r.period ORDER BY r.period`, from, from.AddDate(1, 0, 0))
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	var months []monthTotals
 	for rows.Next() {
@@ -56,7 +59,7 @@ func taxYearFilings(ctx context.Context, tx db.Tx, taxYear int, rules *statutory
 		var a [5]string
 		if err := rows.Scan(&m.period, &a[0], &a[1], &a[2], &a[3], &a[4]); err != nil {
 			rows.Close()
-			return nil, err
+			return nil, "", err
 		}
 		var errs [5]error
 		for i, p := range []*statutory.Paise{&m.tds, &m.pf, &m.esi, &m.pt, &m.lwf} {
@@ -64,31 +67,31 @@ func taxYearFilings(ctx context.Context, tx db.Tx, taxYear int, rules *statutory
 		}
 		if err := errors.Join(errs[:]...); err != nil {
 			rows.Close()
-			return nil, err
+			return nil, "", err
 		}
 		months = append(months, m)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	// The company's PT and LWF states (payroll settings) and the PT statement's period (output settings).
 	var ptCode, lwfState *string
 	if err := tx.QueryRow(ctx, `SELECT pt_code, lwf_state FROM payroll_settings WHERE tenant_id = app.current_tenant_id()`).Scan(&ptCode, &lwfState); err != nil &&
 		!errors.Is(err, pgx.ErrNoRows) {
-		return nil, err
+		return nil, "", err
 	}
 	var frequency, threshold string
 	if err := tx.QueryRow(ctx, `SELECT pt_statement_frequency, pt_quarterly_threshold::text FROM statutory_output_settings
 		WHERE tenant_id = app.current_tenant_id()`).Scan(&frequency, &threshold); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return nil, err
+		return nil, "", err
 	}
 	if frequency == "" {
 		frequency, threshold = defaultPTFrequency, defaultPTThreshold
 	}
 	atOrBelow, err := paise(threshold)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
 	var out []trackedFiling
@@ -105,7 +108,7 @@ func taxYearFilings(ctx context.Context, tx db.Tx, taxYear int, rules *statutory
 	for _, m := range months {
 		rule, err := rules.FilingDue(m.period)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		key, label := m.period.Format("2006-01"), monthLabel(m.period)
 		if m.tds > 0 {
@@ -126,22 +129,32 @@ func taxYearFilings(ctx context.Context, tx db.Tx, taxYear int, rules *statutory
 			if quarterly {
 				end = time.Date(due.Year(), due.Month()-1, 1, 0, 0, 0, 0, time.UTC)
 			}
-			k := end.Format("2006-01")
-			ptLabel := label
-			if quarterly {
-				ptLabel = "Quarter to " + monthLabel(end)
+			// UX-D-038 (D-80 (10)): the state's own days when payroll set them; else Karnataka's s.6A
+			// rule for KA, and for any other state no due date, so its statements wait until one is set.
+			set := true
+			if d, ok := rule.PTDue(*ptCode, end); ok {
+				due = d
+			} else if *ptCode != "KA" {
+				*ptUnset, set = stateName(*ptCode), false
 			}
-			if i, ok := pt[k]; ok { // the quarter's statement so far
-				sum, err := paise(string(*out[i].Deducted))
-				if err != nil {
-					return nil, err
+			if set {
+				k := end.Format("2006-01")
+				ptLabel := label
+				if quarterly {
+					ptLabel = "Quarter to " + monthLabel(end)
 				}
-				out[i].Deducted = module.Ptr(api.Rupees((sum + m.pt).String()))
-				out[i].PeriodLabel = ptLabel
-			} else {
-				amount := m.pt
-				add(api.Pt, k, "Professional tax statement", ptLabel, stateName(*ptCode), due, &amount)
-				pt[k] = len(out) - 1
+				if i, ok := pt[k]; ok { // the quarter's statement so far
+					sum, err := paise(string(*out[i].Deducted))
+					if err != nil {
+						return nil, "", err
+					}
+					out[i].Deducted = module.Ptr(api.Rupees((sum + m.pt).String()))
+					out[i].PeriodLabel = ptLabel
+				} else {
+					amount := m.pt
+					add(api.Pt, k, "Professional tax statement", ptLabel, stateName(*ptCode), due, &amount)
+					pt[k] = len(out) - 1
+				}
 			}
 		}
 		if m.lwf > 0 && lwfState != nil {
@@ -158,7 +171,7 @@ func taxYearFilings(ctx context.Context, tx db.Tx, taxYear int, rules *statutory
 		start := time.Date(taxYear, time.Month(3*q+1), 1, 0, 0, 0, 0, time.UTC) // April, July, October, January
 		rule, err := rules.FilingDue(start)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		add(api.TdsStatement, fmt.Sprintf("%d-%02d-Q%d", taxYear, (taxYear+1)%100, q), "TDS statement, Form 138", quarterWords[q-1], "Income Tax",
 			rule.StatementDue(taxYear, q), nil)
@@ -169,7 +182,7 @@ func taxYearFilings(ctx context.Context, tx db.Tx, taxYear int, rules *statutory
 		}
 		return out[i].Kind < out[j].Kind
 	})
-	return out, nil
+	return out, unset, nil
 }
 
 // quarterOf is a month's quarter of the tax year (April to June is 1).
@@ -247,7 +260,7 @@ func (h *Handlers) ListStatutoryFilings(ctx context.Context, req api.ListStatuto
 		if err != nil {
 			return err
 		}
-		filingsDue, err := taxYearFilings(ctx, tx, req.Params.TaxYear, rules)
+		filingsDue, ptUnset, err := taxYearFilings(ctx, tx, req.Params.TaxYear, rules)
 		if err != nil {
 			return err
 		}
@@ -262,6 +275,9 @@ func (h *Handlers) ListStatutoryFilings(ctx context.Context, req api.ListStatuto
 		source, confirmed := filingDueSource(stored, today)
 		out = api.StatutoryFilingList{TaxYear: fmt.Sprintf("%d-%02d", req.Params.TaxYear, (req.Params.TaxYear+1)%100), Provisional: !confirmed,
 			Source: source, Filings: make([]api.StatutoryFiling, 0, len(filingsDue))}
+		if ptUnset != "" {
+			out.PtDueUnset = &ptUnset
+		}
 		for _, f := range filingsDue {
 			f.Record = records[string(f.Kind)+"/"+f.Period]
 			out.Filings = append(out.Filings, f.StatutoryFiling)
@@ -374,7 +390,7 @@ func knownFiling(ctx context.Context, tx db.Tx, kind api.StatutoryFilingKind, pe
 	if err != nil {
 		return api.StatutoryFiling{}, err
 	}
-	list, err := taxYearFilings(ctx, tx, year, rules)
+	list, _, err := taxYearFilings(ctx, tx, year, rules)
 	if err != nil {
 		return api.StatutoryFiling{}, err
 	}

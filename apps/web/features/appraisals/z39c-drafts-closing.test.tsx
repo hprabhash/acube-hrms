@@ -76,6 +76,6 @@ describe("closing", () => {
     expect(within(dialog).getByText(/2 rated: you can still sign them off after closing/)).toBeTruthy();
     expect(within(dialog).getByText(/2 not yet rated stay as they are/)).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Close cycle" }));
-    expect(await screen.findByText("The 2026 cycle is closed. Rated appraisals can still be signed off.")).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Cycle closed" })).textContent).toContain("The 2026 cycle is closed. Rated appraisals can still be signed off.");
   });
 });

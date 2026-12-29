@@ -17,7 +17,7 @@ export default async function MyBankPage() {
     <>
       <AppHeader title="Bank & IDs" />
       <PageMain>
-        <MyProfileHeader current="bank" name={session.user.displayName} company={session.organization.name} />
+        <MyProfileHeader current="bank" name={session.employee?.displayName ?? session.user.displayName} company={session.organization.name} csrfToken={session.csrfToken} />
         <MyBankScreen csrfToken={session.csrfToken} timeZone={session.organization.timezone} />
       </PageMain>
     </>

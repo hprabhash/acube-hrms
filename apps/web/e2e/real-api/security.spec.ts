@@ -52,7 +52,8 @@ async function changePassword(page: Page, from: string, to: string) {
   await card.getByLabel("New password", { exact: true }).fill(to);
   await card.getByLabel("Confirm new password").fill(to);
   await card.getByRole("button", { name: "Save password" }).click();
-  await expect(main.getByRole("status")).toContainText("Password changed");
+  // Said after the page reloads, in the live region beside the details' own loading status.
+  await expect(main.getByRole("status").filter({ hasText: "Password changed" })).toBeVisible();
 }
 
 test("signs out another session, and changes the password", async ({ page, browser }, info) => {
@@ -71,7 +72,7 @@ test("signs out another session, and changes the password", async ({ page, brows
   const signOut = sessions.getByRole("button", { name: /^Sign out .*, signed in / });
   await expect(signOut).toHaveCount(1);
   await signOut.click();
-  await expect(main.getByRole("status")).toContainText("Signed out of");
+  await expect(main.getByRole("status").filter({ hasText: "Signed out of" })).toBeVisible();
   await expect(signOut).toHaveCount(0);
   await otherPage.goto("/");
   await expect(otherPage).toHaveURL(/\/sign-in$/);
@@ -128,7 +129,7 @@ test("turns two-step verification on, regenerates codes, signs in with a code, a
   expect(await codes.count()).toBeGreaterThan(0);
   const firstCode = await codes.first().innerText();
   await card.getByRole("button", { name: "I've saved my codes" }).click();
-  await expect(main.getByRole("status")).toContainText("Two-step verification is on");
+  await expect(main.getByRole("status").filter({ hasText: "Two-step verification is on" })).toBeVisible();
   await expect(card.getByText("On", { exact: true })).toBeVisible();
 
   // New codes replace the old ones.
@@ -162,6 +163,6 @@ test("turns two-step verification on, regenerates codes, signs in with a code, a
   await expect(card.getByText("That password isn't right")).toBeVisible();
   await card.getByLabel("Current password").fill(PASSWORD);
   await card.getByRole("button", { name: "Remove two-step verification" }).click();
-  await expect(main.getByRole("status")).toContainText("Two-step verification is off");
+  await expect(main.getByRole("status").filter({ hasText: "Two-step verification is off" })).toBeVisible();
   await expect(card.getByText("Off", { exact: true })).toBeVisible();
 });

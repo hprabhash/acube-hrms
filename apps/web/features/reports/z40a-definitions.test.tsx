@@ -30,7 +30,7 @@ describe("joiners and leavers", () => {
 
 describe("leave by type", () => {
   it("says the days are those inside the period", () => {
-    render(<LeaveResult r={{ from: "2026-03-01", to: "2026-03-31", rows: [] }} />);
+    render(<LeaveResult r={{ from: "2026-03-01", to: "2026-03-31", rows: [], crowding: { thresholdPercent: 25, branches: [] } }} />);
     expect(screen.getByText(/counts only its days inside the period/)).toBeTruthy();
   });
 });

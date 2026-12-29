@@ -4,8 +4,9 @@
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { Plus } from "lucide-react";
-import { EmptyState, ErrorState, FormDialog, LoadingRows, SelectField, TextField, cardClass, primaryClass } from "@/components/app/kit";
+import { EmptyLine, ErrorState, FormDialog, LoadingRows, SelectField, TextField, cardClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, formatDate, tdClass, thClass } from "@/features/employees/employees";
@@ -17,11 +18,10 @@ export function EmployeeLeave({ api, employeeId, name, year, canManage }: { api:
   const [balances, reloadBalances] = useLoad(() => employeeBalances(api, employeeId, shownYear), [api, employeeId, shownYear]);
   const [adjustments, reloadAdjustments] = useLoad(() => listAdjustments(api, employeeId), [api, employeeId]);
   const [adding, setAdding] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   return (
     <div className="grid gap-6">
       <section aria-labelledby="ebal-h" className={cn(cardClass, "min-w-0")}>
-        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-ac-border px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ac-border px-5 py-4">
           <h2 id="ebal-h" className="text-[15px] font-semibold text-ac-fg">
             Leave balances
           </h2>
@@ -49,11 +49,6 @@ export function EmployeeLeave({ api, employeeId, name, year, canManage }: { api:
           <BalanceCells balances={balances.data} label={`${name}'s balances for ${shownYear}`} />
         )}
       </section>
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
       <section aria-labelledby="adj-h" className={cn(cardClass, "min-w-0")}>
         <h2 id="adj-h" className="px-5 py-4 text-[15px] font-semibold text-ac-fg">
           Adjustments
@@ -63,9 +58,7 @@ export function EmployeeLeave({ api, employeeId, name, year, canManage }: { api:
         ) : adjustments.kind !== "ok" ? (
           <ErrorState message={failMessage(adjustments)} onRetry={reloadAdjustments} />
         ) : adjustments.data.length === 0 ? (
-          <div className="border-t border-ac-border">
-            <EmptyState title="No adjustments">Balances follow the leave types' days a year and the requests taken.</EmptyState>
-          </div>
+          <EmptyLine title="No adjustments">Balances follow the leave types' days a year and the requests taken.</EmptyLine>
         ) : (
           <ScrollRegion label="Adjustments, scrollable">
             <table aria-label="Adjustments" className="w-full min-w-[600px] border-t border-ac-border text-[13px]">
@@ -116,7 +109,9 @@ export function EmployeeLeave({ api, employeeId, name, year, canManage }: { api:
           onClose={() => setAdding(false)}
           onDone={(text) => {
             setAdding(false);
-            setMessage(text);
+            // The outcome is a toast (D-68). No Undo: an adjustment is audited with its reason; a
+            // correction is another adjustment.
+            toasts.success({ title: "Balance adjusted", description: text });
             reloadBalances();
             reloadAdjustments();
           }}

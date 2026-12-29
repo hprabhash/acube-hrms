@@ -90,6 +90,7 @@ func (h *Handlers) log() *slog.Logger {
 // policy_document: policies.manage for all branches (HR publishes the company's policies, IMP-176).
 // letterhead_image: organization.settings.manage for all branches (the org admin's logo and signature, Z-27e).
 // ticket_attachment: anyone signed in, as anyone may raise a ticket; attaching checks the ticket (Z-44b).
+// tax_certificate: payroll.filings.export for all branches (payroll issues the portal's certificates, UX-D-014).
 func mayUpload(ctx context.Context, tx db.Tx, b db.Binding, purpose string) error {
 	switch purpose {
 	case "ticket_attachment":
@@ -97,6 +98,11 @@ func mayUpload(ctx context.Context, tx db.Tx, b db.Binding, purpose string) erro
 	case "policy_document":
 		var ok bool
 		if err := tx.QueryRow(ctx, `SELECT app.bound_user_all_scope('policies.manage')`).Scan(&ok); err != nil || ok {
+			return err
+		}
+	case "tax_certificate":
+		var ok bool
+		if err := tx.QueryRow(ctx, `SELECT app.bound_user_all_scope('payroll.filings.export')`).Scan(&ok); err != nil || ok {
 			return err
 		}
 	case "letterhead_image":
@@ -393,7 +399,20 @@ func (h *Handlers) GetDownloadLink(ctx context.Context, req api.GetDownloadLinkR
 			return storageRefusal(err)
 		}
 		out = api.DownloadLink{Url: link.URL, ExpiresAt: link.ExpiresAt}
-		return db.RecordAudit(ctx, tx, b, "file.download_link_issued", "file", f.id.String(), httpx.RequestIDFrom(ctx))
+		if f.purpose != string(api.FilePurposeEmployeeDocument) {
+			return db.RecordAudit(ctx, tx, b, "file.download_link_issued", "file", f.id.String(), httpx.RequestIDFrom(ctx))
+		}
+		// D-80 (4): a person's document downloaded by someone else is a sensitive view. People read
+		// their own documents, so a document whose row the reader cannot see is someone else's.
+		var owner *string
+		if err := tx.QueryRow(ctx, `SELECT employee_id::text FROM employee_documents WHERE file_id = $1`, f.id).Scan(&owner); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		subject := ""
+		if owner != nil {
+			subject = *owner
+		}
+		return db.RecordSensitiveRead(ctx, tx, b, "file.download_link_issued", "file", f.id.String(), httpx.RequestIDFrom(ctx), "document", subject, nil)
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
 		return pr, err

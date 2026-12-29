@@ -71,7 +71,7 @@ describe("Onboarding › Settings", () => {
     const { api, calls } = fake();
     const user = userEvent.setup();
     const { container } = render(<OnboardingSettingsView api={api} manages />);
-    expect(await screen.findByText(/Provisional default \(BR-ONB-001/)).toBeTruthy();
+    expect(await screen.findByText(/Provisional default/)).toBeTruthy();
     const rules = screen.getByRole("region", { name: "Status and readiness" });
     const behind = within(rules).getByLabelText("Behind within (days to joining)");
     await user.clear(behind);
@@ -93,7 +93,8 @@ describe("Onboarding › Settings", () => {
     await user.type(within(last).getByLabelText("What"), "Meet your buddy");
 
     await user.click(screen.getByRole("button", { name: "Save onboarding settings" }));
-    expect(await screen.findByRole("status")).toHaveProperty("textContent", "Onboarding settings saved. They apply to joiners added from now on; joiners already added keep their copy.");
+    // The outcome is a toast (D-68): its title names it, the sentence says what happened.
+    expect((await screen.findByRole("status", { name: "Onboarding settings saved" })).textContent).toContain("Onboarding settings saved. They apply to joiners added from now on; joiners already added keep their copy.");
     const put = calls.find((c) => c.method === "PUT")!;
     expect(put.headers.get("If-Match")).toBe('"0"');
     const body = put.body as { template: { key: string; title: string; group: string; owner: string }[]; agenda: unknown[]; thresholds: Record<string, number>; joinedStatus: string };

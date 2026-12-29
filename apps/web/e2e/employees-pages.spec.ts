@@ -12,9 +12,60 @@ test("the employee directory", async ({ page }, info) => {
   test.setTimeout(60_000);
   await signInAs(page, "e2e-admin");
   await page.goto("/hr/employees");
-  await expect(page.getByRole("main").getByRole("table", { name: "Employees" })).toContainText("சுப்பிரமணியம்", { timeout: 15_000 });
+  // The table, or the cards under 720px (UX-B-014): both are named Employees.
+  const main = page.getByRole("main");
+  await expect(main.getByLabel("Employees", { exact: true })).toContainText("சுப்பிரமணியம்", { timeout: 15_000 });
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-directory.png`, fullPage: true });
+});
+
+// UX-B-014: the view switch. A phone opens on the cards; either view is one click away.
+test("the directory's card view and its switch", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-admin");
+  await page.goto("/hr/employees");
+  const main = page.getByRole("main");
+  const phone = (page.viewportSize()?.width ?? 0) < 720;
+  await expect(main.getByRole("button", { name: phone ? "Card view" : "Table view" })).toHaveAttribute("aria-pressed", "true", { timeout: 15_000 });
+  await main.getByRole("button", { name: "Card view" }).click();
+  const cards = main.getByRole("list", { name: "Employees" });
+  await expect(cards.getByRole("article").first()).toContainText("Reports to", { timeout: 15_000 });
+  await expect(main.getByRole("table", { name: "Employees" })).toHaveCount(0);
+  // The cards never widen the page.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-directory-cards.png`, fullPage: true });
+  await main.getByRole("button", { name: "Table view" }).click();
+  await expect(main.getByRole("table", { name: "Employees" })).toBeVisible();
+});
+
+// UX-B-013: the bulk bar over the selected rows, and an action's dialog, at every size.
+test("the directory's bulk bar", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-admin");
+  await page.goto("/hr/employees");
+  const main = page.getByRole("main");
+  if ((page.viewportSize()?.width ?? 0) < 720) await main.getByRole("button", { name: "Table view" }).click({ timeout: 15_000 });
+  const table = main.getByRole("table", { name: "Employees" });
+  const boxes = table.getByRole("checkbox", { name: /^Select (?!all)/ });
+  await boxes.nth(0).check({ timeout: 15_000 });
+  await boxes.nth(1).check();
+  const bar = page.getByRole("toolbar", { name: "Bulk actions for 2 people" });
+  await expect(bar).toBeVisible();
+  // The bar floats inside the screen and never widens the page.
+  const box = await bar.boundingBox();
+  expect(box && box.x >= 0 && box.x + box.width <= (page.viewportSize()?.width ?? 0) + 1).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-directory-bulk.png` });
+  await bar.getByRole("button", { name: "Move branch" }).click();
+  const dialog = page.getByRole("dialog", { name: "Move 2 people to a branch" });
+  await expect(dialog.getByLabel("Branch")).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-directory-bulk-move.png` });
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await bar.getByRole("button", { name: "Clear selection" }).click();
+  await expect(page.getByRole("toolbar", { name: /^Bulk actions/ })).toHaveCount(0);
 });
 
 test("the add-employee dialog fits", async ({ page }, info) => {
@@ -31,10 +82,18 @@ test("a profile and its position history", async ({ page }, info) => {
   await signInAs(page, "e2e-admin");
   await page.goto(`/hr/employees/${ID}`);
   const main = page.getByRole("main");
-  await expect(main.getByRole("heading", { level: 2, name: LONG })).toBeVisible({ timeout: 15_000 });
+  // The name is the page's h1, in the hero (UX-B-016).
+  await expect(main.getByRole("heading", { level: 1, name: LONG })).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByRole("region", { name: "About" })).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-profile.png`, fullPage: true });
+  // UX-B-018: the personal and contact lists are on Personal.
+  await main.getByRole("tab", { name: "Personal" }).click();
+  await expect(main.getByRole("region", { name: "Personal details" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-profile-personal.png`, fullPage: true });
   await main.getByRole("tab", { name: "Employment" }).click();
+  await expect(main.getByRole("region", { name: "Role" })).toBeVisible();
   await expect(main.getByRole("table", { name: "Position history" })).toContainText("Scheduled");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-positions.png`, fullPage: true });
@@ -70,9 +129,32 @@ test("my profile: overview and bank accounts", async ({ page }, info) => {
   await signInAs(page, "e2e-employee");
   await page.goto("/me/profile");
   const main = page.getByRole("main");
-  await expect(main.getByRole("heading", { level: 2, name: LONG })).toBeVisible({ timeout: 15_000 });
+  // The name is the page's h1, in the hero with the tabs (UX-B-020).
+  await expect(main.getByRole("heading", { level: 1, name: LONG })).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByRole("region", { name: "About" })).toBeVisible({ timeout: 15_000 });
+  // IMP-423: the Online dot is on the photo, and on a desktop every section's tab is in the card.
+  const dot = main.getByRole("img", { name: "Online" });
+  if (await dot.count()) {
+    const inside = await dot.evaluate((el) => {
+      const d = el.getBoundingClientRect();
+      const a = el.previousElementSibling!.getBoundingClientRect();
+      return d.left >= a.left && d.right <= a.right + 2 && d.bottom <= a.bottom + 2;
+    });
+    expect(inside, "the Online dot is off the photo").toBe(true);
+  }
+  const sections = main.getByRole("navigation", { name: "Profile sections" });
+  // IMP-424: the card with its tabs is compact. It is 189px for ordinary details; this person's long
+  // email and cleared verification each add a line (245px). The card before it was about 325px at least.
+  const card = (await main.locator("section").filter({ has: page.getByRole("heading", { level: 1 }) }).boundingBox())!;
+  if (info.project.name.startsWith("desktop")) expect(card.height).toBeLessThanOrEqual(250);
+  if (info.project.name.startsWith("desktop")) expect(await sections.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-profile.png`, fullPage: true });
+  // UX-B-021: the Employment view.
+  await main.getByRole("navigation", { name: "Profile sections" }).getByRole("link", { name: "Employment" }).click();
+  await expect(main.getByRole("region", { name: "Work location" })).toBeVisible({ timeout: 15_000 });
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-employment.png`, fullPage: true });
   await main.getByRole("navigation", { name: "Profile sections" }).getByRole("link", { name: "Bank & IDs" }).click();
   await expect(main.getByRole("table", { name: "My bank accounts" })).toContainText("6789", { timeout: 15_000 });
   await expectClean(page);
@@ -95,6 +177,8 @@ test("documents: HR's tab with review actions, and my documents with the upload 
   await page.goto("/me/profile/documents");
   await expect(main.getByRole("table", { name: "Documents" })).toContainText("university seal", { timeout: 15_000 });
   await expect(main.getByRole("button", { name: /^Verify/ })).toHaveCount(0);
+  // UX-B-013: what HR asked for from the directory.
+  await expect(main.getByRole("region", { name: "HR asked you to upload" })).toContainText("Address proof");
   await expectClean(page);
   await page.screenshot({ path: `${DOCS}/${info.project.name}-mine.png`, fullPage: true });
   await main.getByRole("button", { name: "Upload document" }).click();

@@ -12,6 +12,7 @@ import type { ApiClient } from "@acube/api-client";
 import { BadgeCheck, Plus, Trash2 } from "lucide-react";
 import { ErrorState, FormDialog, LoadingRows, SelectField, TextField, buttonClass, cardClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listDocuments } from "@/features/files/documents-client";
@@ -48,33 +49,39 @@ const STATUS_TONE: Record<string, string> = {
 type Dialog = { kind: "skill"; skill: Skill | null } | { kind: "cert"; cert: Certification | null } | null;
 
 /** The Skills tab: skills and certifications, with the changes the caller may make. */
-export function SkillsPanel({ api, scope }: { api: ApiClient; scope: SkillsScope }) {
+export function SkillsPanel({
+  api,
+  scope,
+  onChanged,
+}: {
+  api: ApiClient;
+  scope: SkillsScope;
+  /** Told the list a change answered with, so the profile's Skills count and Overview stay current (UX-B-018). */
+  onChanged?: (next: SkillsView) => void;
+}) {
   const key = scope.kind === "me" ? "me" : scope.employeeId;
   const [state, reload] = useLoad(() => getSkills(api, scope), [api, key]);
   const [fresh, setFresh] = useState<SkillsView | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const v = fresh ?? (state.kind === "ok" ? state.data : null);
 
-  const done = (text: string, next: SkillsView) => {
+  const fail = (description: string) => toasts.error({ title: "Couldn't make the change", description });
+  const done = (title: string, text: string, next: SkillsView) => {
     setDialog(null);
-    setProblem(null);
-    setMessage(text);
+    toasts.success({ title, description: text });
     setFresh(next);
+    onChanged?.(next);
   };
-  async function act(run: () => ReturnType<typeof getSkills>, text: string, conflict: string) {
-    setMessage(null);
-    setProblem(null);
+  async function act(run: () => ReturnType<typeof getSkills>, title: string, text: string, conflict: string) {
     const r = await run();
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind === "ok") return done(text, r.data);
+    if (r.kind === "ok") return done(title, text, r.data);
     if (r.kind === "conflict" || r.kind === "stale") {
       setFresh(null);
       reload();
-      return setProblem(r.kind === "stale" ? "This changed meanwhile. The latest is shown; try again." : conflict);
+      return fail(r.kind === "stale" ? "This changed meanwhile. The latest is shown; try again." : conflict);
     }
-    setProblem(failMessage(r));
+    fail(failMessage(r));
   }
 
   if (state.kind === "loading" && !v) return <LoadingRows rows={4} label="Loading skills" />;
@@ -96,16 +103,6 @@ export function SkillsPanel({ api, scope }: { api: ApiClient; scope: SkillsScope
   const employeeId = v.employeeId;
   return (
     <div className="grid min-w-0 gap-4">
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          {problem}
-        </p>
-      )}
       <section aria-labelledby={`skills-h-${key}`} className={cn(cardClass, "min-w-0")}>
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-ac-border px-5 py-4">
           <div className="min-w-0">
@@ -115,7 +112,7 @@ export function SkillsPanel({ api, scope }: { api: ApiClient; scope: SkillsScope
             <p className="text-[13px] text-ac-muted">Self-declared and endorsed by the reporting manager.</p>
           </div>
           {v.canEdit && (
-            <button type="button" className={buttonClass} onClick={() => (setMessage(null), setDialog({ kind: "skill", skill: null }))}>
+            <button type="button" className={buttonClass} onClick={() => setDialog({ kind: "skill", skill: null })}>
               <Plus aria-hidden="true" className="size-4" />
               Add skill
             </button>
@@ -144,7 +141,7 @@ export function SkillsPanel({ api, scope }: { api: ApiClient; scope: SkillsScope
                         type="button"
                         className={smallButton}
                         aria-label={`Withdraw endorsement of ${k.name}`}
-                        onClick={() => void act(() => endorseSkill(api, employeeId, k.id, false), `Endorsement of ${k.name} withdrawn.`, "This skill has no endorsement to withdraw.")}
+                        onClick={() => void act(() => endorseSkill(api, employeeId, k.id, false), "Endorsement withdrawn", `Endorsement of ${k.name} withdrawn.`, "This skill has no endorsement to withdraw.")}
                       >
                         Withdraw endorsement
                       </button>
@@ -153,7 +150,7 @@ export function SkillsPanel({ api, scope }: { api: ApiClient; scope: SkillsScope
                         type="button"
                         className={smallButton}
                         aria-label={`Endorse ${k.name}`}
-                        onClick={() => void act(() => endorseSkill(api, employeeId, k.id, true), `${k.name} endorsed.`, "You have already endorsed this skill.")}
+                        onClick={() => void act(() => endorseSkill(api, employeeId, k.id, true), "Skill endorsed", `${k.name} endorsed.`, "You have already endorsed this skill.")}
                       >
                         <BadgeCheck aria-hidden="true" className="size-3.5" />
                         Endorse
@@ -161,14 +158,14 @@ export function SkillsPanel({ api, scope }: { api: ApiClient; scope: SkillsScope
                     ))}
                   {v.canEdit && (
                     <>
-                      <button type="button" className={smallButton} aria-label={`Change ${k.name}`} onClick={() => (setMessage(null), setDialog({ kind: "skill", skill: k }))}>
+                      <button type="button" className={smallButton} aria-label={`Change ${k.name}`} onClick={() => setDialog({ kind: "skill", skill: k })}>
                         Change
                       </button>
                       <button
                         type="button"
                         className={smallButton}
                         aria-label={`Remove ${k.name}`}
-                        onClick={() => void act(() => removeSkill(api, scope, k), `${k.name} removed.`, "")}
+                        onClick={() => void act(() => removeSkill(api, scope, k), "Skill removed", `${k.name} removed.`, "")}
                       >
                         <Trash2 aria-hidden="true" className="size-3.5" />
                         Remove
@@ -191,7 +188,7 @@ export function SkillsPanel({ api, scope }: { api: ApiClient; scope: SkillsScope
             <p className="text-[13px] text-ac-muted">Expiry reminders are sent {v.reminderDays} days ahead.</p>
           </div>
           {v.canEdit && (
-            <button type="button" className={buttonClass} onClick={() => (setMessage(null), setDialog({ kind: "cert", cert: null }))}>
+            <button type="button" className={buttonClass} onClick={() => setDialog({ kind: "cert", cert: null })}>
               <Plus aria-hidden="true" className="size-4" />
               Add certification
             </button>
@@ -227,21 +224,21 @@ export function SkillsPanel({ api, scope }: { api: ApiClient; scope: SkillsScope
                       type="button"
                       className={smallButton}
                       aria-label={`Verify ${c.name}`}
-                      onClick={() => void act(() => verifyCertification(api, employeeId, c.id), `${c.name} verified.`, "This certification is already verified.")}
+                      onClick={() => void act(() => verifyCertification(api, employeeId, c.id), "Certification verified", `${c.name} verified.`, "This certification is already verified.")}
                     >
                       Verify
                     </button>
                   )}
                   {v.canEdit && (
                     <>
-                      <button type="button" className={smallButton} aria-label={`Change ${c.name}`} onClick={() => (setMessage(null), setDialog({ kind: "cert", cert: c }))}>
+                      <button type="button" className={smallButton} aria-label={`Change ${c.name}`} onClick={() => setDialog({ kind: "cert", cert: c })}>
                         Change
                       </button>
                       <button
                         type="button"
                         className={smallButton}
                         aria-label={`Remove ${c.name}`}
-                        onClick={() => void act(() => removeCertification(api, scope, c), `${c.name} removed.`, "")}
+                        onClick={() => void act(() => removeCertification(api, scope, c), "Certification removed", `${c.name} removed.`, "")}
                       >
                         <Trash2 aria-hidden="true" className="size-3.5" />
                         Remove
@@ -255,10 +252,10 @@ export function SkillsPanel({ api, scope }: { api: ApiClient; scope: SkillsScope
         )}
       </section>
       {dialog?.kind === "skill" && (
-        <SkillDialog api={api} scope={scope} skill={dialog.skill} onClose={() => setDialog(null)} onSaved={(next, name) => done(dialog.skill ? `${name} saved.` : `${name} added.`, next)} />
+        <SkillDialog api={api} scope={scope} skill={dialog.skill} onClose={() => setDialog(null)} onSaved={(next, name) => done(dialog.skill ? "Skill saved" : "Skill added", dialog.skill ? `${name} saved.` : `${name} added.`, next)} />
       )}
       {dialog?.kind === "cert" && (
-        <CertDialog api={api} scope={scope} cert={dialog.cert} onClose={() => setDialog(null)} onSaved={(next, name) => done(dialog.cert ? `${name} saved.` : `${name} added.`, next)} />
+        <CertDialog api={api} scope={scope} cert={dialog.cert} onClose={() => setDialog(null)} onSaved={(next, name) => done(dialog.cert ? "Certification saved" : "Certification added", dialog.cert ? `${name} saved.` : `${name} added.`, next)} />
       )}
     </div>
   );

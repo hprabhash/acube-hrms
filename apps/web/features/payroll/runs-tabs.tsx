@@ -8,8 +8,8 @@ export function RunsTabs({ current }: { current: "runs" | "settlements" }) {
       label="Payroll runs"
       current={current}
       tabs={[
-        { id: "runs", label: "Runs", href: "/payroll" },
-        { id: "settlements", label: "Settlements", href: "/payroll/settlements" },
+        { id: "runs", label: "Runs", icon: "wallet" as const, href: "/payroll" },
+        { id: "settlements", label: "Settlements", icon: "logout" as const, href: "/payroll/settlements" },
       ]}
     />
   );

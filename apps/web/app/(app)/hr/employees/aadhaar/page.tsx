@@ -2,6 +2,7 @@
 // BR-DATA-002): the purpose notice shown before anyone records the Aadhaar last 4 digits. Read by
 // employee records holders, changed by records managers for all branches; each change is a new
 // notice version, and an org admin can lock it in Admin › Policy settings. The API checks again.
+import Link from "next/link";
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";
@@ -19,9 +20,9 @@ export default async function AadhaarNoticePage() {
       <AppHeader title="Aadhaar notice" />
       <PageMain>
         <p className="text-[13px]">
-          <a href="/hr/employees" className="text-ac-link hover:underline">
+          <Link href="/hr/employees" className="text-ac-link hover:underline">
             ← Employees
-          </a>
+          </Link>
         </p>
         <PageHeader
           title="Aadhaar notice"

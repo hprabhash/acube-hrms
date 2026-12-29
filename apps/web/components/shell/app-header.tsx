@@ -5,17 +5,20 @@
 // bell and the account menu on the avatar. Below 640px the crumbs keep only the page
 // and the search and quick action keep their names for assistive technology only.
 import Link from "next/link";
+import { RefreshBar } from "@/components/app/refresh-bar";
 import { usePathname } from "next/navigation";
 import { Fragment, useEffect, useState, useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
-import { ChevronRight, Moon, Plus, Search, Sun } from "lucide-react";
-import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import { ChevronRight, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Sun } from "lucide-react";
+import { IconTip } from "@/components/app/kit";
+import { useSidebar } from "@/components/ui/sidebar";
 import { HeaderBell } from "@/features/activity/screens";
 import { QUICK_ACTION_EVENT, crumbsFor, quickActionFor } from "@/features/shell/header-logic";
 import { AccountMenu } from "./account-menu";
 import { CrumbIcon } from "./icons";
 import { CommandPalette, paletteLabel } from "./command-palette";
 import { Kbd } from "./kbd";
+import { PageArt } from "./page-art";
 import { ShortcutsDialog } from "./shortcuts-dialog";
 import { useShell } from "./shell-context";
 
@@ -62,8 +65,11 @@ export function AppHeader({ title }: { title: string }) {
   }, [resolvedTheme, setTheme]);
 
   return (
-    <header className="sticky top-0 z-10 flex min-h-[60px] shrink-0 items-center gap-2 border-b border-ac-border bg-ac-card py-2.5 pr-4 pl-3 max-sm:pr-3">
-      <SidebarTrigger aria-label="Toggle navigation" className="size-9 text-ac-fg-2 md:size-8" />
+    <>
+    {/* UX-A-007 (Main.dc.html .ac-head): its own bordered panel with 14px top corners and the shadow
+        seam (globals.css .acube-head), stuck 12px from the top (8px below 900px) under the canvas strip. */}
+    <header data-app-header="" className="acube-head sticky top-3 z-10 flex min-h-[60px] shrink-0 items-center gap-2 bg-ac-card py-2.5 pr-4 pl-3 max-md:top-2 max-sm:pr-3">
+      <SidebarToggle />
       <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-ac-border" />
       <nav aria-label="Breadcrumb" className="mr-2 min-w-0">
         <ol className="flex min-w-0 items-center gap-1.5 text-[13px] text-ac-muted">
@@ -129,9 +135,11 @@ export function AppHeader({ title }: { title: string }) {
           <span className="max-sm:sr-only">{quick.label}</span>
         </Link>
       )}
-      <button type="button" onClick={toggleTheme} aria-label={dark ? "Switch to light theme" : "Switch to dark theme"} className={ghost}>
-        {dark ? <Sun aria-hidden="true" className="size-4" strokeWidth={1.75} /> : <Moon aria-hidden="true" className="size-4" strokeWidth={1.75} />}
-      </button>
+      <IconTip tip={dark ? "Switch to light theme" : "Switch to dark theme"}>
+        <button type="button" onClick={toggleTheme} aria-label={dark ? "Switch to light theme" : "Switch to dark theme"} className={ghost}>
+          {dark ? <Sun aria-hidden="true" className="size-4" strokeWidth={1.75} /> : <Moon aria-hidden="true" className="size-4" strokeWidth={1.75} />}
+        </button>
+      </IconTip>
       <HeaderBell />
       <span className="ml-0.5">
         <AccountMenu user={shell.user} csrfToken={shell.csrfToken} onShortcuts={() => setShowKeys(true)} />
@@ -148,6 +156,31 @@ export function AppHeader({ title }: { title: string }) {
           else if (id === "toggle-sidebar") toggleSidebar();
         }}
       />
+      <RefreshBar />
     </header>
+    <PageArt />
+    </>
+  );
+}
+
+/** The sidebar toggle (UX-A-003; Main.dc.html L948): the panel icon shows what pressing does, the
+ * name says it, and the tooltip gives the shortcut. Below 900px it opens the menu sheet. */
+function SidebarToggle() {
+  const { state, isMobile, openMobile, toggleSidebar } = useSidebar();
+  const open = isMobile ? openMobile : state === "expanded";
+  const label = isMobile ? (open ? "Close navigation" : "Open navigation") : open ? "Collapse sidebar" : "Expand sidebar";
+  const Icon = open ? PanelLeftClose : PanelLeftOpen;
+  return (
+    <IconTip tip={`${label} · Ctrl B`}>
+      <button
+        type="button"
+        data-sidebar="trigger"
+        aria-label={label}
+        onClick={toggleSidebar}
+        className="inline-grid size-9 shrink-0 place-items-center rounded-xs text-ac-fg-2 outline-none transition-colors duration-(--duration-fast) hover:bg-ac-hover hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 md:size-8"
+      >
+        <Icon aria-hidden="true" className="size-4" strokeWidth={1.75} />
+      </button>
+    </IconTip>
   );
 }

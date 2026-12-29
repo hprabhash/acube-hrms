@@ -45,7 +45,7 @@ test("an accessory from stock to the employee, then lost with a note", async ({ 
   await expect(dialog.getByRole("option", { name: c.person })).toBeAttached({ timeout: 15_000 });
   await dialog.getByLabel(/^Person/).selectOption({ label: c.person });
   await dialog.getByRole("button", { name: "Issue" }).click();
-  await expect(admin.locator("p[role=status]")).toContainText(`Issued 1 ${name} to ${c.name}.`);
+  await expect(admin.getByRole("status", { name: "Accessory issued" })).toContainText(`Issued 1 ${name} to ${c.name}.`);
   await expect(main).toContainText("2 in stock");
 
   const employee = await as(browser, c.login);
@@ -59,7 +59,7 @@ test("an accessory from stock to the employee, then lost with a note", async ({ 
   await expect(dialog).toContainText("loss or damage is recorded with a note");
   await dialog.getByLabel(/^What happened/).fill("Left on the train; HR to decide");
   await dialog.getByRole("button", { name: "Record return" }).click();
-  await expect(admin.locator("p[role=status]")).toContainText(`Recorded as lost for ${c.name}, with your note.`);
+  await expect(admin.getByRole("status", { name: "Outcome recorded" })).toContainText(`Recorded as lost for ${c.name}, with your note.`);
   await expect(main).toContainText("2 in stock");
   await expect(main.getByRole("table", { name: "Issued to" })).toContainText("Left on the train");
 

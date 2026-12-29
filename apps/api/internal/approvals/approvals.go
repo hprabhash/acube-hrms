@@ -263,6 +263,8 @@ func lockSubject(ctx context.Context, tx db.Tx, reqType string, id openapi_types
 		return leave.LockWFH(ctx, tx, id)
 	case attendance.CompOffRequestType:
 		return attendance.LockCompOff(ctx, tx, id)
+	case attendance.OnDutyRequestType:
+		return attendance.LockOnDuty(ctx, tx, id)
 	case attendance.RequestType:
 		return attendance.Lock(ctx, tx, id)
 	case timesheets.RequestType:
@@ -289,6 +291,8 @@ func settleSubject(ctx context.Context, tx db.Tx, b db.Binding, reqType string, 
 		return leave.SettleWFH(ctx, tx, id, approve, comment)
 	case attendance.CompOffRequestType:
 		return attendance.SettleCompOff(ctx, tx, id, approve, comment)
+	case attendance.OnDutyRequestType:
+		return attendance.SettleOnDuty(ctx, tx, id, approve, comment)
 	case attendance.RequestType:
 		return attendance.Settle(ctx, tx, id, approve, comment)
 	case timesheets.RequestType:
@@ -319,6 +323,8 @@ func notifyDecision(ctx context.Context, tx db.Tx, reqType string, id openapi_ty
 		n.Type = pick("wfh.approved", "wfh.rejected") // KL-124
 	case attendance.CompOffRequestType:
 		n.Type = pick("comp_off.approved", "comp_off.rejected") // Z-30b
+	case attendance.OnDutyRequestType:
+		n.Type = pick("on_duty.approved", "on_duty.rejected") // UX-A-034, D-82
 	case attendance.RequestType:
 		n.Type = pick("attendance.correction_approved", "attendance.correction_rejected")
 	case timesheets.RequestType:
@@ -386,7 +392,8 @@ func decisionComment(c *string, approve bool) (*string, error) {
 }
 
 // bulkTypes are the request types decided in bulk (Z-31b; D-21).
-var bulkTypes = map[string]bool{leave.RequestType: true, leave.WFHRequestType: true, timesheets.RequestType: true, attendance.RequestType: true}
+var bulkTypes = map[string]bool{leave.RequestType: true, leave.WFHRequestType: true, attendance.OnDutyRequestType: true, timesheets.RequestType: true,
+	attendance.RequestType: true}
 
 // decide decides one step as the caller, for the single and the bulk decision. In bulk (Z-31b) it
 // refuses other request types and leave with a missing certificate, and audits with bulk true.
@@ -540,7 +547,7 @@ func (h *Handlers) DecideApprovalsInBulk(ctx context.Context, req api.DecideAppr
 	}, len(req.Body.Items))
 	for i, it := range req.Body.Items {
 		o := &out.Data[i]
-		o.RequestId, o.StepId, o.Outcome = it.RequestId, it.StepId, api.Decided
+		o.RequestId, o.StepId, o.Outcome = it.RequestId, it.StepId, api.ApprovalBulkResultDataOutcomeDecided
 		err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
 			return decide(ctx, tx, b, it.RequestId, it.StepId, approve, comment, nil, true)
 		})
@@ -556,7 +563,7 @@ func (h *Handlers) DecideApprovalsInBulk(ctx context.Context, req api.DecideAppr
 		if len(p.P.Errors) > 0 {
 			msg = p.P.Errors[0].Message
 		}
-		o.Outcome, o.Code, o.Message = api.Refused, module.Ptr(p.P.Code), module.Ptr(msg)
+		o.Outcome, o.Code, o.Message = api.ApprovalBulkResultDataOutcomeRefused, module.Ptr(p.P.Code), module.Ptr(msg)
 	}
 	return api.DecideApprovalsInBulk200JSONResponse{Body: out}, nil
 }

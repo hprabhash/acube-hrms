@@ -87,13 +87,13 @@ describe("Assets by branch (D-27 (1))", () => {
       return [500];
     });
     render(<AssetInventory api={api} canManage today="2026-12-12" />);
-    await userEvent.click(await screen.findByRole("button", { name: "Add device" }));
-    const dialog = await screen.findByRole("dialog", { name: "Add device" });
+    await userEvent.click(await screen.findByRole("button", { name: "Add asset" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add asset" });
     await userEvent.type(within(dialog).getByLabelText(/^Tag/), "LAP-0101");
     await userEvent.type(within(dialog).getByLabelText(/^Name/), "ThinkPad");
     await within(dialog).findByRole("option", { name: "Coimbatore" });
     await userEvent.selectOptions(within(dialog).getByLabelText(/^Branch/), "b2");
-    await userEvent.click(within(dialog).getByRole("button", { name: "Add device" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add asset" }));
     expect(
       await within(dialog).findByText("You manage assets in other branches only. Choose one of yours."),
     ).toBeTruthy();
@@ -113,7 +113,7 @@ describe("Transfer and due back (D-27 (2), (4))", () => {
       return [500];
     });
     const { container } = render(<AssetPage api={api} assetId="a1" canManage today="2026-12-12" />);
-    const handovers = await screen.findByRole("table", { name: "Handovers" });
+    const handovers = await screen.findByRole("list", { name: "Handovers" });
     expect(handovers.textContent).toContain("Due back 31 Dec 2026");
     expect(screen.getByText("Head office")).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
@@ -125,7 +125,7 @@ describe("Transfer and due back (D-27 (2), (4))", () => {
     await userEvent.selectOptions(within(dialog).getByLabelText(/^Condition/), "fair");
     await userEvent.type(within(dialog).getByLabelText(/^Note/), "Scratch on the lid");
     await userEvent.click(within(dialog).getByRole("button", { name: "Transfer" }));
-    expect((await screen.findByRole("status")).textContent).toContain(
+    expect((await screen.findByRole("status", { name: "Device transferred" })).textContent).toContain(
       "Transferred LAP-0101 to Arjun S. Asha A was told, and Arjun S acknowledges it in My assets.",
     );
     expect(calls.find((c) => c.url === "/assets/a1/transfer")?.body).toEqual({
@@ -155,7 +155,7 @@ describe("Transfer and due back (D-27 (2), (4))", () => {
     await userEvent.clear(due);
     await userEvent.type(due, "2027-01-15");
     await userEvent.click(within(dialog).getByRole("button", { name: "Hand over" }));
-    await screen.findByRole("status");
+    await screen.findByRole("status", { name: "Device assigned" });
     expect(calls.find((c) => c.url === "/assets/a2/assign")?.body).toEqual({
       employeeId: "e2",
       assignedOn: "2026-12-12",

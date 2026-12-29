@@ -84,7 +84,11 @@ func assignmentOf(ctx context.Context, tx db.Tx, project, assignment openapi_typ
 	q := `SELECT a.billable AND p.billable FROM project_assignments a JOIN projects p ON p.tenant_id = a.tenant_id AND p.id = a.project_id
 		WHERE a.id = $1 AND a.project_id = $2`
 	if lock {
-		q += ` FOR NO KEY UPDATE OF a`
+		// Not a row lock: that asks for the permission to change the assignment too (00255), which
+		// the holder of the billing permission need not have (BR-PRJ-001).
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('assignment-rates:' || $1::text, 0))`, assignment); err != nil {
+			return false, err
+		}
 	}
 	var billable bool
 	err := tx.QueryRow(ctx, q, assignment, project).Scan(&billable)

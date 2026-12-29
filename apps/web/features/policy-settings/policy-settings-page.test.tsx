@@ -117,7 +117,7 @@ describe("PolicySettingsPage", () => {
     expect(within(newest).getByText("Grace minutes")).toBeTruthy();
     expect(within(newest).getByText("10")).toBeTruthy();
     expect(within(first).getByText("From the start")).toBeTruthy();
-    expect(within(first).getByText("Source: Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)")).toBeTruthy();
+    expect(within(first).getByText("Source: Default set on 16 Dec 2026; provisional")).toBeTruthy();
   });
 
   it("shows the no-access state and a retry", async () => {

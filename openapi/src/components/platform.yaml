@@ -85,6 +85,7 @@ Tenant:
       timezone,
       suspendedAt,
       createdAt,
+      demo,
     ]
   properties:
     id:
@@ -113,11 +114,14 @@ Tenant:
     createdAt:
       type: string
       format: date-time
+    demo:
+      type: boolean
+      description: A demo company (D-86), marked when it was created; only a demo company can receive demo data. Never changes.
 TenantCreate:
   type: object
   additionalProperties: false
   required: [name, slug, employeeIdPrefix, timezone, firstAdmin]
-  description: Creates the organization with default settings and invites its first organization admin (ORG-001).
+  description: Creates the organization with default settings and common data it can edit (D-85), and invites its first organization admin (ORG-001).
   properties:
     name:
       type: string
@@ -139,6 +143,10 @@ TenantCreate:
       minLength: 1
       maxLength: 64
       description: IANA time zone.
+    demo:
+      type: boolean
+      default: false
+      description: Marks the company as a demo company (D-86), for demonstrations and training; only a demo company can receive demo data. It cannot be changed later.
     firstAdmin:
       type: object
       additionalProperties: false
@@ -350,6 +358,59 @@ TenantLimitsInput:
       description: The trial's last day (null for none, which converts a trial); at most ten years ahead. The page suggests 30 days from today.
     seatLimit: { type: [integer, "null"], minimum: 1, maximum: 1000000, description: Null for no limit. }
     reason: { type: string, minLength: 1, maxLength: 500, description: Recorded in the platform audit log. }
+DemoDataState:
+  type: string
+  enum: [none, running, interrupted, failed, loaded]
+  description: >-
+    none: never started. running: being loaded now. interrupted: it showed no sign of life for two
+    minutes, for example because the server restarted; it may be started again and goes on where it
+    stopped, as may a failed one. loaded: done, once for a company.
+DemoDataStep:
+  type: object
+  additionalProperties: false
+  required: [key, title, done]
+  properties:
+    key: { type: string }
+    title: { type: string, description: "What the step loads, in plain words." }
+    done: { type: boolean }
+DemoDataUser:
+  type: object
+  additionalProperties: false
+  required: [email, displayName, role, setsUpTwoStep]
+  properties:
+    email: { type: string, format: email }
+    displayName: { type: string }
+    role: { type: string, description: The standard role's name. }
+    setsUpTwoStep: { type: boolean, description: "The role requires two-step verification, which the user sets up at first sign-in." }
+DemoData:
+  type: object
+  additionalProperties: false
+  required: [state, steps, users, problem, startedAt, finishedAt]
+  description: D-86. The load of fictional data into a demo company. The shared password is never returned.
+  properties:
+    state: { $ref: "#/DemoDataState" }
+    steps:
+      type: array
+      items: { $ref: "#/DemoDataStep" }
+    users:
+      type: array
+      description: The demo users, one a standard role.
+      items: { $ref: "#/DemoDataUser" }
+    problem: { type: [string, "null"], description: "Where a failed load stopped: the step, the operation and its answer." }
+    startedAt: { type: [string, "null"], format: date-time }
+    finishedAt: { type: [string, "null"], format: date-time }
+DemoDataInput:
+  type: object
+  additionalProperties: false
+  required: [password]
+  properties:
+    password:
+      type: string
+      format: password
+      writeOnly: true
+      minLength: 1
+      maxLength: 128
+      description: The password every demo user gets, under the normal password rules. Kept only as its hash; typed again when a load is started again.
 SecondAdminRequestSummary:
   type: object
   additionalProperties: false

@@ -69,7 +69,7 @@ SELECT pg_temp.assert_eq((SELECT concat_ws(' ', advances_enabled::text, advance_
                                            loan_limit, loan_min_service_years, loan_min_months, loan_max_months, loan_interest_free_up_to,
                                            loan_annual_rate_bp, share_guideline_percent)
                             FROM loan_settings WHERE tenant_id = :A),
-  'true 100 2 6 false 300000.00 1 2 24 20000.00 600 40', 'the defaults: advances on (one month''s net, 2 to 6 months), personal loans off with the IMP-108 values');
+  'true 100 1 3 false 300000.00 1 2 24 20000.00 600 40', 'the defaults: advances on (one month''s net, 1 to 3 months since D-81 (3), 00281), personal loans off with the IMP-108 values');
 SELECT pg_temp.assert_eq((SELECT personal_loans_enabled::text FROM loan_settings WHERE tenant_id = :B), 'false', 'Tenant B has its own');
 SELECT pg_temp.assert_eq((SELECT concat_ws(' ', owner_permission, period_kind, statutory::text, screen_path) FROM app.policy_setting_areas WHERE key = 'loans'),
   'payroll.settings.manage none false /payroll/settings/loans', 'the loans area: payroll settings, a change applies from today');
@@ -111,8 +111,8 @@ INSERT INTO payroll_run_lines (tenant_id, run_id, employee_id, salary_id, period
 SET session_replication_role = origin;
 SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaT, format(:req, 'advance', 96801, 3, 0, 32267, 96801)), 'error 23514', 'not above one month''s net pay');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaT, format(:req, 'advance', 30000, 3, 0, 10000, 30000)), '1', 'an advance, under version 1');
-SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaT, format(:req, 'advance', 30000, 7, 0, 5000, 30000)), 'error 23514', 'an advance over 2 to 6 months only');
-SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaT, format(:req, 'advance', 30000, 1, 0, 30000, 30000)), 'error 23514', 'not recovered in a single month');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaT, format(:req, 'advance', 30000, 4, 0, 7500, 30000)), 'error 23514', 'an advance over 1 to 3 months only (D-81 (3))');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaT, format(:req, 'advance', 30000, 0, 0, 30000, 30000)), 'error 23514', 'recovered over one month at least');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaT, format(:req, 'advance', 30000, 3, 100, 10000, 30000)), 'error 23514', 'an advance is interest-free');
 SELECT pg_temp.assert_eq(has_column_privilege('acube_app', 'public.employee_loans', 'settings_version', 'INSERT')::text, 'false', 'the version is the database''s to set');
 SELECT pg_temp.assert_eq(has_column_privilege('acube_app', 'public.employee_loans', 'settings_version', 'UPDATE')::text, 'false', 'and never changed');

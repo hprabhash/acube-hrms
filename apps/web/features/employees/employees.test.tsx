@@ -108,7 +108,6 @@ describe("EmployeeDirectory", () => {
     expect(row.textContent).not.toMatch(/Onboarding/);
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(expect.arrayContaining(["All", "Joining", "Active", "Probation", "On notice", "Exited"]));
     await user.click(screen.getByRole("button", { name: "Joining" }));
-    await user.click(screen.getByRole("button", { name: "Search" }));
     expect(new URLSearchParams(calls.filter((c) => c.url === "/employees").at(-1)!.search).get("status")).toBe("onboarding");
   });
 
@@ -125,16 +124,40 @@ describe("EmployeeDirectory", () => {
     render(<EmployeeDirectory api={api} canViewRecords canManage={false} />);
     await screen.findByRole("table", { name: "Employees" });
     await user.click(screen.getByRole("button", { name: "Probation" }));
-    await user.type(screen.getByLabelText("Search employees"), "m");
-    await user.click(screen.getByRole("button", { name: "Search" }));
+    // UX-B-012: the search is an inline box with its icon; Enter searches at once.
+    const box = screen.getByRole("searchbox", { name: "Search employees" });
+    await user.type(box, "m{Enter}");
     expect(screen.getByText("Enter at least 2 characters.")).toBeTruthy();
-    await user.type(screen.getByLabelText("Search employees"), "ee");
-    await user.selectOptions(await screen.findByLabelText("Branch"), "b2");
-    await user.selectOptions(screen.getByLabelText("Sort"), "-employeeCode");
-    await user.click(screen.getByRole("button", { name: "Search" }));
-    const q = new URLSearchParams(calls.filter((c) => c.url === "/employees").at(-1)!.search);
-    expect([q.get("status"), q.get("q"), q.get("branchId"), q.get("sort")]).toEqual(["probation", "mee", "b2", "-employeeCode"]);
+    await user.type(box, "ee{Enter}");
+    // Branch and department sit in the Filter menu (one value each: the API filters by one).
+    const filter = await screen.findByRole("button", { name: "Filter" });
+    filter.focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("menuitem", { name: /Branch/ });
+    await user.keyboard("{ArrowRight}");
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: "Pune" }));
+    await user.keyboard("{Escape}{Escape}");
+    // The applied filter shows as a chip that removes it.
+    expect(await screen.findByRole("button", { name: "Remove filter Branch: Pune" })).toBeTruthy();
+    // Sort is a menu of its own.
+    await user.click(screen.getByRole("button", { name: /^Sort/ }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Employee ID, highest first" }));
+    await waitFor(() => {
+      const q = new URLSearchParams(calls.filter((c) => c.url === "/employees").at(-1)!.search);
+      expect([q.get("status"), q.get("q"), q.get("branchId"), q.get("sort")]).toEqual(["probation", "mee", "b2", "-employeeCode"]);
+    });
     expect(screen.getByRole("button", { name: "Probation" }).getAttribute("aria-pressed")).toBe("true");
+    await user.click(screen.getByRole("button", { name: "Remove filter Branch: Pune" }));
+    await waitFor(() => expect(new URLSearchParams(calls.filter((c) => c.url === "/employees").at(-1)!.search).get("branchId")).toBeNull());
+  });
+
+  it("searches as you type, after a pause (UX-B-012)", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = directoryServer();
+    render(<EmployeeDirectory api={api} canViewRecords canManage={false} />);
+    await screen.findByRole("table", { name: "Employees" });
+    await user.type(screen.getByRole("searchbox", { name: "Search employees" }), "div");
+    await waitFor(() => expect(new URLSearchParams(calls.filter((c) => c.url === "/employees").at(-1)!.search).get("q")).toBe("div"));
   });
 
   it("loads the next page", async () => {
@@ -146,8 +169,12 @@ describe("EmployeeDirectory", () => {
       return cursor ? [200, { data: [nobody], page: { limit: 2, nextCursor: null } }] : [200, { data: [divya, meena], page: { limit: 2, nextCursor: "n1" } }];
     });
     render(<EmployeeDirectory api={api} canViewRecords canManage={false} />);
-    await user.click(await screen.findByRole("button", { name: "Show more" }));
+    await user.click(await screen.findByRole("button", { name: "Next page" }));
     expect(await screen.findByRole("row", { name: /Ravi Shankar/ })).toBeTruthy();
+    // A page at a time (UX-B-009): the first page's rows are gone, and Previous brings them back.
+    expect(screen.queryByRole("row", { name: /Divya/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Previous page" }));
+    expect(await screen.findByRole("row", { name: /Divya/ })).toBeTruthy();
   });
 
   it("hides the previous rows and their next page while a new filter loads (CL-S6A-1 #3)", async () => {
@@ -166,7 +193,7 @@ describe("EmployeeDirectory", () => {
     await screen.findByRole("row", { name: /Divya/ });
     await user.click(screen.getByRole("button", { name: "Exited" }));
     expect(screen.queryByRole("row", { name: /Divya/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Next page" })).toBeNull();
     release();
     expect(await screen.findByText("No one matches")).toBeTruthy();
   });
@@ -184,6 +211,13 @@ describe("EmployeeDirectory", () => {
     render(<EmployeeDirectory api={api} canViewRecords canManage />);
     await user.click(await screen.findByRole("button", { name: "Add employee" }));
     const dialog = screen.getByRole("dialog", { name: "Add employee" });
+    // UX-B-015: the export's right drawer, fields grouped under Basics and Job, required ones marked.
+    expect(dialog.getAttribute("data-slot")).toBe("sheet-content");
+    expect(within(dialog).getByRole("heading", { name: "Basics" })).toBeTruthy();
+    expect(within(dialog).getByRole("heading", { name: "Job" })).toBeTruthy();
+    expect(within(dialog).getByLabelText("First name").hasAttribute("required")).toBe(true);
+    expect(within(dialog).getByLabelText("Middle name").hasAttribute("required")).toBe(false);
+    expect(within(dialog).getByLabelText("Branch").hasAttribute("required")).toBe(true);
     await user.click(within(dialog).getByRole("button", { name: "Add employee" }));
     expect(within(dialog).getByText("Enter a first name.")).toBeTruthy();
     expect(within(dialog).getByText("Choose a branch.")).toBeTruthy();
@@ -191,14 +225,14 @@ describe("EmployeeDirectory", () => {
     await user.type(within(dialog).getByLabelText("Last name"), "Joseph");
     await user.type(within(dialog).getByLabelText(/Work email/), "anu@acube.example");
     await user.type(within(dialog).getByLabelText("Joining date"), "2026-12-14");
-    await user.selectOptions(within(dialog).getByLabelText("Gender (optional)"), "female");
+    await user.selectOptions(within(dialog).getByLabelText("Gender"), "female");
     // Closed branches are not offered.
     expect(within(within(dialog).getByLabelText("Branch")).queryByRole("option", { name: "Old office" })).toBeNull();
     await user.selectOptions(within(dialog).getByLabelText("Branch"), "b1");
     await user.selectOptions(within(dialog).getByLabelText("Department"), "d1");
     await user.selectOptions(within(dialog).getByLabelText("Designation"), "g1");
     await user.click(within(dialog).getByRole("button", { name: "Add employee" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/Anu Joseph added as ATS-000700/);
+    expect((await screen.findByRole("status", { name: "Employee added" })).textContent).toMatch(/Anu Joseph added as ATS-000700/);
     expect(body).toEqual({
       firstName: "Anu",
       lastName: "Joseph",
@@ -237,7 +271,7 @@ describe("EmployeeDirectory", () => {
     expect(within(dialog).getByText("Enter the date the contract ends, after the joining date.")).toBeTruthy();
     await user.type(within(dialog).getByLabelText("Contract ends"), "2027-12-13");
     await user.click(within(dialog).getByRole("button", { name: "Add employee" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/Kiran Rao added as ATS-000701/);
+    expect((await screen.findByRole("status", { name: "Employee added" })).textContent).toMatch(/Kiran Rao added as ATS-000701/);
     expect(body).toEqual({
       firstName: "Kiran",
       lastName: "Rao",
@@ -303,6 +337,8 @@ function profileServer(on?: (c: Call) => Reply | undefined) {
     if (special) return special;
     if (c.method === "GET" && c.url === "/employees/e-d") return [200, record, { etag: '"v1"' }];
     if (c.method === "GET" && c.url === "/employees/e-d/positions") return [200, { data: positions }];
+    // D-80 (1)-(3): the profile's status, read for every record.
+    if (c.method === "GET" && c.url === "/employees/e-d/profile-status") return [200, { online: false, verified: null, cleared: null, strength: { items: [{ key: "personal_email", done: true }, { key: "family", done: false }], done: 1, total: 2 }, canVerify: false }];
     if (c.method === "GET" && c.url === "/employees") return [200, { data: [divya, meena], page: { limit: 100, nextCursor: null } }];
     return [500];
   });
@@ -312,14 +348,15 @@ describe("EmployeeProfile", () => {
   it("shows who the person is, their contact details, manager and dates", async () => {
     const { api } = profileServer();
     const { container } = render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} />);
-    expect(await screen.findByRole("heading", { level: 2, name: "Divya N" })).toBeTruthy();
+    // The name is the page's h1, in the hero (UX-B-016).
+    expect(await screen.findByRole("heading", { level: 1, name: "Divya N" })).toBeTruthy();
     const facts = screen.getByRole("list", { name: "Key facts" });
     expect(facts.textContent).toMatch(/divya@acube.example/);
     expect(facts.textContent).toMatch(/\+91 98401 23456/);
     expect(facts.textContent).toMatch(/Karthik Raman/);
     expect(facts.textContent).toMatch(/ATS-000418/);
     expect(facts.textContent).toMatch(/12 Jul 2021/);
-    expect(screen.queryByRole("button", { name: "Edit details" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit profile" })).toBeNull();
     expect(await axeViolations(container)).toEqual([]);
   });
 
@@ -346,15 +383,18 @@ describe("EmployeeProfile", () => {
       return undefined;
     });
     render(<EmployeeProfile api={api} employeeId="e-d" canManage />);
-    await user.click(await screen.findByRole("button", { name: "Edit details" }));
-    const dialog = screen.getByRole("dialog", { name: "Edit details" });
+    await user.click(await screen.findByRole("button", { name: "Edit profile" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit profile" });
+    // UX-B-015: Edit profile opens in the same right drawer, under Basics, Job and Contact.
+    expect(dialog.getAttribute("data-slot")).toBe("sheet-content");
+    expect(within(dialog).getByRole("heading", { name: "Contact" })).toBeTruthy();
     await user.clear(within(dialog).getByLabelText(/Preferred name/));
     await user.clear(within(dialog).getByLabelText(/Mobile/));
     await user.type(within(dialog).getByLabelText(/Mobile/), "+91 90000 00000");
-    expect((within(dialog).getByLabelText("Gender (optional)") as HTMLSelectElement).value).toBe("female");
-    await user.selectOptions(within(dialog).getByLabelText("Gender (optional)"), "");
+    expect((within(dialog).getByLabelText("Gender") as HTMLSelectElement).value).toBe("female");
+    await user.selectOptions(within(dialog).getByLabelText("Gender"), "");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect(await screen.findByRole("heading", { level: 2, name: "Divya Natarajan" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Divya Natarajan" })).toBeTruthy();
     expect(sent).toEqual({ body: { preferredName: null, mobilePhone: "+91 90000 00000", gender: null }, ifMatch: '"v1"' });
   });
 
@@ -371,8 +411,8 @@ describe("EmployeeProfile", () => {
       return undefined;
     });
     render(<EmployeeProfile api={api} employeeId="e-d" canManage />);
-    await user.click(await screen.findByRole("button", { name: "Edit details" }));
-    const dialog = screen.getByRole("dialog", { name: "Edit details" });
+    await user.click(await screen.findByRole("button", { name: "Edit profile" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit profile" });
     expect((within(dialog).getByLabelText("Contract ends") as HTMLInputElement).value).toBe("2027-07-11");
     await user.selectOptions(within(dialog).getByLabelText("Employment type"), "full_time");
     expect(within(dialog).queryByLabelText("Contract ends")).toBeNull();
@@ -402,17 +442,19 @@ describe("EmployeeProfile", () => {
       return undefined;
     });
     render(<EmployeeProfile api={api} employeeId="e-d" canManage />);
+    // The contact list is on the Personal tab (UX-B-018).
+    await user.click(await screen.findByRole("tab", { name: "Personal" }));
     const card = await screen.findByRole("region", { name: "Contact details" });
     expect(within(card).getByText(/12 Test Street/)).toBeTruthy();
     expect(within(card).getByText(/Ravi N/)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Edit details" }));
-    const dialog = screen.getByRole("dialog", { name: "Edit details" });
-    await user.type(within(dialog).getByLabelText("Permanent address (optional)"), "4 Sample Road");
-    await user.type(within(dialog).getByLabelText("Permanent PIN code (optional)"), "0625");
+    await user.click(screen.getByRole("button", { name: "Edit profile" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit profile" });
+    await user.type(within(dialog).getByLabelText("Permanent address"), "4 Sample Road");
+    await user.type(within(dialog).getByLabelText("Permanent PIN code"), "0625");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(within(dialog).getByText("Enter the six-digit PIN code.")).toBeTruthy();
-    await user.clear(within(dialog).getByLabelText("Permanent PIN code (optional)"));
-    await user.type(within(dialog).getByLabelText("Permanent PIN code (optional)"), "625001");
+    await user.clear(within(dialog).getByLabelText("Permanent PIN code"));
+    await user.type(within(dialog).getByLabelText("Permanent PIN code"), "625001");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     await screen.findByText("Details saved.");
     expect(sent).toEqual({ permanentAddress: "4 Sample Road", permanentPin: "625001" });
@@ -432,8 +474,8 @@ describe("EmployeeProfile", () => {
       return undefined;
     });
     render(<EmployeeProfile api={api} employeeId="e-d" canManage />);
-    await user.click(await screen.findByRole("button", { name: "Edit details" }));
-    let dialog = screen.getByRole("dialog", { name: "Edit details" });
+    await user.click(await screen.findByRole("button", { name: "Edit profile" }));
+    let dialog = screen.getByRole("dialog", { name: "Edit profile" });
     await user.clear(within(dialog).getByLabelText(/Mobile/));
     await user.type(within(dialog).getByLabelText(/Mobile/), "+91 90000 00000");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -451,8 +493,8 @@ describe("EmployeeProfile", () => {
     const user = userEvent.setup();
     const { api } = profileServer((c) => (c.method === "PATCH" ? [412, { status: 412, code: "stale" }] : undefined));
     render(<EmployeeProfile api={api} employeeId="e-d" canManage />);
-    await user.click(await screen.findByRole("button", { name: "Edit details" }));
-    const dialog = screen.getByRole("dialog", { name: "Edit details" });
+    await user.click(await screen.findByRole("button", { name: "Edit profile" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit profile" });
     await user.type(within(dialog).getByLabelText("First name"), "x");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     expect((await within(dialog).findByRole("alert")).textContent).toMatch(/changed since you opened it/);
@@ -485,7 +527,7 @@ describe("EmployeeProfile", () => {
     await user.clear(within(dialog).getByLabelText("Starts on"));
     await user.type(within(dialog).getByLabelText("Starts on"), "2027-01-01");
     await user.click(within(dialog).getByRole("button", { name: "Change position" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/New position from 1 Jan 2027/);
+    expect((await screen.findByRole("status", { name: "Position changed" })).textContent).toMatch(/New position from 1 Jan 2027/);
     expect(posted).toEqual({ effectiveFrom: "2027-01-01", branchId: "b2", departmentId: "d1", designationId: "g1", reportingManagerId: "e-m" });
   });
 
@@ -523,7 +565,7 @@ describe("EmployeeProfile", () => {
     await user.selectOptions(select, "e-z");
     await user.type(within(dialog).getByLabelText("Starts on"), "2027-01-01");
     await user.click(within(dialog).getByRole("button", { name: "Change position" }));
-    await screen.findByRole("status");
+    await screen.findByRole("status", { name: "Position changed" });
     expect(posted).toMatchObject({ reportingManagerId: "e-z" });
   });
 
@@ -546,7 +588,7 @@ describe("EmployeeProfile", () => {
     });
     render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} canInvite />);
     await user.click(await screen.findByRole("button", { name: "Send invitation" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/Invitation sent to divya@acube.example\. The link works until 18 Dec 2026/);
+    expect((await screen.findByRole("status", { name: "Invitation sent" })).textContent).toMatch(/Invitation sent to divya@acube.example\. The link works until 18 Dec 2026/);
     expect(invited).toBe(1);
   });
 
@@ -563,8 +605,8 @@ describe("EmployeeProfile", () => {
       return undefined;
     });
     render(<EmployeeProfile api={api} employeeId="e-d" canManage canInvite />);
-    await user.click(await screen.findByRole("button", { name: "Edit details" }));
-    const dialog = screen.getByRole("dialog", { name: "Edit details" });
+    await user.click(await screen.findByRole("button", { name: "Edit profile" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit profile" });
     await user.clear(within(dialog).getByLabelText(/Mobile/));
     await user.type(within(dialog).getByLabelText(/Mobile/), "+91 90000 00000");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -651,7 +693,7 @@ describe("EmployeeProfile", () => {
     await user.clear(within(dialog).getByLabelText("Confirm account number"));
     await user.type(within(dialog).getByLabelText("Confirm account number"), "000987654321");
     await user.click(within(dialog).getByRole("button", { name: "Add account" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/Account ending 4321 added/);
+    expect((await screen.findByRole("status", { name: "Bank accounts updated" })).textContent).toMatch(/Account ending 4321 added/);
     expect(posted).toEqual({ accountHolderName: "Divya N", accountNumber: "000987654321", ifsc: "ICIC0000001", isPrimary: false });
   });
 
@@ -688,13 +730,13 @@ describe("EmployeeProfile", () => {
     await user.click(within(table).getByRole("button", { name: "Make primary: account ending 5544" }));
     let dialog = screen.getByRole("dialog", { name: "Make account ending 5544 primary?" });
     await user.click(within(dialog).getByRole("button", { name: "Make primary" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Account ending 5544 is now the primary account. Salary is paid to it from the next payroll run.");
+    expect(await screen.findByText("Account ending 5544 is now the primary account. Salary is paid to it from the next payroll run.")).toBeTruthy();
     await waitFor(() => expect(within(screen.getByRole("table", { name: "Bank accounts" })).getByRole("row", { name: /5544/ }).textContent).toMatch(/Primary/));
 
     await user.click(screen.getByRole("button", { name: "Mark verified: account ending 6789" }));
     dialog = screen.getByRole("dialog", { name: "Mark account ending 6789 verified?" });
     await user.click(within(dialog).getByRole("button", { name: "Mark verified" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Account ending 6789 marked verified.");
+    expect(await screen.findByText("Account ending 6789 marked verified.")).toBeTruthy();
 
     await user.click(await screen.findByRole("button", { name: "Close account ending 6789" }));
     dialog = screen.getByRole("dialog", { name: "Close account ending 6789?" });
@@ -782,7 +824,7 @@ describe("EmployeeProfile", () => {
     await user.type(within(edit).getByLabelText("PAN"), "xyzpq9876l");
     await user.click(within(edit).getByLabelText(/inoperative/));
     await user.click(within(edit).getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/PAN saved/);
+    expect((await screen.findByRole("status", { name: "Statutory IDs saved" })).textContent).toMatch(/PAN saved/);
     expect(put).toEqual({ pan: "XYZPQ9876L", inoperative: true });
     expect(await within(card).findByText("•••••9876L")).toBeTruthy();
     expect(card.textContent).toMatch(/Inoperative/);
@@ -830,7 +872,7 @@ describe("EmployeeProfile", () => {
     expect(dialog.textContent).toMatch(/65 or over/);
     await user.selectOptions(within(dialog).getByLabelText("Exemption"), "disability");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/Exemption saved/);
+    expect((await screen.findByRole("status", { name: "Statutory IDs saved" })).textContent).toMatch(/Exemption saved/);
     expect(put).toEqual({ class: "disability" });
     expect(await within(card).findByText("Benchmark disability (40% or more)")).toBeTruthy();
     unmount();
@@ -883,7 +925,7 @@ describe("EmployeeProfile", () => {
     await user.clear(within(dialog).getByLabelText(/ESI insurance number/));
     await user.type(within(dialog).getByLabelText(/ESI insurance number/), "3100000003");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/UAN, ESI number and pension scheme saved/);
+    expect((await screen.findByRole("status", { name: "Statutory IDs saved" })).textContent).toMatch(/UAN, ESI number and pension scheme saved/);
     expect(put).toEqual({
       uan: "100100100101",
       esiIpNumber: "3100000003",
@@ -945,7 +987,7 @@ describe("EmployeeProfile", () => {
     await user.clear(within(dialog).getByLabelText("First joined EPF on"));
     await user.type(within(dialog).getByLabelText("First joined EPF on"), "2024-07-01");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/pension scheme saved/);
+    expect((await screen.findByRole("status", { name: "Statutory IDs saved" })).textContent).toMatch(/pension scheme saved/);
     expect(puts[1]).toEqual({
       uan: "100100100101",
       esiIpNumber: null,
@@ -990,7 +1032,7 @@ describe("EmployeeProfile", () => {
     await user.selectOptions(within(dialog).getByLabelText("Pension scheme (EPS)"), "member");
     expect(await axeViolations(container)).toEqual([]);
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/pension scheme saved/);
+    expect((await screen.findByRole("status", { name: "Statutory IDs saved" })).textContent).toMatch(/pension scheme saved/);
     expect(puts[0]).toEqual({
       uan: "100100100101",
       esiIpNumber: null,
@@ -1044,7 +1086,7 @@ describe("EmployeeProfile", () => {
     expect(await within(card).findByText("ABCPN3412K")).toBeTruthy();
 
     rerender(<EmployeeProfile api={api} employeeId="e-m" canManage={false} canViewBank canManageBank />);
-    expect(await screen.findByRole("heading", { level: 2, name: "Meena K" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Meena K" })).toBeTruthy();
     const tab = screen.getByRole("tab", { name: "Bank & IDs" });
     if (tab.getAttribute("aria-selected") !== "true") await user.click(tab);
     const next = await screen.findByRole("region", { name: "Statutory IDs" });
@@ -1065,10 +1107,12 @@ describe("EmployeeProfile", () => {
       return undefined;
     });
     render(<EmployeeProfile api={api} employeeId="e-d" canManage />);
-    const details = await screen.findByRole("region", { name: "Personal details" });
+    // The working time is on the Employment tab, under Role (UX-B-018).
+    await user.click(await screen.findByRole("tab", { name: "Employment" }));
+    const details = await screen.findByRole("region", { name: "Role" });
     expect(within(details).getByText("Working time").nextSibling?.textContent).toBe("Full time");
-    await user.click(screen.getByRole("button", { name: "Edit details" }));
-    const dialog = screen.getByRole("dialog", { name: "Edit details" });
+    await user.click(screen.getByRole("button", { name: "Edit profile" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit profile" });
     const share = within(dialog).getByLabelText("Working time") as HTMLSelectElement;
     expect(share.value).toBe("100");
     expect(Array.from(share.options).map((o) => o.textContent).slice(0, 3)).toEqual(["Full time (100%)", "Part time, 95%", "Part time, 90%"]);
@@ -1076,7 +1120,7 @@ describe("EmployeeProfile", () => {
     await user.selectOptions(share, "50");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(sent).toEqual({ workPercent: 50 }));
-    expect(within(await screen.findByRole("region", { name: "Personal details" })).getByText("Working time").nextSibling?.textContent).toBe("Part time, 50% of a full-time week");
+    expect(within(await screen.findByRole("region", { name: "Role" })).getByText("Working time").nextSibling?.textContent).toBe("Part time, 50% of a full-time week");
   });
 
   it("shows the employment type, with a fixed term's end (Z-22a)", async () => {
@@ -1084,7 +1128,8 @@ describe("EmployeeProfile", () => {
       c.url === "/employees/e-d" && c.method === "GET" ? [200, { ...record, employmentType: "fixed_term", contractEnds: "2027-07-11" }, { etag: '"v1"' }] : undefined,
     );
     render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} />);
-    const details = await screen.findByRole("region", { name: "Personal details" });
+    await userEvent.setup().click(await screen.findByRole("tab", { name: "Employment" }));
+    const details = await screen.findByRole("region", { name: "Role" });
     expect(within(details).getByText("Employment type").nextSibling?.textContent).toBe("Contract (fixed-term), ends 11 Jul 2027");
   });
 
@@ -1113,7 +1158,70 @@ describe("EmployeeProfile", () => {
   it("shows the recorded gender among the personal details", async () => {
     const { api } = profileServer();
     render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} />);
+    await userEvent.setup().click(await screen.findByRole("tab", { name: "Personal" }));
     const details = await screen.findByRole("region", { name: "Personal details" });
     expect(within(details).getByText("Gender").nextSibling?.textContent).toBe("Female");
+  });
+});
+describe("Employees as the export (UX-B-010, 013, 017, 018, 023, 049)", () => {
+  it("puts the title and Add employee in the page header, with no inner Directory heading", async () => {
+    const { api } = directoryServer();
+    render(<EmployeeDirectory api={api} canViewRecords canManage header={{ title: "Employees", description: "Everyone at ACUBE.", actions: <a href="/hr/employees/import">Import employees</a> }} />);
+    expect(screen.getByRole("heading", { level: 1, name: "Employees" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Directory" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Import employees" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add employee" })).toBeTruthy();
+  });
+
+  it("gives each row a View link for records holders", async () => {
+    const { api } = directoryServer();
+    render(<EmployeeDirectory api={api} canViewRecords canManage={false} />);
+    const table = await screen.findByRole("table", { name: "Employees" });
+    const row = within(table).getByRole("row", { name: /Divya Natarajan/ });
+    expect(within(row).getByRole("link", { name: "View Divya Natarajan" }).getAttribute("href")).toBe("/hr/employees/e-d");
+  });
+
+  it("shows no match inside the table, not as a second card", async () => {
+    const { api } = directoryServer((c) => (c.method === "GET" && c.url === "/employees" ? [200, { data: [], page: { limit: 25, nextCursor: null } }] : undefined));
+    render(<EmployeeDirectory api={api} canViewRecords canManage={false} />);
+    const table = await screen.findByRole("table", { name: "Employees" });
+    expect(within(table).getByText("No one matches")).toBeTruthy();
+  });
+
+  it("calls the HR edit Edit profile, and follows the design's tab order", async () => {
+    const { api } = profileServer();
+    render(
+      <EmployeeProfile api={api} employeeId="e-d" canManage canViewBank family={() => null} education={() => null} skills={() => null} documents={() => null} leave={() => null} separation={() => <p>Separation panel</p>} />,
+    );
+    expect(await screen.findByRole("button", { name: "Edit profile" })).toBeTruthy();
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Overview", "Personal", "Employment", "Skills", "Bank & IDs", "Family", "Education", "Documents", "Leave", "Separation"]);
+  });
+
+  it("offers Initiate exit to exit managers, opening the Separation tab", async () => {
+    const user = userEvent.setup();
+    const { api } = profileServer();
+    const { rerender } = render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} />);
+    await screen.findByRole("tab", { name: "Employment" });
+    expect(screen.queryByRole("button", { name: "Initiate exit" })).toBeNull();
+    rerender(<EmployeeProfile api={api} employeeId="e-d" canManage={false} separation={() => <p>Separation panel</p>} />);
+    await user.click(await screen.findByRole("button", { name: "Initiate exit" }));
+    expect(screen.getByRole("tab", { name: "Separation" }).getAttribute("aria-selected")).toBe("true");
+    expect(await screen.findByText("Separation panel")).toBeTruthy();
+  });
+});
+
+// D-75 (UX-B-011): Export beside Add employee, for holders of employees.export only.
+describe("EmployeeDirectory export", () => {
+  it("shows Export in the header only to a holder of the directory export", async () => {
+    const { api, calls } = directoryServer();
+    const user = userEvent.setup();
+    const { unmount } = render(<EmployeeDirectory api={api} canViewRecords canManage={false} header={{ title: "Employees" }} />);
+    await screen.findByRole("table", { name: "Employees" });
+    expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
+    unmount();
+    render(<EmployeeDirectory api={api} canViewRecords canManage={false} header={{ title: "Employees" }} canExport />);
+    await screen.findByRole("table", { name: "Employees" });
+    await user.click(screen.getByRole("button", { name: "Export" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url === "/employees/exports")).toBe(true));
   });
 });

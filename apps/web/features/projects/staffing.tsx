@@ -11,7 +11,7 @@ import { EmptyState, ErrorState, FormDialog, LoadingRows, SelectField, TextField
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
+import { toasts } from "@/components/app/toast";
 import { createStaffingRequest, decideStaffingRequest, listStaffingRequests, type StaffingRequest } from "./projects-client";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -70,7 +70,6 @@ export function RequestPerson({ api, today, projects }: { api: ApiClient; today:
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
   if (projects.length === 0) return null;
 
   async function submit() {
@@ -88,7 +87,8 @@ export function RequestPerson({ api, today, projects }: { api: ApiClient; today:
       const x = r.data;
       setOpen(false);
       setF(blank);
-      setFlash({ title: "Request sent to HR", detail: `Profile: ${x.profile}, ${x.percent}% for ${x.project.name} from ${monthWords(x.fromMonth)}.` });
+      // The outcome is a toast (D-68).
+      toasts.success({ title: "Request sent to HR", description: `Profile: ${x.profile}, ${x.percent}% for ${x.project.name} from ${monthWords(x.fromMonth)}.` });
       return;
     }
     if (r.kind === "invalid") {
@@ -107,14 +107,9 @@ export function RequestPerson({ api, today, projects }: { api: ApiClient; today:
   return (
     <>
       <button type="button" className={cn(primaryClass, "h-8 rounded-lg px-3.5")} onClick={() => setOpen(true)}>
-        <UserPlus aria-hidden="true" className="size-[15px]" />
+        <UserPlus aria-hidden="true" className="size-4" />
         Request a person
       </button>
-      {flash && (
-        <div className="basis-full">
-          <FlashMessage flash={flash} />
-        </div>
-      )}
       <FormDialog
         open={open}
         onOpenChange={setOpen}
@@ -147,8 +142,13 @@ export function StaffingQueue({ api }: { api: ApiClient }) {
   const [closing, setClosing] = useState<StaffingRequest | null>(null);
   useEffect(() => {
     if (state.kind === "signed_out") goToSignIn();
-    if (state.kind === "ok") setRows([...state.data.data]);
   }, [state]);
+  // Each load that arrives replaces the rows; compared while rendering, not in an effect.
+  const [seeded, setSeeded] = useState<typeof state | null>(null);
+  if (seeded !== state) {
+    setSeeded(state);
+    if (state.kind === "ok") setRows([...state.data.data]);
+  }
 
   if (state.kind === "loading" || (state.kind === "ok" && rows === null)) return <LoadingRows rows={3} label="Loading staffing requests" />;
   if (state.kind === "signed_out") return null;
@@ -158,12 +158,12 @@ export function StaffingQueue({ api }: { api: ApiClient }) {
   const closed = rows.filter((x) => x.status !== "open");
   return (
     <div className="grid gap-5">
-      <section aria-labelledby="staff-open" className={cn(cardClass, "p-5")}>
-        <h2 id="staff-open" className="text-[15px] font-semibold text-ac-fg">
+      <section aria-labelledby="staff-open" className={cn(cardClass, open.length > 0 ? "p-5" : "pt-4")}>
+        <h2 id="staff-open" className={cn("text-[15px] font-semibold text-ac-fg", open.length === 0 && "px-5 pb-4")}>
           Open requests
         </h2>
         {open.length === 0 ? (
-          <EmptyState title="No open requests">Project managers ask for people from their project dashboard.</EmptyState>
+          <EmptyState inCard title="No open requests">Project managers ask for people from their project dashboard.</EmptyState>
         ) : (
           <ul className="mt-3 grid gap-2">
             {open.map((x) => (

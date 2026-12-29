@@ -91,6 +91,8 @@ paths:
     $ref: paths/auth.yaml#/invitations-accept
   /me/profile:
     $ref: paths/me.yaml#/me-profile
+  /me/profile-status:
+    $ref: paths/me.yaml#/me-profile-status
   /me/password:
     $ref: paths/me.yaml#/me-password
   /me/sessions:
@@ -199,6 +201,12 @@ paths:
     $ref: paths/organization.yaml#/branch
   /branches/{branchId}/head:
     $ref: paths/organization.yaml#/branch-head
+  /branches/{branchId}/head-office:
+    $ref: paths/organization.yaml#/branch-head-office
+  /job-openings:
+    $ref: paths/recruitment.yaml#/job-openings
+  /job-openings/{openingId}:
+    $ref: paths/recruitment.yaml#/job-opening
   /departments:
     $ref: paths/organization.yaml#/departments
   /departments/{departmentId}:
@@ -265,6 +273,8 @@ paths:
     $ref: paths/access.yaml#/role
   /roles/{roleId}/retire:
     $ref: paths/access.yaml#/role-retire
+  /roles/{roleId}/holders:
+    $ref: paths/access.yaml#/role-holders
   /roles/{roleId}/permissions:
     $ref: paths/access.yaml#/role-permissions
   /role-change-requests:
@@ -283,6 +293,18 @@ paths:
     $ref: paths/access.yaml#/role-grant-request-reject
   /role-grant-requests/{requestId}/cancel:
     $ref: paths/access.yaml#/role-grant-request-cancel
+  /employees/exports:
+    $ref: paths/exports.yaml#/employees-exports
+  /employees/bulk/announce:
+    $ref: paths/bulk-people.yaml#/bulk-announce
+  /employees/bulk/manager:
+    $ref: paths/bulk-people.yaml#/bulk-manager
+  /employees/bulk/branch:
+    $ref: paths/bulk-people.yaml#/bulk-branch
+  /employees/bulk/document-request:
+    $ref: paths/bulk-people.yaml#/bulk-document-request
+  /employees/bulk/revoke-access:
+    $ref: paths/bulk-people.yaml#/bulk-revoke-access
   /employees:
     $ref: paths/people.yaml#/employees
   /employee-imports:
@@ -291,6 +313,10 @@ paths:
     $ref: paths/people.yaml#/bank-account-imports
   /employees/{employeeId}:
     $ref: paths/people.yaml#/employee
+  /employees/{employeeId}/profile-status:
+    $ref: paths/people.yaml#/employee-profile-status
+  /employees/{employeeId}/verification:
+    $ref: paths/people.yaml#/employee-verification
   /employees/{employeeId}/positions:
     $ref: paths/people.yaml#/employee-positions
   /employees/{employeeId}/bank-accounts:
@@ -413,6 +439,12 @@ paths:
     $ref: paths/leave.yaml#/me-comp-off-cancel
   /comp-off/{compOffId}:
     $ref: paths/leave.yaml#/leave-comp-off
+  /me/on-duty:
+    $ref: paths/on-duty.yaml#/me-on-duty
+  /me/on-duty/{onDutyId}/cancel:
+    $ref: paths/on-duty.yaml#/me-on-duty-cancel
+  /on-duty/{onDutyId}:
+    $ref: paths/on-duty.yaml#/on-duty
   /leave/work-from-home:
     $ref: paths/leave.yaml#/leave-work-from-home-list
   /leave/work-from-home/{requestId}:
@@ -445,10 +477,16 @@ paths:
     $ref: paths/leave.yaml#/employee-leave-balances
   /employees/{employeeId}/leave/adjustments:
     $ref: paths/leave.yaml#/employee-leave-adjustments
+  /attendance/locks/{period}/unlock:
+    $ref: paths/attendance.yaml#/attendance-unlock
+  /attendance/locks/{period}/relock:
+    $ref: paths/attendance.yaml#/attendance-relock
   /me/attendance/today:
     $ref: paths/attendance.yaml#/me-attendance-today
   /me/attendance/punches:
     $ref: paths/attendance.yaml#/me-attendance-punches
+  /me/attendance/exports:
+    $ref: paths/exports.yaml#/my-attendance-exports
   /me/attendance/days:
     $ref: paths/attendance.yaml#/me-attendance-days
   /me/attendance/corrections:
@@ -467,6 +505,8 @@ paths:
     $ref: paths/attendance.yaml#/attendance-exports
   /attendance/team:
     $ref: paths/attendance.yaml#/attendance-team
+  /attendance/team/reminders:
+    $ref: paths/attendance.yaml#/attendance-team-reminders
   /attendance/today:
     $ref: paths/attendance.yaml#/attendance-today
   /attendance/overtime:
@@ -479,6 +519,8 @@ paths:
     $ref: paths/attendance.yaml#/employee-attendance-days
   /me/timesheets:
     $ref: paths/timesheets.yaml#/me-timesheets
+  /me/project-hours/exports:
+    $ref: paths/exports.yaml#/my-project-hours-exports
   /me/project-hours:
     $ref: paths/timesheets.yaml#/me-project-hours
   /me/timesheets/{weekStart}:
@@ -503,6 +545,8 @@ paths:
     $ref: paths/timesheets.yaml#/me-timesheet-entry
   /timesheets:
     $ref: paths/timesheets.yaml#/timesheets
+  /timesheets/review-summary:
+    $ref: paths/timesheets.yaml#/timesheet-review-summary
   /timesheets/{weekId}:
     $ref: paths/timesheets.yaml#/timesheet-week
   /timesheets/weeks/{weekId}/reopen:
@@ -555,6 +599,10 @@ paths:
     $ref: paths/saved-reports.yaml#/saved-report-audience
   /reports/saved/{savedReportId}/schedule:
     $ref: paths/saved-reports.yaml#/saved-report-schedule
+  /reports/favourites:
+    $ref: paths/saved-reports.yaml#/report-favourites
+  /reports/favourites/{reportKey}:
+    $ref: paths/saved-reports.yaml#/report-favourite
   /me/assets:
     $ref: paths/assets.yaml#/me-assets
   /me/licences:
@@ -591,6 +639,8 @@ paths:
     $ref: paths/payroll.yaml#/me-payslip
   /me/payslips/{lineId}/pdf:
     $ref: paths/payroll.yaml#/me-payslip-pdf
+  /me/payslips/{lineId}/email:
+    $ref: paths/payroll.yaml#/me-payslip-email
   /payroll/reports/department-cost:
     $ref: paths/payroll.yaml#/report-department-cost
   /payroll/reports/salary-structure:
@@ -603,6 +653,10 @@ paths:
     $ref: paths/payroll.yaml#/report-year-to-date
   /payroll/reports/year-to-date/employees:
     $ref: paths/payroll.yaml#/report-ytd-employees
+  /payroll/report-schedules:
+    $ref: paths/payroll.yaml#/report-schedules
+  /payroll/report-schedules/{report}:
+    $ref: paths/payroll.yaml#/report-schedule
   /payroll/reports/exports:
     $ref: paths/payroll.yaml#/report-exports
   /me/tax-declaration:
@@ -613,8 +667,12 @@ paths:
     $ref: paths/payroll.yaml#/me-tax-estimate
   /me/tax-statement:
     $ref: paths/payroll.yaml#/me-tax-statement
+  /payroll/tax-declarations/exports:
+    $ref: paths/exports.yaml#/tax-declarations-exports
   /payroll/tax-declarations:
     $ref: paths/payroll.yaml#/tax-declarations
+  /payroll/tax-declarations/reminders:
+    $ref: paths/payroll.yaml#/tax-declaration-reminders
   /payroll/tax-declarations/{employeeId}:
     $ref: paths/payroll.yaml#/tax-declaration
   /payroll/tax-declaration-windows/{taxYear}:
@@ -643,6 +701,10 @@ paths:
     $ref: paths/loans.yaml#/me-loan-quote
   /me/loans/{loanId}/cancel:
     $ref: paths/loans.yaml#/me-loan-cancel
+  /me/vpf:
+    $ref: paths/vpf.yaml#/me-vpf
+  /me/vpf/{electionId}/cancel:
+    $ref: paths/vpf.yaml#/me-vpf-cancel
   /me/gratuity:
     $ref: paths/loans.yaml#/me-gratuity
   /me/gratuity/estimate:
@@ -661,6 +723,8 @@ paths:
     $ref: paths/people.yaml#/team-member
   /team/reimbursements:
     $ref: paths/reimbursements.yaml#/team-reimbursements
+  /payroll/reimbursements/exports:
+    $ref: paths/exports.yaml#/payroll-reimbursements-exports
   /payroll/reimbursements:
     $ref: paths/reimbursements.yaml#/payroll-reimbursements
   /payroll/reimbursements/{claimId}/verify:
@@ -711,6 +775,14 @@ paths:
     $ref: paths/policies.yaml#/team-policies
   /policies/{documentId}/acknowledge:
     $ref: paths/policies.yaml#/feed-acknowledge
+  /policies/{documentId}/versions:
+    $ref: paths/policies.yaml#/feed-versions
+  /policies/{documentId}/versions/{versionId}:
+    $ref: paths/policies.yaml#/feed-version
+  /policies/{documentId}/versions/{versionId}/chapters/{chapterId}/read:
+    $ref: paths/policies.yaml#/feed-version-chapter-read
+  /policies/{documentId}/versions/{versionId}/pdf:
+    $ref: paths/policies.yaml#/feed-version-pdf
   /hr/policies:
     $ref: paths/policies.yaml#/hr-policies
   /hr/policy-audiences:
@@ -719,6 +791,8 @@ paths:
     $ref: paths/policies.yaml#/hr-policy
   /hr/policies/{documentId}/versions:
     $ref: paths/policies.yaml#/hr-policy-versions
+  /hr/policies/{documentId}/draft:
+    $ref: paths/policies.yaml#/hr-policy-draft
   /hr/policies/{documentId}/remind:
     $ref: paths/policies.yaml#/hr-policy-remind
   /policy-document-settings:
@@ -729,6 +803,8 @@ paths:
     $ref: paths/appraisals.yaml#/mine-self-review
   /me/appraisals/{appraisalId}/self-review-draft:
     $ref: paths/appraisals.yaml#/mine-self-review-draft
+  /team/appraisals/reminders:
+    $ref: paths/appraisals.yaml#/team-appraisal-reminders
   /team/appraisals:
     $ref: paths/appraisals.yaml#/team
   /team/appraisals/{appraisalId}/rating:
@@ -741,6 +817,8 @@ paths:
     $ref: paths/appraisals.yaml#/hr-cycle-close
   /hr/appraisal-cycles/{cycleId}/remind:
     $ref: paths/appraisals.yaml#/hr-cycle-remind
+  /hr/appraisal-cycles/{cycleId}/exports:
+    $ref: paths/exports.yaml#/appraisal-ratings-exports
   /hr/appraisal-cycles/{cycleId}/people:
     $ref: paths/appraisals.yaml#/hr-cycle-people
   /hr/appraisals/{appraisalId}/remove:
@@ -823,6 +901,10 @@ paths:
     $ref: paths/settlements.yaml#/hr-exit-letter
   /hr/exits/{exitId}/former-access:
     $ref: paths/exits.yaml#/hr-exit-former-access
+  /hr/exits/{exitId}/asset-recoveries:
+    $ref: paths/exits.yaml#/hr-exit-asset-recoveries
+  /hr/exits/{exitId}/asset-recoveries/{recoveryId}/withdraw:
+    $ref: paths/exits.yaml#/hr-exit-asset-recovery-withdraw
   /me/tickets:
     $ref: paths/helpdesk.yaml#/me-tickets
   /tickets/{ticketId}:
@@ -849,6 +931,8 @@ paths:
     $ref: paths/helpdesk.yaml#/queue
   /helpdesk/settings:
     $ref: paths/helpdesk.yaml#/settings
+  /payroll/loans/exports:
+    $ref: paths/exports.yaml#/payroll-loans-exports
   /payroll/loans:
     $ref: paths/loans.yaml#/payroll-loans
   /payroll/loans/{loanId}/approve:
@@ -859,8 +943,18 @@ paths:
     $ref: paths/loans.yaml#/payroll-loan-settle
   /payroll/loans/{loanId}/perquisite-terms:
     $ref: paths/loans.yaml#/payroll-loan-perquisite-terms
+  /payroll/vpf:
+    $ref: paths/vpf.yaml#/payroll-vpf
+  /payroll/vpf/{electionId}/approve:
+    $ref: paths/vpf.yaml#/payroll-vpf-approve
+  /payroll/vpf/{electionId}/reject:
+    $ref: paths/vpf.yaml#/payroll-vpf-reject
   /loan-settings:
     $ref: paths/loans.yaml#/loan-settings
+  /payroll/settings/payslip-template:
+    $ref: paths/payslip-template.yaml#/payslip-template
+  /payroll/settings/payslip-template/sample:
+    $ref: paths/payslip-template.yaml#/payslip-template-sample
   /payroll/employees:
     $ref: paths/payroll.yaml#/employees
   /payroll/runs:
@@ -921,6 +1015,10 @@ paths:
     $ref: paths/statutory-outputs.yaml#/run-pt-register
   /payroll/form130-draft/{taxYear}:
     $ref: paths/statutory-outputs.yaml#/form130-draft
+  /payroll/tax-certificates:
+    $ref: paths/statutory-outputs.yaml#/tax-certificates
+  /me/tax-certificates:
+    $ref: paths/statutory-outputs.yaml#/me-tax-certificates
   /payroll/statutory-output-settings:
     $ref: paths/statutory-outputs.yaml#/settings
   /payroll/statutory-rules:
@@ -965,6 +1063,8 @@ paths:
     $ref: paths/assets.yaml#/asset-maintenance
   /asset-due-dates:
     $ref: paths/assets.yaml#/asset-due-dates
+  /asset-summary:
+    $ref: paths/assets.yaml#/asset-summary
   /asset-imports:
     $ref: paths/assets.yaml#/asset-imports
   /licences:
@@ -987,10 +1087,16 @@ paths:
     $ref: paths/accessories.yaml#/accessory-return
   /accessory-settings:
     $ref: paths/accessories.yaml#/accessory-settings
+  /asset-requests/exports:
+    $ref: paths/exports.yaml#/asset-requests-exports
   /asset-requests:
     $ref: paths/assets.yaml#/asset-requests
+  /asset-requests/bulk-advance:
+    $ref: paths/assets.yaml#/asset-request-bulk-advance
   /asset-requests/{requestId}/advance:
     $ref: paths/assets.yaml#/asset-request-advance
+  /asset-requests/{requestId}/loaner:
+    $ref: paths/assets.yaml#/asset-request-loaner
   /clients:
     $ref: paths/projects.yaml#/clients
   /clients/{clientId}:
@@ -1021,6 +1127,10 @@ paths:
     $ref: paths/projects.yaml#/resource-planner
   /resource-planner/settings:
     $ref: paths/projects.yaml#/resource-planner-settings
+  /me/document-requests:
+    $ref: paths/bulk-people.yaml#/me-document-requests
+  /me/profile/about:
+    $ref: paths/profile-changes.yaml#/me-profile-about
   /me/profile/contact:
     $ref: paths/profile-changes.yaml#/me-profile-contact
   /me/change-requests:
@@ -1077,6 +1187,10 @@ paths:
     $ref: paths/shifts.yaml#/attendance-settings
   /attendance-settings/night-safeguards:
     $ref: paths/shifts.yaml#/attendance-night-safeguards
+  /attendance-settings/policy-document:
+    $ref: paths/shifts.yaml#/attendance-policy-document
+  /attendance/policy:
+    $ref: paths/shifts.yaml#/attendance-policy
   /projects/{projectId}/billing/rates:
     $ref: paths/billing.yaml#/project-billing-rates
   /projects/{projectId}/billing/income:
@@ -1089,6 +1203,8 @@ paths:
     $ref: paths/billing.yaml#/billing-income
   /audit-events:
     $ref: paths/audit.yaml#/audit-events
+  /audit-events/summary:
+    $ref: paths/audit.yaml#/audit-summary
   /audit-events/exports:
     $ref: paths/audit.yaml#/audit-exports
   /operations/{operationId}:
@@ -1117,6 +1233,8 @@ paths:
     $ref: paths/platform.yaml#/platform-tenant-reactivate
   /platform/tenants/{tenantId}/limits:
     $ref: paths/platform.yaml#/platform-tenant-limits
+  /platform/tenants/{tenantId}/demo-data:
+    $ref: paths/platform.yaml#/platform-tenant-demo-data
   /platform/audit-events:
     $ref: paths/platform.yaml#/platform-audit-events
   /platform/overview:
@@ -1322,6 +1440,41 @@ x-acube-permission-catalogue:
       description: "Export timesheet hours as a private CSV file under the export limits: the people the caller's timesheets.view grant covers, or a project's hours for its manager; never implied by timesheets.view (owner decisions D-23 (5), D-08; Z-34c).",
       matrix: "Timesheets: hours export (X for HR and project managers)",
     }
+  employees.export:
+    {
+      description: "Export the employee directory, as the caller's directory lists it, as a private CSV file under the export limits; never implied by employees.directory.view; held by no role by default (owner decisions D-08, D-75).",
+      matrix: "People: directory export (X, no role by default)",
+    }
+  attendance.own_export:
+    {
+      description: "Export one's own month of attendance as a private CSV file under the export limits; held by no role by default (owner decisions D-08, D-75).",
+      matrix: "Attendance: own month export (X, no role by default)",
+    }
+  projects.own_export:
+    {
+      description: "Export one's own hours by project and month as a private CSV file under the export limits; held by no role by default (owner decisions D-08, D-75).",
+      matrix: "Projects: own hours export (X, no role by default)",
+    }
+  payroll.declarations.export:
+    {
+      description: "Export a tax year's declarations for TDS as a private CSV file under the export limits; all-branch grants only, with a payroll read grant; held by no role by default (owner decisions D-08, D-75).",
+      matrix: "Payroll: declarations export (X, no role by default)",
+    }
+  payroll.reimbursements.export:
+    {
+      description: "Export the reimbursement claims, as payroll lists them, as a private CSV file under the export limits; all-branch grants only, with a payroll read grant; held by no role by default (owner decisions D-08, D-75).",
+      matrix: "Payroll: reimbursements export (X, no role by default)",
+    }
+  payroll.loans.export:
+    {
+      description: "Export the loan recovery schedule as a private CSV file under the export limits; all-branch grants only, with a payroll read grant; held by no role by default (owner decisions D-08, D-75).",
+      matrix: "Payroll: loan recovery export (X, no role by default)",
+    }
+  assets.requests.export:
+    {
+      description: "Export the asset requests the caller's assets grant reaches as a private CSV file under the export limits; held by no role by default (owner decisions D-08, D-75).",
+      matrix: "Assets: requests export (X, no role by default)",
+    }
   timesheets.settings.manage:
     {
       description: "Manage the timesheet settings (deadline, reminders, daily note, reopening, Done %), company-wide; held by Organization admin and HR by default and usable in custom roles (owner decision D-23 (4); Z-34b).",
@@ -1357,6 +1510,16 @@ x-acube-permission-catalogue:
       description: "Add policy documents, publish each new version as a PDF, see who has not acknowledged and remind them, and set the acknowledgement default, all branches (IMP-176, provisional name).",
       matrix: "Policies (V C E a for hr; V and acknowledge for everyone)",
     }
+  recruitment.manage:
+    {
+      description: "Add, change, close and reopen the job openings of the branches the grant covers; openings only, never candidates (owner decision D-80 (5)). Held by HR, assignable by an org admin.",
+      matrix: "Organization: job openings (V C E for hr)",
+    }
+  appraisals.export:
+    {
+      description: "Export a cycle's ratings, for the appraisals the caller's appraisals.manage grant reaches, as a private CSV file under the export limits; never a comment or a review; held by no role by default. Sensitive: ratings are confidential (owner decisions D-08, D-78 (7)).",
+      matrix: "Appraisals: ratings export (X, no role by default)",
+    }
   appraisals.manage:
     {
       description: "Open, date and close the yearly appraisal cycle and set the rating scale and stages (all branches); read, sign off and name the appraiser of the appraisals of the employees covered (IMP-182, provisional name). Sensitive: appraisals are confidential.",
@@ -1391,6 +1554,11 @@ x-acube-permission-catalogue:
     {
       description: "Handle the Facilities queue's tickets, for the branches granted (IMP-117, provisional name).",
       matrix: "Help desk, Facilities queue (V E b for it_admin)",
+    }
+  helpdesk.reports.handle:
+    {
+      description: "Handle the Reports queue's tickets, the \"Missing a report?\" requests from the report library, for the branches granted (UX-E-414, D-81).",
+      matrix: "Help desk, Reports queue (V E b for org_admin)",
     }
   exits.manage:
     {

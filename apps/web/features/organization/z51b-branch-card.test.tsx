@@ -80,4 +80,13 @@ describe("the branch card's figures and head (Z-51b)", () => {
     expect(put.body).toEqual({ employeeId: "e7" });
     expect(put.headers.get("If-Match")).toBe('"12"');
   });
+
+  it("links each card's footer to the holiday list for holiday managers (UX-B-026)", async () => {
+    const { api } = routedApi((c) => (c.url === "/branches" ? [200, { data: [chennai] }] : [500]));
+    const { rerender } = render(<BranchesPanel api={api} canManage={false} />);
+    const card = within((await screen.findAllByRole("listitem"))[0]!);
+    expect(card.queryByRole("link", { name: /Holiday list/ })).toBeNull();
+    rerender(<BranchesPanel api={api} canManage={false} canOpenHolidays />);
+    expect(within(screen.getAllByRole("listitem")[0]!).getByRole("link", { name: "Holiday list Chennai head office" }).getAttribute("href")).toBe("/organisation/holidays");
+  });
 });

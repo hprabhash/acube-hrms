@@ -65,12 +65,13 @@ describe("Projects › Settings", () => {
     const user = userEvent.setup();
     const { container } = render(<ProjectSettingsView api={api} canManage canViewPlanner />);
     const dash = await screen.findByRole("region", { name: /Project manager dashboard/ });
-    expect(within(dash).getByText(/Provisional default \(IMP-131\)/)).toBeTruthy();
+    expect(within(dash).getByText(/Source: Provisional default\./)).toBeTruthy();
     const week = within(dash).getByLabelText("Working week (hours)");
     await user.clear(week);
     await user.type(week, "45");
     await user.click(within(dash).getByRole("button", { name: "Save dashboard settings" }));
-    expect(await within(dash).findByRole("status")).toHaveProperty("textContent", "Dashboard settings saved.");
+    // The outcome is a toast (D-68), named by its title.
+    expect(await screen.findByRole("status", { name: "Dashboard settings saved" })).toBeTruthy();
     expect(calls.find((c) => c.method === "PUT" && c.url === "/project-settings")?.body).toEqual({ weeklyHours: 45, leaveDayHours: 8, underUtilisationPercent: 70, overUtilisationPercent: 110, approvalWaitDays: 3 });
 
     const plan = screen.getByRole("region", { name: /Resource planner/ });
@@ -78,7 +79,7 @@ describe("Projects › Settings", () => {
     await user.clear(bench);
     await user.type(bench, "40");
     await user.click(within(plan).getByRole("button", { name: "Save planner settings" }));
-    expect(await within(plan).findByRole("status")).toHaveProperty("textContent", "Planner settings saved.");
+    expect(await screen.findByRole("status", { name: "Planner settings saved" })).toBeTruthy();
     expect(calls.find((c) => c.method === "PUT" && c.url === "/resource-planner/settings")?.headers.get("If-Match")).toBe('"1"');
     expect(await axeViolations(container)).toEqual([]);
   });

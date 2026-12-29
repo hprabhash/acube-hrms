@@ -86,7 +86,12 @@ legal-details:
     description: >-
       The legal details payslips, letters and statutory outputs print (IMP-174), with the version in
       force and its source. A field not yet entered is null and prints as "Not set".
-    x-acube-authorization: *read
+    x-acube-authorization:
+      permission: organization.settings.view
+      scopes: [all]
+      resourceCheck: >-
+        The caller's organization only; organization.settings.manage also reads, and so, without
+        changing anything, does payroll.settings.manage (D-77: the registrations on Payroll settings).
     x-acube-rate-limit: standard-read
     x-acube-sensitivity: internal
     x-acube-audit: none

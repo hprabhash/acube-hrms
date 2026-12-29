@@ -13,6 +13,7 @@ import (
 // not yet entered; the registered address keeps its lines. Fictional values.
 func TestPayslipPDFLegalDetails(t *testing.T) {
 	b, _ := payslipPDF("Acube", slip(), generated)
+	b = plain(b)
 	for _, want := range []string{"(Employer details) Tj", "(Registered name) Tj", "(Registered office) Tj", "(PAN) Tj", "(TAN) Tj", "(GSTIN) Tj",
 		"(EPF establishment code) Tj", "(ESI employer code) Tj", "(Professional tax registration) Tj", "(Labour welfare fund registration) Tj",
 		"(Shops and establishments registration) Tj"} {
@@ -32,6 +33,7 @@ func TestPayslipPDFLegalDetails(t *testing.T) {
 	p.Issuer.EpfEstablishmentCode, p.Issuer.EsiEmployerCode, p.Issuer.PtRegistration = &epf, &esi, &pt
 	p.Issuer.Gstin, p.Issuer.LwfRegistration, p.Issuer.ShopsActRegistration = &gstin, &lwf, &shops
 	b, _ = payslipPDF("Acube", p, generated)
+	b = plain(b)
 	for _, want := range []string{"(Fictional Example Technologies Private Limited) Tj", "(No. 1, Example Road) Tj", "(Bengaluru 560038) Tj",
 		"(AAACF1234E) Tj", "(BLRF12345E) Tj", "(KNBNG0012345000) Tj", "(53000123450001001) Tj", "(PTEC/BLR/000123) Tj",
 		"(29AAACF1234E1Z3) Tj", "(LWF/KA/000123) Tj", "(SE/BLR/000123) Tj"} {
@@ -48,6 +50,7 @@ func TestPayslipPDFLegalDetails(t *testing.T) {
 	reg := "SE/BLR/" + strings.Repeat("9", 23)
 	p.Issuer.LegalName, p.Issuer.ShopsActRegistration = &long, &reg
 	b, _ = payslipPDF("Acube", p, generated)
+	b = plain(b)
 	d := pdf.New()
 	for label, prefix := range map[string]string{"Registered name": "Fictional Example Holdings", "Shops and establishments registration": "SE/BLR/"} {
 		room := slipRight - slipLeft - d.Width(label, 10, false) - 16

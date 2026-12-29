@@ -154,8 +154,16 @@ EmployeeRecordSettings:
   description: >-
     The employee records settings (Z-41c2, IMP-342), area employee_records: provisional defaults
     the company edits, versioned and lockable like every policy area (IMP-152).
-  required: [certificationReminderDays, travelReminderDays, source, effectiveFrom, version]
+  required: [certificationReminderDays, travelReminderDays, profileStrengthItems, source, effectiveFrom, version]
   properties:
+    profileStrengthItems:
+      type: array
+      minItems: 1
+      maxItems: 10
+      uniqueItems: true
+      items:
+        $ref: "./profile-status.yaml#/ProfileStrengthItem"
+      description: The items Profile strength counts (D-80 (1)); all ten by default.
     certificationReminderDays:
       type: integer
       minimum: 1
@@ -181,6 +189,14 @@ EmployeeRecordSettingsPut:
   additionalProperties: false
   required: [certificationReminderDays, travelReminderDays]
   properties:
+    profileStrengthItems:
+      type: array
+      minItems: 1
+      maxItems: 10
+      uniqueItems: true
+      items:
+        $ref: "./profile-status.yaml#/ProfileStrengthItem"
+      description: The items Profile strength counts (D-80 (1)); left out, unchanged.
     certificationReminderDays:
       type: integer
       minimum: 1

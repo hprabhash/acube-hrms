@@ -15,8 +15,8 @@ function useApi(csrfToken?: string) {
   return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
 }
 
-export function MyLeaveScreen({ csrfToken, today, startApplying }: { csrfToken: string; today: string; startApplying?: boolean }) {
-  return <MyLeave api={useApi(csrfToken)} today={today} startApplying={startApplying} />;
+export function MyLeaveScreen({ csrfToken, today, timeZone, startApplying }: { csrfToken: string; today: string; timeZone?: string; startApplying?: boolean }) {
+  return <MyLeave api={useApi(csrfToken)} today={today} timeZone={timeZone} startApplying={startApplying} />;
 }
 
 export function ApprovalsScreen({ csrfToken, timeZone }: { csrfToken: string; timeZone: string }) {

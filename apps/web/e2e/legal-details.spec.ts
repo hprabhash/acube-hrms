@@ -13,7 +13,7 @@ test("Admin › Settings › Organisation: the legal details", async ({ page }, 
   await signInAs(page, "e2e-admin");
   await page.goto("/admin/settings/organisation");
   const main = page.getByRole("main");
-  await expect(main.getByText(/Source: Owner decision 2026-12-16 \(item 28\)/)).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByText(/Source: Default set on 16 Dec 2026/)).toBeVisible({ timeout: 15_000 });
   await expect(main.getByLabel("Registered name")).toHaveValue("Fictional Example Technologies Private Limited");
   await expect(main.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: "Organisation" })).toHaveAttribute("aria-current", "page");
   // Z-41a (D-32): the employee ID prefix, locked once there are employees, and the next code.

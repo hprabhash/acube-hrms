@@ -266,7 +266,9 @@ func loadApprovedRun(ctx context.Context, tx db.Tx, id openapi_types.UUID) (appr
 	}
 	// IMP-191: the line's EPS and EDLI wages; a line approved before 00087 kept neither, and they were the
 	// PF wages (EPS wages only where EPS was charged), as the ECR printed them then.
-	rows, err := tx.Query(ctx, `SELECT e.id, e.employee_code, `+personName+`, e.joining_date, e.exit_date, l.gross::text, l.pf_wages::text, l.pf_employee::text,
+	// UX-D-021 (D-78 (4)): the employee share remitted includes voluntary PF, as the ECR has one employee
+	// share field (provisional: BR-PF-VPF, for the CA to confirm).
+	rows, err := tx.Query(ctx, `SELECT e.id, e.employee_code, `+personName+`, e.joining_date, e.exit_date, l.gross::text, l.pf_wages::text, (l.pf_employee + l.pf_voluntary)::text,
 		l.pf_employer_epf::text, l.pf_eps::text, l.pf_edli::text, l.esi_employee::text, l.esi_employer::text, l.pt::text,
 		coalesce(l.pf_eps_wages, CASE WHEN l.pf_eps > 0 THEN l.pf_wages ELSE 0 END)::text, coalesce(l.pf_edli_wages, l.pf_wages)::text,
 		l.paid_days::text, l.lop_days::text, coalesce(l.pan_last5, ''),
@@ -791,7 +793,7 @@ func (h *Handlers) ExportPayrollForm130Draft(ctx context.Context, req api.Export
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT to_char(r.period, 'YYYY-MM'), sum(l.gross)::text, sum(l.taxable)::text, sum(l.tds)::text,
-			sum(l.pf_employee)::text, sum(l.pt)::text, bool_or(r.kind = 'regular'), sum(l.loan_perquisite)::text
+			sum(l.pf_employee + l.pf_voluntary)::text, sum(l.pt)::text, bool_or(r.kind = 'regular'), sum(l.loan_perquisite)::text
 			FROM payroll_run_lines l JOIN payroll_runs r ON r.tenant_id = l.tenant_id AND r.id = l.run_id
 			WHERE l.employee_id = $1 AND r.status IN ('approved', 'disbursed') AND r.period >= $2 AND r.period < $3
 			  AND l.error IS DISTINCT FROM 'no_salary'

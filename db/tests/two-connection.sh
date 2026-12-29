@@ -322,11 +322,11 @@ INSERT INTO employee_salaries (id, tenant_id, employee_id, effective_from, annua
   ('00000000-0000-7000-8000-000000000e85', '00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000000a5', '2026-04-01', 1200000, '00000000-0000-7000-8000-000000000e84', 'Annual'),
   ('00000000-0000-7000-8000-000000000e86', '00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000000a5', '2026-09-01', 1320000, '00000000-0000-7000-8000-000000000e84', 'Back-dated');
 SET session_replication_role = replica;
-INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, approved_at, approved_by) VALUES
-  ('00000000-0000-7000-8000-000000000e87', '00000000-0000-7000-8000-00000000000a', '2026-09-01', '2026-09-30', 'approved', now(), '00000000-0000-7000-8000-000000000e81', now(), '00000000-0000-7000-8000-000000000e82');
-INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by) VALUES
-  ('00000000-0000-7000-8000-000000000e88', '00000000-0000-7000-8000-00000000000a', '2026-11-01', '2026-11-30', 'computed', now(), '00000000-0000-7000-8000-000000000e81'),
-  ('00000000-0000-7000-8000-000000000e89', '00000000-0000-7000-8000-00000000000a', '2026-12-01', '2026-12-31', 'computed', now(), '00000000-0000-7000-8000-000000000e81');
+INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, approved_at, approved_by, reference) VALUES
+  ('00000000-0000-7000-8000-000000000e87', '00000000-0000-7000-8000-00000000000a', '2026-09-01', '2026-09-30', 'approved', now(), '00000000-0000-7000-8000-000000000e81', now(), '00000000-0000-7000-8000-000000000e82', 'PR-2026-09-01');
+INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, reference) VALUES
+  ('00000000-0000-7000-8000-000000000e88', '00000000-0000-7000-8000-00000000000a', '2026-11-01', '2026-11-30', 'computed', now(), '00000000-0000-7000-8000-000000000e81', 'PR-2026-11-01'),
+  ('00000000-0000-7000-8000-000000000e89', '00000000-0000-7000-8000-00000000000a', '2026-12-01', '2026-12-31', 'computed', now(), '00000000-0000-7000-8000-000000000e81', 'PR-2026-12-01');
 INSERT INTO payroll_run_lines (tenant_id, run_id, employee_id, salary_id, period_days, paid_days, gross, taxable, deductions, net, arrears_earnings)
 SELECT '00000000-0000-7000-8000-00000000000a', r, '00000000-0000-7000-8000-0000000000a5', '00000000-0000-7000-8000-000000000e86', 30, 30, 111000, 111000, 0, 111000, 1000
   FROM unnest(ARRAY['00000000-0000-7000-8000-000000000e88', '00000000-0000-7000-8000-000000000e89']::uuid[]) r;
@@ -360,10 +360,10 @@ fi
 # is refused. Pair A unlocks first (2027); pair B approves first (2028).
 "${Q[@]}" <<'SQL' >/dev/null
 SET session_replication_role = replica;
-INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, approved_at, approved_by) VALUES
-  ('00000000-0000-7000-8000-000000000e91', '00000000-0000-7000-8000-00000000000a', '2027-11-01', '2027-11-30', 'approved', now() - interval '1 hour', '00000000-0000-7000-8000-000000000e81', now() - interval '1 hour', '00000000-0000-7000-8000-000000000e82');
-INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by) VALUES
-  ('00000000-0000-7000-8000-000000000e92', '00000000-0000-7000-8000-00000000000a', '2027-12-01', '2027-12-31', 'computed', now() - interval '1 minute', '00000000-0000-7000-8000-000000000e81');
+INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, approved_at, approved_by, reference) VALUES
+  ('00000000-0000-7000-8000-000000000e91', '00000000-0000-7000-8000-00000000000a', '2027-11-01', '2027-11-30', 'approved', now() - interval '1 hour', '00000000-0000-7000-8000-000000000e81', now() - interval '1 hour', '00000000-0000-7000-8000-000000000e82', 'PR-2027-11-01');
+INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, reference) VALUES
+  ('00000000-0000-7000-8000-000000000e92', '00000000-0000-7000-8000-00000000000a', '2027-12-01', '2027-12-31', 'computed', now() - interval '1 minute', '00000000-0000-7000-8000-000000000e81', 'PR-2027-12-01');
 INSERT INTO payroll_run_lines (tenant_id, run_id, employee_id, salary_id, period_days, paid_days, gross, taxable, deductions, net)
 SELECT '00000000-0000-7000-8000-00000000000a', r, '00000000-0000-7000-8000-0000000000a5', '00000000-0000-7000-8000-000000000e86', 30, 30, 110000, 110000, 0, 110000
   FROM unnest(ARRAY['00000000-0000-7000-8000-000000000e91', '00000000-0000-7000-8000-000000000e92']::uuid[]) r;
@@ -373,10 +373,10 @@ SET session_replication_role = origin;
 SQL
 PAIRB=$(cat <<'SQL'
 SET session_replication_role = replica;
-INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, approved_at, approved_by) VALUES
-  ('00000000-0000-7000-8000-000000000e93', '00000000-0000-7000-8000-00000000000a', '2028-11-01', '2028-11-30', 'approved', now() - interval '1 hour', '00000000-0000-7000-8000-000000000e81', now() - interval '1 hour', '00000000-0000-7000-8000-000000000e82');
-INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by) VALUES
-  ('00000000-0000-7000-8000-000000000e94', '00000000-0000-7000-8000-00000000000a', '2028-12-01', '2028-12-31', 'computed', now() - interval '1 minute', '00000000-0000-7000-8000-000000000e81');
+INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, approved_at, approved_by, reference) VALUES
+  ('00000000-0000-7000-8000-000000000e93', '00000000-0000-7000-8000-00000000000a', '2028-11-01', '2028-11-30', 'approved', now() - interval '1 hour', '00000000-0000-7000-8000-000000000e81', now() - interval '1 hour', '00000000-0000-7000-8000-000000000e82', 'PR-2028-11-01');
+INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, reference) VALUES
+  ('00000000-0000-7000-8000-000000000e94', '00000000-0000-7000-8000-00000000000a', '2028-12-01', '2028-12-31', 'computed', now() - interval '1 minute', '00000000-0000-7000-8000-000000000e81', 'PR-2028-12-01');
 INSERT INTO payroll_run_lines (tenant_id, run_id, employee_id, salary_id, period_days, paid_days, gross, taxable, deductions, net)
 SELECT '00000000-0000-7000-8000-00000000000a', r, '00000000-0000-7000-8000-0000000000a5', '00000000-0000-7000-8000-000000000e86', 30, 30, 110000, 110000, 0, 110000
   FROM unnest(ARRAY['00000000-0000-7000-8000-000000000e93', '00000000-0000-7000-8000-000000000e94']::uuid[]) r;
@@ -412,8 +412,8 @@ fi
 # statement trigger), not hold the row and deadlock. One approval wins, the other is refused.
 "${Q[@]}" <<'SQL' >/dev/null
 SET session_replication_role = replica;
-INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by) VALUES
-  ('00000000-0000-7000-8000-000000000e95', '00000000-0000-7000-8000-00000000000a', '2029-11-01', '2029-11-30', 'computed', now() - interval '1 minute', '00000000-0000-7000-8000-000000000e81');
+INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, reference) VALUES
+  ('00000000-0000-7000-8000-000000000e95', '00000000-0000-7000-8000-00000000000a', '2029-11-01', '2029-11-30', 'computed', now() - interval '1 minute', '00000000-0000-7000-8000-000000000e81', 'PR-2029-11-01');
 INSERT INTO payroll_run_lines (tenant_id, run_id, employee_id, salary_id, period_days, paid_days, gross, taxable, deductions, net) VALUES
   ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000e95', '00000000-0000-7000-8000-0000000000a5', '00000000-0000-7000-8000-000000000e86', 30, 30, 110000, 110000, 0, 110000);
 SET session_replication_role = origin;

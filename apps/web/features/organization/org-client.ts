@@ -23,6 +23,9 @@ export const updateBranch = (api: ApiClient, id: string, version: string, body: 
   call<Branch>(() => api.PATCH("/branches/{branchId}", { params: { path: { branchId: id }, header: { "If-Match": version } }, body }));
 
 /** Sets or clears a branch's head at its version (Z-51b, IMP-347). */
+// UX-B-026 (D-79): the company's one head office; the branch that was it stops being it.
+export const setHeadOffice = (api: ApiClient, id: string, version: string) =>
+  call<Branch>(() => api.PUT("/branches/{branchId}/head-office", { params: { path: { branchId: id }, header: { "If-Match": version } } }));
 export const setBranchHead = (api: ApiClient, id: string, version: string, employeeId: string | null) =>
   call<Branch>(() => api.PUT("/branches/{branchId}/head", { params: { path: { branchId: id }, header: { "If-Match": version } }, body: { employeeId } }));
 

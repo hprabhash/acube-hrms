@@ -6,9 +6,9 @@ import { todayIn } from "@/features/notifications/notifications-logic";
 import { HrPolicies } from "./hr-policies";
 import { PoliciesReader } from "./policies-reader";
 
-export function PoliciesScreen({ csrfToken, timeZone }: { csrfToken: string; timeZone: string }) {
+export function PoliciesScreen({ csrfToken, timeZone, openDocument }: { csrfToken: string; timeZone: string; openDocument?: string }) {
   const api = useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
-  return <PoliciesReader api={api} timeZone={timeZone} />;
+  return <PoliciesReader api={api} timeZone={timeZone} openDocument={openDocument} />;
 }
 
 export function HrPoliciesScreen({ csrfToken, timeZone }: { csrfToken: string; timeZone: string }) {

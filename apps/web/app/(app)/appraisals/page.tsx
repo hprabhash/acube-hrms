@@ -3,7 +3,7 @@
 // the API shows each person only their own.
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
-import { PageHeader, PageMain, TabLinks } from "@/components/app/kit";
+import { PageMain, TabLinks } from "@/components/app/kit";
 import { APPRAISAL_TABS } from "@/features/appraisals/appraisals-client";
 import { MyAppraisalsScreen } from "@/features/appraisals/screens";
 import { pageSession } from "@/lib/page-access";
@@ -16,9 +16,13 @@ export default async function AppraisalsPage() {
     <>
       <AppHeader title="Appraisals" />
       <PageMain>
-        <PageHeader title="Appraisals" description="Your yearly appraisal: your self-review, your manager's rating with comments, and HR's sign-off. No effect on pay." />
-        <TabLinks label="Appraisals" tabs={APPRAISAL_TABS} current="mine" />
-        <MyAppraisalsScreen csrfToken={session.csrfToken} timeZone={session.organization.timezone} />
+        {/* The header card is the screen's: its title carries the cycle's year and its stage strip
+            the appraisal's stage (UX-E-402, 403, 413). */}
+        <MyAppraisalsScreen
+          csrfToken={session.csrfToken}
+          timeZone={session.organization.timezone}
+          tabs={<TabLinks label="Appraisals" tabs={APPRAISAL_TABS} current="mine" />}
+        />
       </PageMain>
     </>
   );

@@ -3,7 +3,7 @@
 // over; the holder acknowledges; IT moves requests through stages with no approval chain.
 import type { ApiClient, Schemas } from "@acube/api-client";
 import { call, type Result } from "@/lib/api-result";
-import type { Page } from "@/features/leave/leave-client";
+import { allPages, type Page } from "@/features/leave/leave-client";
 
 export type Asset = Schemas["Asset"];
 export type AssetDetail = Schemas["AssetDetail"];
@@ -61,6 +61,19 @@ export const myRequests = async (api: ApiClient, cursor?: string) =>
       }),
     ),
   );
+/** The person's requests, every page, with the company's SLAs from the first (D-78 (9)). */
+export async function allMyRequests(api: ApiClient): Promise<Result<Page<AssetRequest> & { sla: AssetRequestSla | null }>> {
+  let sla: AssetRequestSla | null = null;
+  const r = await allPages<AssetRequest>(async (cursor) => {
+    const got = await call<Schemas["AssetRequestPage"]>(() =>
+      api.GET("/me/asset-requests", { params: { query: { limit: 25, ...(cursor ? { cursor } : {}) } } }),
+    );
+    if (got.kind === "ok" && !cursor) sla = got.data.sla ?? null;
+    return page<AssetRequest>(got);
+  });
+  return r.kind === "ok" ? { kind: "ok", data: { ...r.data, sla } } : r;
+}
+export type AssetRequestSla = Schemas["AssetRequestSla"];
 export const askIT = (api: ApiClient, body: Schemas["AssetRequestWrite"]) =>
   call<AssetRequest>(() =>
     api.POST("/me/asset-requests", { params: { header: key() }, body }),
@@ -78,6 +91,9 @@ export type AssetQuery = {
   category?: AssetCategory;
   branchId?: string;
   q?: string;
+  /** UX-E-104 (D-79): the order, the tag by default; the API pages in it. */
+  sort?: Schemas["AssetSort"];
+  dir?: "asc" | "desc";
   cursor?: string;
 };
 export const listAssets = async (
@@ -160,6 +176,29 @@ export const assetDueDates = (api: ApiClient, withinDays: number) =>
   call<Schemas["AssetDueList"]>(() =>
     api.GET("/asset-due-dates", { params: { query: { withinDays } } }),
   );
+// The inventory's figures (GET /asset-summary): the devices and licences the caller's own lists
+// return, by status, and the warranties ending within the days asked. With a branch, that branch's.
+export type AssetSummary = Schemas["AssetSummary"];
+export const SUMMARY_DAYS = 90; // the design's "Warranty ending · 90 days", the due report's default
+const isSummary = (d: unknown): d is AssetSummary => {
+  const s = d as Partial<AssetSummary> | null;
+  return (
+    !!s &&
+    [s.total, s.licences, s.warrantyEndingSoon, s.warrantyEnded].every((n) => typeof n === "number") &&
+    !!s.byStatus &&
+    (Object.keys(ASSET_STATUS_WORDS) as AssetStatus[]).every((k) => typeof s.byStatus![k] === "number")
+  );
+};
+/** An answer that is not the summary's shape counts as a failed read: the screen shows no figure
+ * rather than a wrong one, and the list beside it is untouched. */
+export const assetSummary = async (api: ApiClient, branchId?: string): Promise<Result<AssetSummary>> => {
+  const r = await call<AssetSummary>(() =>
+    api.GET("/asset-summary", {
+      params: { query: { withinDays: SUMMARY_DAYS, ...(branchId ? { branchId } : {}) } },
+    }),
+  );
+  return r.kind === "ok" && !isSummary(r.data) ? { kind: "error" } : r;
+};
 // Software licences (Z-37b, D-27 (6)): seats given to people and an expiry warning.
 export const listLicences = (api: ApiClient) =>
   call<Schemas["LicenceList"]>(() => api.GET("/licences"));
@@ -213,15 +252,53 @@ export const employeeAssets = (api: ApiClient, employeeId: string) =>
       params: { path: { employeeId } },
     }),
   );
+/** A page of IT's queue with the counts the API sends beside it: every request in the caller's
+ * reach by stage (whatever the stage filter), and the requests the stage filter matches by kind.
+ * Either is left out when the API does not send it. */
+export type RequestPage = Page<AssetRequest> & {
+  statusCounts?: Schemas["AssetRequestStatusCounts"];
+  kindCounts?: Schemas["AssetRequestKindCounts"];
+  /** D-77 (UX-E-119): requests per week for the last 8 weeks and this quarter's by kind. */
+  insights?: Schemas["AssetRequestInsights"];
+  /** D-78 (9): the company's SLAs in working days. */
+  sla?: Schemas["AssetRequestSla"];
+};
+/** `stages` asks for the requests in any of them; none asks for every stage. */
 export const listRequests = async (
   api: ApiClient,
-  q: { status?: AssetRequestStatus; cursor?: string } = {},
-) =>
-  page<AssetRequest>(
-    await call(() =>
-      api.GET("/asset-requests", { params: { query: { limit: 25, ...q } } }),
-    ),
+  q: { stages?: readonly AssetRequestStatus[]; cursor?: string } = {},
+): Promise<Result<RequestPage>> => {
+  const stages = q.stages ?? [];
+  const r = await call<Schemas["AssetRequestPage"]>(() =>
+    api.GET("/asset-requests", {
+      params: {
+        query: {
+          limit: 25,
+          // One stage goes as `status`, several as `statuses`: the API unions the two.
+          ...(stages.length === 1 ? { status: stages[0] } : stages.length > 1 ? { statuses: stages } : {}),
+          ...(q.cursor ? { cursor: q.cursor } : {}),
+        },
+      },
+    }),
   );
+  return r.kind === "ok"
+    ? {
+        kind: "ok",
+        data: {
+          data: Array.from(r.data.data),
+          nextCursor: r.data.page.nextCursor ?? null,
+          ...(r.data.statusCounts ? { statusCounts: r.data.statusCounts } : {}),
+          ...(r.data.kindCounts ? { kindCounts: r.data.kindCounts } : {}),
+          ...(r.data.insights ? { insights: r.data.insights } : {}),
+          ...(r.data.sla ? { sla: r.data.sla } : {}),
+        },
+      }
+    : r;
+};
+/** UX-E-120 (D-79): approve, or reject with one note, up to 50 submitted requests at once. */
+export const advanceRequestsInBulk = (api: ApiClient, body: Schemas["AssetRequestBulkAdvance"]) =>
+  call<Schemas["AssetRequestBulkResult"]>(() => api.POST("/asset-requests/bulk-advance", { body }));
+
 export const advanceRequest = (
   api: ApiClient,
   requestId: string,
@@ -232,6 +309,12 @@ export const advanceRequest = (
       params: { path: { requestId } },
       body,
     }),
+  );
+
+/** D-80 (12): IT hands an in-stock device over as the requester's loaner until the return-by date. */
+export const handOverLoaner = (api: ApiClient, requestId: string, body: Schemas["AssetLoanerHandover"]) =>
+  call<AssetRequest>(() =>
+    api.POST("/asset-requests/{requestId}/loaner", { params: { path: { requestId } }, body }),
   );
 
 // ---- Words ----
@@ -290,6 +373,12 @@ export const NEXT_STAGES: Partial<
   with_vendor: ["ready"],
   ready: ["closed"],
 };
+/** Every stage, in the order a request passes them. */
+export const STAGES = Object.keys(REQUEST_STATUS_WORDS) as AssetRequestStatus[];
+/** Open and closed requests, as My assets and the API's transitions have them: a stage that still
+ * has a next move is open; rejected, closed and cancelled have none and are finished. */
+export const OPEN_STAGES = STAGES.filter((s) => NEXT_STAGES[s]);
+export const CLOSED_STAGES = STAGES.filter((s) => !NEXT_STAGES[s]);
 /** The button words for moving a request to a stage. */
 export const STAGE_ACTIONS: Partial<Record<AssetRequestStatus, string>> = {
   approved: "Approve",

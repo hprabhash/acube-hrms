@@ -5,11 +5,13 @@
 // Project additions, in the kit's tones: not-eligible chips, the statuses other than Closed, the
 // empty history and cancelling a pending request.
 import { useEffect, useId, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { CircleCheck, House, IndianRupee, Info, Layers, Plus, Receipt } from "lucide-react";
 import type { ApiClient, Schemas } from "@acube/api-client";
 import { buttonClass, cardClass, EmptyState, ErrorState, FormDialog, inputClass, LoadingRows, PageHeader, primaryClass, StatusPill } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
 import { goToSignIn } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { saveFile } from "@/lib/save-file";
@@ -27,7 +29,8 @@ type Quote = Schemas["LoanQuote"];
 
 export const KIND_WORDS: Record<LoanKind, string> = { advance: "Salary advance", loan: "Personal loan" };
 // Calculator and form presets (the design's chips), kept within the rule's range.
-const CHIPS: Record<LoanKind, number[]> = { advance: [2, 3, 4, 6], loan: [6, 12, 18, 24] };
+// D-81 (3): an advance is recovered over 1 to 3 months by default; the chips cover any range set.
+const CHIPS: Record<LoanKind, number[]> = { advance: [1, 2, 3, 4, 6], loan: [6, 12, 18, 24] };
 const DEFAULTS: Record<LoanKind, { amount: number; months: number }> = {
   advance: { amount: 30000, months: 3 },
   loan: { amount: 100000, months: 12 },
@@ -110,8 +113,6 @@ export function MyLoans({ api }: { api: ApiClient }) {
   const [state, setState] = useState<Load>({ kind: "loading" });
   const [version, setVersion] = useState(0);
   const [form, setForm] = useState<Preset | null>(null);
-  const [flash, setFlash] = useState<{ title: string; detail?: string } | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [gratuity, setGratuity] = useState<{ kind: "loading" } | Result<MyGratuity>>({ kind: "loading" });
 
   // Gratuity is read apart from the loans, so one failing leaves the other on screen (IMP-110).
@@ -153,13 +154,12 @@ export function MyLoans({ api }: { api: ApiClient }) {
   const askWords = kinds.length === 2 ? "Request advance or loan" : kinds[0] === "loan" ? "Request a loan" : "Request an advance";
 
   async function cancel(l: Loan) {
-    setProblem(null);
     const r = await cancelLoan(api, l.id);
     if (r.kind === "ok") {
-      setFlash({ title: `Request ${l.number} cancelled` });
+      toasts.success({ title: `Request ${l.number} cancelled` });
       reload();
     } else if (r.kind === "signed_out") goToSignIn();
-    else setProblem(loanRefusal(r));
+    else toasts.error({ title: "Couldn't cancel the request", description: loanRefusal(r) });
   }
 
   return (
@@ -169,54 +169,45 @@ export function MyLoans({ api }: { api: ApiClient }) {
         description="Salary advances and employee loans, with a gratuity estimate based on your service."
         actions={
           <button type="button" className={primaryClass} disabled={!any} onClick={() => setForm({ kind: defaultKind, months: DEFAULTS[defaultKind].months })}>
-            <Plus aria-hidden="true" className="size-[15px]" />
+            <Plus aria-hidden="true" className="size-4" />
             {askWords}
           </button>
         }
+        stats={
+          <Kpis label="Loans at a glance" stats inHeader>
+            <Kpi
+              label="Advance you can take"
+              value={d.advance.offered && d.netPay ? money(d.advance.limit) : "—"}
+              detail={
+                !d.advance.offered
+                  ? "Not offered by your company"
+                  : d.advance.reason === "no_pay"
+                    ? "After your first paid payslip"
+                    : d.advance.reason === "open"
+                      ? "An advance is open"
+                      : capital(advanceShare(d.rule))
+              }
+            />
+            {d.loan.offered && (
+              <Kpi
+                label="Personal loan limit"
+                value={money(d.loan.limit)}
+                detail={`Eligible after ${years(d.rule.loanMinServiceYears)} of service${d.loan.reason === "service" ? "" : " · you qualify"}`}
+              />
+            )}
+            <Kpi
+              label="Outstanding"
+              value={money(rupees(outstanding))}
+              detail={active.length ? `${active.length} being recovered through payroll` : "No loans being recovered"}
+            />
+            <Kpi
+              label="Gratuity earned"
+              value={gratuity.kind === "ok" ? money(gratuity.data.accrued) : "—"}
+              detail={gratuity.kind === "ok" ? `${serviceWords(gratuity.data.serviceYears, gratuity.data.serviceMonths)} of service` : "Gratuity could not be read"}
+            />
+          </Kpis>
+        }
       />
-      {flash && (
-        <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
-          <b className="font-semibold">{flash.title}</b>
-          {flash.detail && <span className="text-ac-fg-2"> · {flash.detail}</span>}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
-          {problem}
-        </p>
-      )}
-      <Kpis label="Loans at a glance">
-        <Kpi
-          label="Advance you can take"
-          value={d.advance.offered && d.netPay ? money(d.advance.limit) : "—"}
-          detail={
-            !d.advance.offered
-              ? "Not offered by your company"
-              : d.advance.reason === "no_pay"
-                ? "After your first paid payslip"
-                : d.advance.reason === "open"
-                  ? "An advance is open"
-                  : capital(advanceShare(d.rule))
-          }
-        />
-        {d.loan.offered && (
-          <Kpi
-            label="Personal loan limit"
-            value={money(d.loan.limit)}
-            detail={`Eligible after ${years(d.rule.loanMinServiceYears)} of service${d.loan.reason === "service" ? "" : " · you qualify"}`}
-          />
-        )}
-        <Kpi
-          label="Outstanding"
-          value={money(rupees(outstanding))}
-          detail={active.length ? `${active.length} being recovered through payroll` : "No loans being recovered"}
-        />
-        <Kpi
-          label="Gratuity earned"
-          value={gratuity.kind === "ok" ? money(gratuity.data.accrued) : "—"}
-          detail={gratuity.kind === "ok" ? `${serviceWords(gratuity.data.serviceYears, gratuity.data.serviceMonths)} of service` : "Gratuity could not be read"}
-        />
-      </Kpis>
 
       <div className="grid items-start gap-5 min-[1181px]:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-w-0 flex-col gap-5">
@@ -239,7 +230,7 @@ export function MyLoans({ api }: { api: ApiClient }) {
           onClose={() => setForm(null)}
           onDone={(l) => {
             setForm(null);
-            setFlash({ title: "Request submitted", detail: `${KIND_WORDS[l.kind]} · ${money(l.principal)}. Payroll will review it.` });
+            toasts.success({ title: "Request submitted", description: `${KIND_WORDS[l.kind]} · ${money(l.principal)}. Payroll will review it.` });
             reload();
           }}
         />
@@ -326,7 +317,7 @@ function Borrow({ mine, activeCount, onRequest }: { mine: Mine; activeCount: num
                 ))}
               </dl>
               <button type="button" className={cn(buttonClass, "mt-auto h-9 w-full justify-center")} disabled={!p.available} onClick={() => onRequest(c.kind)}>
-                <Plus aria-hidden="true" className="size-[15px]" />
+                <Plus aria-hidden="true" className="size-4" />
                 {c.button}
               </button>
             </div>
@@ -438,7 +429,7 @@ function Planner({ api, mine, onRequest }: { api: ApiClient; mine: Mine; onReque
                     months === m && "border-ac-primary bg-ac-primary-soft font-semibold text-ac-primary-soft-fg",
                   )}
                 >
-                  {m} months
+                  {m === 1 ? "1 month" : `${m} months`}
                 </button>
               ))}
             </RadioGroup>
@@ -461,7 +452,7 @@ function Planner({ api, mine, onRequest }: { api: ApiClient; mine: Mine; onReque
           {share !== null && (
             <div className="grid gap-1.5">
               <div className="h-1.5 overflow-hidden rounded-full bg-ac-card shadow-[inset_0_0_0_1px_var(--color-ac-border)]">
-                <div className={cn("h-full rounded-full", over ? "bg-ac-warning" : "bg-ac-primary")} style={{ width: `${Math.min(100, share)}%` }} />
+                <div className={cn("h-full rounded-full transition-[width] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none", over ? "bg-ac-warning" : "bg-ac-primary")} style={{ width: `${Math.min(100, share)}%` }} />
               </div>
               <p className={cn("text-[12px]", over ? "text-ac-warning" : "text-ac-muted")}>
                 {`${share}% of your monthly net pay${over ? ` · above the ${mine.rule.shareGuidelinePct}% guideline` : ""}`}
@@ -483,15 +474,26 @@ function Planner({ api, mine, onRequest }: { api: ApiClient; mine: Mine; onReque
   );
 }
 
-function History({ loans, onCancel }: { loans: readonly Loan[]; onCancel: (l: Loan) => void }) {
+function History({
+  loans,
+  onCancel,
+  title = "Loan history",
+  sub = "Advances and loans recovered through payroll",
+}: {
+  loans: readonly Loan[];
+  onCancel: (l: Loan) => void;
+  title?: string;
+  sub?: string;
+}) {
   const [schedule, setSchedule] = useState<Loan | null>(null);
+  const headId = useId();
   return (
-    <section aria-labelledby="loans-history-h" className={cn(cardClass, "overflow-hidden shadow-xs")}>
+    <section aria-labelledby={headId} className={cn(cardClass, "overflow-hidden shadow-xs")}>
       <div className="grid gap-0.5 px-[18px] pt-3.5 pb-3">
-        <h2 id="loans-history-h" className="text-[15px] font-semibold text-ac-fg">
-          Loan history
+        <h2 id={headId} className="text-[15px] font-semibold text-ac-fg">
+          {title}
         </h2>
-        <p className="text-[12.5px] text-ac-muted">Advances and loans recovered through payroll</p>
+        <p className="text-[12.5px] text-ac-muted">{sub}</p>
       </div>
       {loans.length === 0 ? (
         <div className="border-t border-ac-border px-4 py-8 text-center">
@@ -554,7 +556,7 @@ function History({ loans, onCancel }: { loans: readonly Loan[]; onCancel: (l: Lo
                               <span className="text-[11.5px] text-ac-muted">{range(l)}</span>
                             </span>
                             <span className="h-1 overflow-hidden rounded-full bg-ac-surface-2">
-                              <span className="block h-full rounded-full bg-ac-primary" style={{ width: `${pct}%` }} />
+                              <span className="block h-full rounded-full bg-ac-primary transition-[width] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none" style={{ width: `${pct}%` }} />
                             </span>
                             <span className="text-[11.5px] text-ac-muted">
                               {money(l.recovered)} recovered{l.status === "active" ? ` · ${money(l.outstanding)} left` : ""}
@@ -812,7 +814,7 @@ function RequestForm({ api, mine, preset, onClose, onDone }: { api: ApiClient; m
       </div>
       <div className="grid gap-1.5">
         <span className="text-[13px] font-semibold text-ac-fg">Recover over{req}</span>
-        <Segmented label="Recover over" value={months} options={chips(rule, kind).map((m) => [m, `${m} months`] as [number, string])} onChange={setMonths} />
+        <Segmented label="Recover over" value={months} options={chips(rule, kind).map((m) => [m, m === 1 ? "1 month" : `${m} months`] as [number, string])} onChange={setMonths} />
         {err("months")}
       </div>
       <div className="grid gap-1.5">
@@ -838,3 +840,101 @@ function RequestForm({ api, mine, preset, onClose, onDone }: { api: ApiClient; m
   );
 }
 
+
+// ---- My payroll's Advance tab ----
+
+const ADVANCE_WHY: Partial<Record<NonNullable<Schemas["LoanProduct"]["reason"]>, string>> = {
+  open: "You have an advance open. You can ask for another once it is recovered or closed.",
+  no_pay: "You can ask for an advance after your first paid payslip.",
+  off: "Your company does not offer salary advances.",
+};
+
+/** My payroll's Advance tab (UX-D-014, UX-D-020; Payslips.dc.html L1572-1604; owner decision D-81 (3)):
+ *  what the person may take (up to one month's last net pay, interest-free, over the company's
+ *  months, 1 to 3 by default), the request (the Loans page's form, set to an advance) and their
+ *  advances. Personal loans and gratuity stay on the Loans & gratuity page. */
+export function MyAdvanceTab({ api }: { api: ApiClient }) {
+  const [state, setState] = useState<Load>({ kind: "loading" });
+  const [version, setVersion] = useState(0);
+  const [form, setForm] = useState<Preset | null>(null);
+  useEffect(() => {
+    let live = true;
+    void myLoans(api).then((r) => {
+      if (!live) return;
+      if (r.kind === "signed_out") goToSignIn();
+      else setState(r);
+    });
+    return () => {
+      live = false;
+    };
+  }, [api, version]);
+  const reload = () => setVersion((n) => n + 1);
+
+  if (state.kind === "loading") return <LoadingRows rows={3} label="Loading your advances" />;
+  if (state.kind === "conflict" && state.code === "no_employee_record")
+    return <EmptyState title="No advances for this account">{loanRefusal(state)}</EmptyState>;
+  if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
+  const d = state.data;
+  const r = d.rule.advanceMonths;
+  const months = r.min === r.max ? `${r.min} month${r.min === 1 ? "" : "s"}` : `${r.min} to ${r.max} months`;
+  const why = d.advance.available ? null : d.advance.offered ? (d.advance.reason && ADVANCE_WHY[d.advance.reason]) || reasonWords(d.advance, d.rule) : ADVANCE_WHY.off;
+  const advances = d.loans.filter((l) => l.kind === "advance");
+
+  async function cancel(l: Loan) {
+    const res = await cancelLoan(api, l.id);
+    if (res.kind === "ok") {
+      toasts.success({ title: `Request ${l.number} cancelled` });
+      reload();
+    } else if (res.kind === "signed_out") goToSignIn();
+    else toasts.error({ title: "Couldn't cancel the request", description: loanRefusal(res) });
+  }
+
+  return (
+    // The history's table needs the full width: the request sits above it.
+    <div className="grid min-w-0 gap-5">
+      <section aria-labelledby="advance-h" className={cn(cardClass, "grid gap-3.5 px-5 py-[18px]")}>
+        <div>
+          <h2 id="advance-h" className="text-[15px] font-semibold text-ac-fg">
+            Salary advance
+          </h2>
+          <p className="mt-0.5 text-[12.5px] text-ac-muted">{`Up to ${d.rule.advanceNetPercent === 100 ? "one month's" : `${d.rule.advanceNetPercent}% of one month's`} last net pay, interest-free, recovered from your salary over ${months}. Payroll approves it; it is paid outside the payroll run.`}</p>
+        </div>
+        {d.advance.offered && (
+          <div>
+            <p className="text-[12px] text-ac-muted">You can ask for</p>
+            <p className="text-[24px] font-bold tracking-[-.01em] text-ac-fg tabular-nums">{d.netPay ? money(d.advance.limit) : "—"}</p>
+          </div>
+        )}
+        {why && (
+          <p role="note" className="flex items-start gap-2 rounded-lg bg-ac-surface-2 px-3 py-2 text-[13px] text-ac-fg-2">
+            <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-muted" />
+            {why}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" className={primaryClass} disabled={!d.advance.available} onClick={() => setForm({ kind: "advance", months: Math.min(Math.max(DEFAULTS.advance.months, r.min), r.max) })}>
+            <Plus aria-hidden="true" className="size-4" />
+            Request an advance
+          </button>
+          <Link href="/loans" className="text-[13px] font-medium text-ac-link underline-offset-2 hover:underline">
+            All loans and gratuity
+          </Link>
+        </div>
+      </section>
+      <History loans={advances} onCancel={cancel} title="Your advances" sub="Recovered from your salary, a month at a time" />
+      {form && (
+        <RequestForm
+          api={api}
+          mine={d}
+          preset={form}
+          onClose={() => setForm(null)}
+          onDone={(l) => {
+            setForm(null);
+            toasts.success({ title: "Request submitted", description: `${KIND_WORDS[l.kind]} · ${money(l.principal)}. Payroll will review it.` });
+            reload();
+          }}
+        />
+      )}
+    </div>
+  );
+}

@@ -4,7 +4,8 @@
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";
-import { LicenceListScreen } from "@/features/assets/screens";
+import { AssetTabs } from "@/features/assets/inventory";
+import { AssetTabsScreen, LicenceListScreen } from "@/features/assets/screens";
 import { businessDate, pageSession } from "@/lib/page-access";
 
 export const metadata: Metadata = { title: "Software licences" };
@@ -18,6 +19,8 @@ export default async function LicencesPage() {
         <PageHeader
           title="Software licences"
           description="Licences the company buys, the seats given to people and when each expires. IT is warned before a licence expires."
+          // The count pills come from the asset summary (UX-E-101), which only an asset reader may ask for.
+          tabs={can("assets.view", "assets.manage") ? <AssetTabsScreen csrfToken={session.csrfToken} current="licences" /> : <AssetTabs current="licences" />}
         />
         {can("assets.view", "assets.manage") ? (
           <LicenceListScreen

@@ -159,12 +159,16 @@ export type CategoryDraft = {
 export type SettingsDraft = {
   lowStockLevel: string;
   licenceWarningDays: string;
+  repairSlaDays: string;
+  replacementSlaDays: string;
   categories: CategoryDraft[];
 };
 
 export const settingsDraftOf = (s: AccessorySettings): SettingsDraft => ({
   lowStockLevel: String(s.lowStockLevel),
   licenceWarningDays: String(s.licenceWarningDays),
+  repairSlaDays: String(s.repairSlaDays),
+  replacementSlaDays: String(s.replacementSlaDays),
   categories: s.categories.map((c) => ({
     id: c.id,
     name: c.name,
@@ -183,6 +187,11 @@ export function settingsErrors(d: SettingsDraft): Record<string, string> {
   const w = whole(d.licenceWarningDays);
   if (!Number.isInteger(w) || w < 1 || w > 365)
     e.licenceWarningDays = "Give 1 to 365 days.";
+  // D-78 (9): the request SLAs in working days.
+  for (const k of ["repairSlaDays", "replacementSlaDays"] as const) {
+    const v = whole(d[k]);
+    if (!Number.isInteger(v) || v < 1 || v > 60) e[k] = "Give 1 to 60 working days.";
+  }
   const seen = new Set<string>();
   d.categories.forEach((c, i) => {
     const name = c.name.trim();
@@ -198,6 +207,8 @@ export function settingsErrors(d: SettingsDraft): Record<string, string> {
 export const settingsPutOf = (d: SettingsDraft): AccessorySettingsPut => ({
   lowStockLevel: whole(d.lowStockLevel),
   licenceWarningDays: whole(d.licenceWarningDays),
+  repairSlaDays: whole(d.repairSlaDays),
+  replacementSlaDays: whole(d.replacementSlaDays),
   categories: d.categories.map((c) => ({
     id: c.id,
     name: c.name.trim(),

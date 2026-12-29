@@ -58,3 +58,104 @@ GET /employees/{employeeId}/documents added the new `ticket_attachment` enum val
 POST /employees/{employeeId}/documents added the new `ticket_attachment` enum value to the `file/purpose` response property for the response status `201`
 POST /files/uploads added the new `ticket_attachment` enum value to the `file/purpose` response property for the response status `201`
 POST /files/{fileId}/complete added the new `ticket_attachment` enum value to the `purpose` response property for the response status `200`
+
+# D-66 (owner decision 2026-12-25, .project/BUSINESS_RULE_DECISIONS.md): the handbook is HTML in the app, versioned; a version's text is its chapters and the PDF becomes an extra, so PolicyVersion.file is null for a version published as chapters only (its PDF is rendered by downloadPolicyVersionPdf). Approved by the owner's decision D-66; no external clients exist.
+GET /hr/policies the response property `data/items/current/oneOf[#/components/schemas/PolicyVersion]/file` became nullable for the status `200`
+POST /hr/policies the response property `current/oneOf[#/components/schemas/PolicyVersion]/file` became nullable for the status `201`
+GET /hr/policies/{documentId} the response property `document/current/oneOf[#/components/schemas/PolicyVersion]/file` became nullable for the status `200` (shared schema: `PolicyVersion`, also at `history/items/file`)
+PUT /hr/policies/{documentId} the response property `current/oneOf[#/components/schemas/PolicyVersion]/file` became nullable for the status `200`
+POST /hr/policies/{documentId}/versions the response property `current/oneOf[#/components/schemas/PolicyVersion]/file` became nullable for the status `201`
+GET /policies the response property `data/items/current/file` became nullable for the status `200` (shared schema: `FileInfo`, also at `data/items/upcoming/oneOf[#/components/schemas/PolicyVersion]/file`)
+POST /policies/{documentId}/acknowledge the response property `current/file` became nullable for the status `200` (shared schema: `FileInfo`, also at `upcoming/oneOf[#/components/schemas/PolicyVersion]/file`)
+
+# UX-E-414: TicketCategory and the routing queue gain `reports`, the help desk queue for "Missing a report?" requests. Approved by the owner 2026-12-27 (D-81 (1), .project/decisions/OWNER_DECISION_QUEUE.md).
+GET /helpdesk/queue added the new `reports` enum value to the `data/items/category` response property for the response status `200` (shared schema: `TicketCategory`, also at `queues/items`)
+GET /master-lists added the new `reports` enum value to the `routing/items/queue` response property for the response status `200`
+GET /me/tickets added the new `reports` enum value to the `data/items/category` response property for the response status `200`
+POST /me/tickets added the new `reports` enum value to the `ticket/category` response property for the response status `201`
+GET /tickets/{ticketId} added the new `reports` enum value to the `ticket/category` response property for the response status `200`
+POST /tickets/{ticketId}/ask added the new `reports` enum value to the `ticket/category` response property for the response status `200`
+POST /tickets/{ticketId}/assign added the new `reports` enum value to the `ticket/category` response property for the response status `200`
+POST /tickets/{ticketId}/attachments added the new `reports` enum value to the `ticket/category` response property for the response status `200`
+POST /tickets/{ticketId}/close added the new `reports` enum value to the `ticket/category` response property for the response status `200`
+POST /tickets/{ticketId}/messages added the new `reports` enum value to the `ticket/category` response property for the response status `200`
+POST /tickets/{ticketId}/notes added the new `reports` enum value to the `ticket/category` response property for the response status `200`
+POST /tickets/{ticketId}/rating added the new `reports` enum value to the `ticket/category` response property for the response status `200`
+POST /tickets/{ticketId}/reopen added the new `reports` enum value to the `ticket/category` response property for the response status `200`
+POST /tickets/{ticketId}/resolve added the new `reports` enum value to the `ticket/category` response property for the response status `200`
+GET /reports/helpdesk added the new `reports` enum value to the `categories/items/category` response property for the response status `200`
+GET /reports/saved/{savedReportId}/run added the new `reports` enum value to the `helpdesk/oneOf[#/components/schemas/HelpdeskReport]/categories/items/category` response property for the response status `200`
+
+
+# UX-B-041 (migration 00273 review): AuditEvent.actor.type gains `unauthenticated`, the value the API already returns for an attempt before sign-in (auth.sign_in_failed and the other unauthenticated actions; audit_events_unauthenticated_actions); the contract had left it out. A new response enum value is compatible (docs/api/VERSIONING.md); approved as an owner-level default under the owner's directive of 2026-12-13, as for the FilePurpose values above; no external clients exist.
+GET /audit-events added the new `unauthenticated` enum value to the `data/items/actor/type` response property for the response status `200`
+
+# UX-B-013 (migration 00275, owner decision D-80 (13)): AnnouncementAudience.kind gains `people`, the audience of a post the directory's Announce sends to selected people. A new response enum value is compatible (docs/api/VERSIONING.md); approved as an owner-level default under the owner's directive of 2026-12-13, as for the values above; no external clients exist.
+GET /announcements added the new `people` enum value to the `data/items/audience/kind` response property for the response status `200`
+POST /announcements/{announcementId}/read added the new `people` enum value to the `audience/kind` response property for the response status `200`
+GET /hr/announcements added the new `people` enum value to the `data/items/audience/kind` response property for the response status `200`
+POST /hr/announcements added the new `people` enum value to the `audience/kind` response property for the response status `201`
+PUT /hr/announcements/{announcementId} added the new `people` enum value to the `audience/kind` response property for the response status `200`
+POST /hr/announcements/{announcementId}/archive added the new `people` enum value to the `audience/kind` response property for the response status `200`
+POST /hr/announcements/{announcementId}/pin added the new `people` enum value to the `audience/kind` response property for the response status `200`
+POST /hr/announcements/{announcementId}/publish added the new `people` enum value to the `audience/kind` response property for the response status `200`
+POST /hr/announcements/{announcementId}/restore added the new `people` enum value to the `audience/kind` response property for the response status `200`
+POST /hr/announcements/{announcementId}/unpin added the new `people` enum value to the `audience/kind` response property for the response status `200`
+# UX-D-038 (owner decision D-80 (10)): the statutory rule family filing_due, which the API already stored and listed, becomes editable: StatutoryRule's oneOf gains FilingDueRule and the family key pattern gains filing_due. A new response shape for a family the API already returned is compatible (docs/api/VERSIONING.md); approved as an owner-level default under the owner's directive of 2026-12-13, as for the values above; no external clients exist.
+GET /payroll/statutory-rules added `#/components/schemas/FilingDueRule` to the `data/items/versions/items/rule` response property `oneOf` list for the response status `200`
+POST /payroll/statutory-rules/{family}/confirmations added `#/components/schemas/FilingDueRule` to the `versions/items/rule` response property `oneOf` list for the response status `201`
+POST /payroll/statutory-rules/{family}/versions added `#/components/schemas/FilingDueRule` to the `versions/items/rule` response property `oneOf` list for the response status `201`
+# UX-D-014 (owner decision D-81 (4)): FilePurpose gains tax_certificate, an employee's issued Form 16 / Form 130 part. Only the new certificate endpoints and the download link return such a file; every other response keeps returning its own purposes, and the FileInfo oneOf entries on policy versions are the same schema change. Additive (docs/api/VERSIONING.md); approved as an owner-level default under the owner's directive of 2026-12-13; no external clients exist.
+GET /employees/{employeeId}/documents added the new `tax_certificate` enum value to the `data/items/file/purpose` response property for the response status `200`
+POST /employees/{employeeId}/documents added the new `tax_certificate` enum value to the `file/purpose` response property for the response status `201`
+POST /employees/{employeeId}/documents/{documentId}/reject added the new `tax_certificate` enum value to the `file/purpose` response property for the response status `200`
+POST /employees/{employeeId}/documents/{documentId}/verify added the new `tax_certificate` enum value to the `file/purpose` response property for the response status `200`
+POST /files/uploads added the new `tax_certificate` enum value to the `file/purpose` response property for the response status `201`
+POST /files/{fileId}/complete added the new `tax_certificate` enum value to the `purpose` response property for the response status `200`
+GET /hr/policies added `#/components/schemas/FileInfo, subschema #2` to the `data/items/current/oneOf[#/components/schemas/PolicyVersion]/file` response property `oneOf` list for the response status `200`
+POST /hr/policies added `#/components/schemas/FileInfo, subschema #2` to the `current/oneOf[#/components/schemas/PolicyVersion]/file` response property `oneOf` list for the response status `201`
+GET /hr/policies/{documentId} added `#/components/schemas/FileInfo, subschema #2` to the `document/current/oneOf[#/components/schemas/PolicyVersion]/file` response property `oneOf` list for the response status `200` (shared schema: `PolicyVersion`, also at `history/items/file`)
+PUT /hr/policies/{documentId} added `#/components/schemas/FileInfo, subschema #2` to the `current/oneOf[#/components/schemas/PolicyVersion]/file` response property `oneOf` list for the response status `200`
+POST /hr/policies/{documentId}/versions added `#/components/schemas/FileInfo, subschema #2` to the `current/oneOf[#/components/schemas/PolicyVersion]/file` response property `oneOf` list for the response status `201`
+GET /leave/requests added the new `tax_certificate` enum value to the `data/items/documents/items/purpose` response property for the response status `200`
+GET /leave/requests/{leaveRequestId} added the new `tax_certificate` enum value to the `documents/items/purpose` response property for the response status `200`
+GET /me/documents added the new `tax_certificate` enum value to the `data/items/file/purpose` response property for the response status `200`
+POST /me/documents added the new `tax_certificate` enum value to the `file/purpose` response property for the response status `201`
+GET /me/leave/requests added the new `tax_certificate` enum value to the `data/items/documents/items/purpose` response property for the response status `200`
+POST /me/leave/requests added the new `tax_certificate` enum value to the `documents/items/purpose` response property for the response status `201`
+POST /me/leave/requests/{leaveRequestId}/cancel added the new `tax_certificate` enum value to the `documents/items/purpose` response property for the response status `200`
+POST /me/leave/requests/{leaveRequestId}/documents added the new `tax_certificate` enum value to the `documents/items/purpose` response property for the response status `200`
+GET /me/reimbursements added the new `tax_certificate` enum value to the `claims/items/bills/items/purpose` response property for the response status `200`
+POST /me/reimbursements added the new `tax_certificate` enum value to the `bills/items/purpose` response property for the response status `201`
+POST /me/reimbursements/{claimId}/bills/{fileId}/remove added the new `tax_certificate` enum value to the `bills/items/purpose` response property for the response status `200`
+POST /me/reimbursements/{claimId}/withdraw added the new `tax_certificate` enum value to the `bills/items/purpose` response property for the response status `200`
+GET /me/tax-proofs added the new `tax_certificate` enum value to the `items/items/proof/oneOf[#/components/schemas/TaxProof]/files/items/purpose` response property for the response status `200`
+POST /me/tax-proofs added the new `tax_certificate` enum value to the `files/items/purpose` response property for the response status `201`
+POST /me/tickets added the new `tax_certificate` enum value to the `attachments/items/file/purpose` response property for the response status `201`
+GET /payroll/reimbursements added the new `tax_certificate` enum value to the `claims/items/claim/bills/items/purpose` response property for the response status `200`
+POST /payroll/reimbursements/{claimId}/reject added the new `tax_certificate` enum value to the `claim/bills/items/purpose` response property for the response status `200`
+POST /payroll/reimbursements/{claimId}/send-back added the new `tax_certificate` enum value to the `claim/bills/items/purpose` response property for the response status `200`
+POST /payroll/reimbursements/{claimId}/verify added the new `tax_certificate` enum value to the `claim/bills/items/purpose` response property for the response status `200`
+POST /payroll/tax-proofs/{proofId}/ask added the new `tax_certificate` enum value to the `files/items/purpose` response property for the response status `200`
+POST /payroll/tax-proofs/{proofId}/reject added the new `tax_certificate` enum value to the `files/items/purpose` response property for the response status `200`
+POST /payroll/tax-proofs/{proofId}/undo added the new `tax_certificate` enum value to the `files/items/purpose` response property for the response status `200`
+POST /payroll/tax-proofs/{proofId}/verify added the new `tax_certificate` enum value to the `files/items/purpose` response property for the response status `200`
+GET /policies added `#/components/schemas/FileInfo, subschema #2` to the `data/items/current/file` response property `oneOf` list for the response status `200` (shared schema: `FileInfo`, also at `data/items/upcoming/oneOf[#/components/schemas/PolicyVersion]/file`)
+POST /policies/{documentId}/acknowledge added `#/components/schemas/FileInfo, subschema #2` to the `current/file` response property `oneOf` list for the response status `200` (shared schema: `FileInfo`, also at `upcoming/oneOf[#/components/schemas/PolicyVersion]/file`)
+GET /team/reimbursements added the new `tax_certificate` enum value to the `claims/items/claim/bills/items/purpose` response property for the response status `200`
+GET /tickets/{ticketId} added the new `tax_certificate` enum value to the `attachments/items/file/purpose` response property for the response status `200`
+POST /tickets/{ticketId}/ask added the new `tax_certificate` enum value to the `attachments/items/file/purpose` response property for the response status `200`
+POST /tickets/{ticketId}/assign added the new `tax_certificate` enum value to the `attachments/items/file/purpose` response property for the response status `200`
+POST /tickets/{ticketId}/attachments added the new `tax_certificate` enum value to the `attachments/items/file/purpose` response property for the response status `200`
+POST /tickets/{ticketId}/close added the new `tax_certificate` enum value to the `attachments/items/file/purpose` response property for the response status `200`
+POST /tickets/{ticketId}/messages added the new `tax_certificate` enum value to the `attachments/items/file/purpose` response property for the response status `200`
+POST /tickets/{ticketId}/notes added the new `tax_certificate` enum value to the `attachments/items/file/purpose` response property for the response status `200`
+POST /tickets/{ticketId}/rating added the new `tax_certificate` enum value to the `attachments/items/file/purpose` response property for the response status `200`
+POST /tickets/{ticketId}/reopen added the new `tax_certificate` enum value to the `attachments/items/file/purpose` response property for the response status `200`
+POST /tickets/{ticketId}/resolve added the new `tax_certificate` enum value to the `attachments/items/file/purpose` response property for the response status `200`
+
+# UX-D-027 (IMP-399): PolicySettingArea gains `payslip_template`, the payslip template's settings area. Built under owner decision D-79 (2026-12-27: build the design's features, each with its API and database changes); no external clients exist.
+GET /policy-settings added the new `payslip_template` enum value to the `data/items/area` response property for the response status `200`
+POST /policy-settings/{area}/lock added the new `payslip_template` enum value to the `area` response property for the response status `200`
+GET /policy-settings/{area}/scheduled-changes added the new `payslip_template` enum value to the `data/items/area` response property for the response status `200`
+POST /policy-settings/{area}/unlock added the new `payslip_template` enum value to the `area` response property for the response status `200`

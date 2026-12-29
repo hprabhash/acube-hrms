@@ -1,7 +1,8 @@
 "use client";
 // The company's Privacy and Acceptable use pages (Z-92f; owner decision D-48; KL-100; IMP-377;
-// Login.dc.html "Legal" links). Each company supplies its own texts; until it does, the page says so
-// ("to be supplied by the company"). The product supplies no legal wording of its own.
+// Login.dc.html "Legal" links). The privacy text starts as a provisional notice supplied with the
+// product (D-84, migration 00289) for the company to edit; a text the company has not supplied (or
+// has cleared) makes its page say so ("to be supplied by the company").
 // - LegalTextPage: the signed-in page, read by everyone in the company.
 // - LegalSettingsForm: Admin › Settings › Privacy and acceptable use, for an org admin for all
 //   branches; the legal policy area, so each save is a version and an org admin's lock makes it
@@ -14,10 +15,12 @@ import type { ApiClient, Schemas } from "@acube/api-client";
 import { CircleAlert } from "lucide-react";
 import { Busy, ErrorState, LoadingRows, cardClass, inputClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { call, failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { AreaLockNote, useAreaLock } from "@/features/policy-settings/area-lock";
 import { dayLabel } from "@/features/policy-settings/policy-settings-logic";
+import { plainSource } from "@/lib/plain-source";
 
 type LegalTexts = Schemas["LegalTexts"];
 export type LegalKind = "privacy" | "acceptable_use";
@@ -69,7 +72,7 @@ export function LegalTextPage({ api, kind }: { api: ApiClient; kind: LegalKind }
       )}
       {s.canEdit && (
         <p className="text-[13px]">
-          <Link href="/admin/settings/legal" className="text-ac-primary underline-offset-2 hover:underline">
+          <Link href="/admin/settings/legal" className="text-ac-link underline-offset-2 hover:underline">
             {text ? "Edit in Settings" : "Add it in Settings"}
           </Link>
         </p>
@@ -84,7 +87,6 @@ export function LegalSettingsForm({ api }: { api: ApiClient }) {
   const [draft, setDraft] = useState<Record<LegalKind, string> | null>(null);
   const [errors, setErrors] = useState<Partial<Record<LegalKind, string>>>({});
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const id = useId();
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading the privacy and acceptable use texts" />;
@@ -95,7 +97,6 @@ export function LegalSettingsForm({ api }: { api: ApiClient }) {
   const values: Record<LegalKind, string> = draft ?? { privacy: s.privacyText ?? "", acceptable_use: s.acceptableUseText ?? "" };
 
   async function save() {
-    setMessage(null);
     setProblem(null);
     const e: Partial<Record<LegalKind, string>> = {};
     for (const k of ["privacy", "acceptable_use"] as const) if (values[k].trim().length > LEGAL_MAX) e[k] = "Keep it to 20,000 characters.";
@@ -107,7 +108,7 @@ export function LegalSettingsForm({ api }: { api: ApiClient }) {
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") {
       setDraft(null);
-      setMessage("Saved. Everyone in the company sees the new texts.");
+      toasts.success({ title: "Texts saved", description: "Saved. Everyone in the company sees the new texts." });
       return reload();
     }
     if (r.kind === "invalid" && r.fields.privacyText) return setErrors({ privacy: "Keep it to 20,000 characters." });
@@ -125,24 +126,13 @@ export function LegalSettingsForm({ api }: { api: ApiClient }) {
         <h2 id="legal-settings-h" className="text-[15px] font-semibold text-ac-fg">
           Privacy and acceptable use
         </h2>
-        <p className="text-[12px] text-ac-muted">Source: {s.source}.</p>
+        <p className="text-[12px] text-ac-muted">Source: {plainSource(s.source)}.</p>
         <p className="text-[12px] text-ac-muted">
           Your company&apos;s own texts, shown to everyone signed in on the Privacy and Acceptable use pages. Leave one blank and its page says
           it is still to be supplied. Each save is a new version{s.effectiveFrom ? `; in force from ${dayLabel(s.effectiveFrom)}` : ""}.
         </p>
       </div>
       <AreaLockNote lock={lock} />
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {problem}
-        </p>
-      )}
       <form
         noValidate
         className="grid gap-4"
@@ -179,6 +169,12 @@ export function LegalSettingsForm({ api }: { api: ApiClient }) {
         ))}
         {editable && (
           <div>
+            {problem && (
+              <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+                <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+                {problem}
+              </p>
+            )}
             <button type="submit" className={primaryClass} disabled={busy}>
               <Busy busy={busy} label="Saving…">
                 Save texts

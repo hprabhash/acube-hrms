@@ -44,6 +44,8 @@ type Handlers struct {
 	// RefusalFloor: a refused sign-in answers no sooner than this after the request began (KL-47).
 	RefusalFloor time.Duration
 	Log          *slog.Logger
+	// Demo loads demo data into demo companies (D-86); nil answers 503.
+	Demo DemoLoader
 }
 
 // refusal is a handler outcome that is a problem response, not a server error.

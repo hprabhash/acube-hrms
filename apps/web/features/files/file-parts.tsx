@@ -7,6 +7,7 @@ import { useState, type DragEvent, type ReactNode } from "react";
 import { Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { UPLOAD_ACCEPT } from "./upload";
+import { IconTip } from "@/components/app/kit";
 
 /** Only an http(s) link is followed (Codex, IMP-120): never a javascript: or data: URL. */
 export function isWebUrl(url: string): boolean {
@@ -140,9 +141,11 @@ export function FileChip({
       </span>
       {children}
       {onRemove && (
-        <button type="button" aria-label={removeLabel} className="grid size-7 shrink-0 place-items-center rounded-md text-ac-muted outline-none hover:bg-ac-hover hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:opacity-50" disabled={disabled} onClick={onRemove}>
-          <X aria-hidden="true" className="size-4" />
-        </button>
+        <IconTip tip={removeLabel}>
+          <button type="button" aria-label={removeLabel} className="grid size-7 shrink-0 place-items-center rounded-md text-ac-muted outline-none hover:bg-ac-hover hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:opacity-50" disabled={disabled} onClick={onRemove}>
+            <X aria-hidden="true" className="size-4" />
+          </button>
+        </IconTip>
       )}
     </div>
   );

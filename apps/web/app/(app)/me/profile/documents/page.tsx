@@ -15,7 +15,7 @@ export default async function MyDocumentsPage() {
     <>
       <AppHeader title="Documents" />
       <PageMain>
-        <MyProfileHeader current="documents" name={session.user.displayName} company={session.organization.name} />
+        <MyProfileHeader current="documents" name={session.employee?.displayName ?? session.user.displayName} company={session.organization.name} csrfToken={session.csrfToken} />
         <MyDocumentsScreen csrfToken={session.csrfToken} timeZone={session.organization.timezone} />
       </PageMain>
     </>

@@ -8,25 +8,39 @@
 // the server checks again; a link that would leave the site is never offered.
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
-import { BadgeCheck, Bell, Check, IndianRupee, LifeBuoy, Megaphone, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import { Bell, Book, Calendar, Check, CircleCheckBig, ClipboardList, Clock, IndianRupee, Laptop, LifeBuoy, Megaphone, ShieldCheck, SlidersHorizontal, Star, User, type LucideIcon } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Busy, buttonClass, cardClass, ErrorState, PageHeader } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
+import { toasts } from "@/components/app/toast";
 import { safePath } from "@/features/dashboard/dashboard-logic";
-import { announceChange, CHANGED, countUnread, listNotifications, markAllRead, markRead, type Notification } from "./notifications-client";
-import { categoryLabel, ctaLabel, groupByDay, markedMessage, notificationRefusal, TABS, todayIn, whenLabel, type Category, type Tab } from "./notifications-logic";
+import { announceChange, CHANGED, countUnread, listNotifications, markAllRead, markRead, type Notification, type UnreadCount } from "./notifications-client";
+import { categoryLabel, ctaLabel, groupByDay, markedMessage, notificationRefusal, subjectIcon, TABS, todayIn, whenLabel, type Category, type SubjectIcon, type Tab } from "./notifications-logic";
 
 // Tones per category (L2039): approvals primary-soft, payroll success-soft, system surface-2;
 // announcements and help desk take the kit's warning and info tones.
 const TONE: Record<string, { icon: LucideIcon; cls: string }> = {
-  approvals: { icon: BadgeCheck, cls: "bg-ac-primary-soft text-ac-primary-soft-fg" },
+  approvals: { icon: CircleCheckBig, cls: "bg-ac-primary-soft text-ac-primary-soft-fg" },
   payroll: { icon: IndianRupee, cls: "bg-ac-success-soft text-ac-success" },
   system: { icon: Bell, cls: "bg-ac-surface-2 text-ac-fg-2" },
   announcements: { icon: Megaphone, cls: "bg-ac-warning-soft text-ac-warning" },
   helpdesk: { icon: LifeBuoy, cls: "bg-ac-info-soft text-ac-info" },
+};
+
+// The design's subject icons (UX-A-041); the tone stays the category's.
+const SUBJECT: Record<SubjectIcon, LucideIcon> = {
+  sheet: ClipboardList,
+  cal: Calendar,
+  clock: Clock,
+  laptop: Laptop,
+  book: Book,
+  rupee: IndianRupee,
+  approve: CircleCheckBig,
+  shield: ShieldCheck,
+  star: Star,
+  user: User,
 };
 
 const isCategory = (t: Tab): t is Category => t !== "all" && t !== "unread";
@@ -37,26 +51,35 @@ export function NotificationsPage({ api, timeZone, now }: { api: ApiClient; time
   const [state, reload] = useLoad(() => listNotifications(api, query), [api, tab]);
   const [more, setMore] = useState<{ items: Notification[]; cursor: string | null } | null>(null);
   const [readNow, setReadNow] = useState<Record<string, true>>({});
-  const [unread, setUnread] = useState<number | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  // The count read: undefined until its first answer, null if that could not be read.
+  const [count, setCount] = useState<UnreadCount | null | undefined>(undefined);
+  const unread = count?.unread ?? null;
   const [busy, setBusy] = useState(false);
   const today = todayIn(timeZone, now);
   const tabsId = useId();
   const [loadingMore, setLoadingMore] = useState(false);
   const paging = useRef(false);
   const shownTab = useRef(tab);
-  shownTab.current = tab;
+  useEffect(() => {
+    shownTab.current = tab;
+  }, [tab]);
 
-  useEffect(() => setMore(null), [state]);
+  // A new answer starts the list again, without the pages added to the last one. Reset while
+  // rendering (the answer last shown is kept), so old pages are never drawn under a new answer.
+  const [shown, setShown] = useState<unknown>(state);
+  if (shown !== state) {
+    setShown(state);
+    setMore(null);
+  }
   useEffect(() => {
     let live = true;
-    const count = () => void countUnread(api).then((r) => live && r.kind === "ok" && setUnread(r.data.unread));
-    count();
-    window.addEventListener(CHANGED, count);
+    // A count that cannot be read keeps the last one read.
+    const read = () => void countUnread(api).then((r) => live && setCount((c) => (r.kind === "ok" ? r.data : (c ?? null))));
+    read();
+    window.addEventListener(CHANGED, read);
     return () => {
       live = false;
-      window.removeEventListener(CHANGED, count);
+      window.removeEventListener(CHANGED, read);
     };
   }, [api]);
 
@@ -77,31 +100,29 @@ export function NotificationsPage({ api, timeZone, now }: { api: ApiClient; time
     setLoadingMore(false);
     if (shownTab.current !== forTab) return;
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind !== "ok") return setProblem(notificationRefusal(r));
+    if (r.kind !== "ok") return void toasts.error({ title: "Couldn't show more", description: notificationRefusal(r) });
     setMore((m) => ({ items: [...(m?.items ?? []), ...r.data.data], cursor: r.data.nextCursor }));
   }
 
+  // Outcomes are toasts (D-68). Mark all as read has no Undo: the client has no way to mark unread.
   async function read(n: Notification) {
-    setProblem(null);
     setReadNow((x) => ({ ...x, [n.id]: true }));
     const r = await markRead(api, n.id);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") {
       setReadNow(({ [n.id]: _, ...rest }) => rest);
-      return setProblem(notificationRefusal(r));
+      return void toasts.error({ title: "Couldn't mark it as read", description: notificationRefusal(r) });
     }
     announceChange();
   }
 
   async function readAll() {
-    setProblem(null);
-    setFlash(null);
     setBusy(true);
     const r = await markAllRead(api, isCategory(tab) ? tab : undefined);
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind !== "ok") return setProblem(notificationRefusal(r));
-    setFlash({ title: markedMessage(r.data.marked) });
+    if (r.kind !== "ok") return void toasts.error({ title: "Couldn't mark all as read", description: notificationRefusal(r) });
+    toasts.success({ title: markedMessage(r.data.marked) });
     setReadNow((x) => ({ ...x, ...Object.fromEntries(items.map((n) => [n.id, true])) }));
     announceChange();
     reload();
@@ -115,7 +136,7 @@ export function NotificationsPage({ api, timeZone, now }: { api: ApiClient; time
         actions={
           <>
             <Link href="/me/profile/notifications" className={cn(buttonClass, "h-8 rounded-md")}>
-              <SlidersHorizontal aria-hidden="true" className="size-[15px]" strokeWidth={1.75} />
+              <SlidersHorizontal aria-hidden="true" className="size-4" strokeWidth={1.75} />
               Preferences
             </Link>
             <button
@@ -126,21 +147,15 @@ export function NotificationsPage({ api, timeZone, now }: { api: ApiClient; time
               aria-label={isCategory(tab) ? `Mark all as read in ${categoryLabel(tab)}` : undefined}
               onClick={() => void readAll()}
             >
-              <Check aria-hidden="true" className="size-[15px]" strokeWidth={1.75} />
+              <Check aria-hidden="true" className="size-4" strokeWidth={1.75} />
               Mark all as read
             </button>
           </>
         }
       />
-      {flash && <FlashMessage flash={flash} />}
-      {problem && (
-        <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
-          {problem}
-        </p>
-      )}
       <section aria-label="Notifications" className={cn(cardClass, "overflow-hidden shadow-xs")}>
         <div className="flex flex-wrap items-center gap-2.5 border-b border-ac-border px-4 py-3">
-          <FilterTabs id={tabsId} tab={tab} unread={unread} onPick={(t) => (setTab(t), setFlash(null), setProblem(null))} />
+          <FilterTabs id={tabsId} tab={tab} unread={unread} byCategory={count?.byCategory} counting={count === undefined} onPick={(t) => setTab(t)} />
         </div>
         <div role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-${tab}`}>
           {state.kind === "loading" ? (
@@ -190,8 +205,31 @@ export function NotificationsPage({ api, timeZone, now }: { api: ApiClient; time
   );
 }
 
-/** The design's tablist (L1084-1088): roving focus, arrows, Home and End; a tab is chosen on focus. */
-function FilterTabs({ id, tab, unread, onPick }: { id: string; tab: Tab; unread: number | null; onPick: (t: Tab) => void }) {
+/**
+ * The design's tablist (L1084-1088): roving focus, arrows, Home and End; a tab is chosen on focus.
+ * UX-A-042: the design draws a figure on every tab, each the number of notifications in it. The
+ * API counts the unread ones, in all and per category, and gives no totals, so a category tab
+ * shows its unread figure when the count read gives it, with the unread dot of the rows beside it
+ * and "unread" in its name, and All shows none. The figures' place is kept while the first count
+ * is read, so the tabs do not move when it arrives.
+ */
+function FilterTabs({
+  id,
+  tab,
+  unread,
+  byCategory,
+  counting,
+  onPick,
+}: {
+  id: string;
+  tab: Tab;
+  unread: number | null;
+  /** The unread notifications of each category; left out by an API that does not count them. */
+  byCategory?: UnreadCount["byCategory"];
+  /** The first count read has not answered yet. */
+  counting: boolean;
+  onPick: (t: Tab) => void;
+}) {
   const refs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
   function onKey(e: KeyboardEvent) {
     const at = TABS.findIndex((t) => t.id === tab);
@@ -206,6 +244,7 @@ function FilterTabs({ id, tab, unread, onPick }: { id: string; tab: Tab; unread:
     <div role="tablist" aria-label="Filter" className="flex flex-wrap gap-1" onKeyDown={onKey}>
       {TABS.map((t) => {
         const on = t.id === tab;
+        const mine = isCategory(t.id) ? byCategory?.[t.id] : undefined;
         return (
           <button
             key={t.id}
@@ -226,6 +265,17 @@ function FilterTabs({ id, tab, unread, onPick }: { id: string; tab: Tab; unread:
           >
             {t.label}
             {t.id === "unread" && unread !== null && <span className="text-[11px] text-ac-muted tabular-nums">{unread}</span>}
+            {mine !== undefined ? (
+              <>
+                <span aria-hidden="true" data-unread="" className="inline-flex min-w-4 items-center gap-1 text-[11px] text-ac-muted tabular-nums">
+                  <span className={cn("size-[5px] shrink-0 rounded-full bg-ac-primary", mine === 0 && "invisible")} />
+                  {mine}
+                </span>
+                <span className="sr-only">{`, ${mine} unread`}</span>
+              </>
+            ) : (
+              counting && isCategory(t.id) && <span aria-hidden="true" data-unread-space="" className="min-w-4" />
+            )}
           </button>
         );
       })}
@@ -249,7 +299,8 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
 
 function Row({ n, unread, when, onRead }: { n: Notification; unread: boolean; when: string; onRead: () => void }) {
   const tone = TONE[n.category] ?? TONE.system!;
-  const Icon = tone.icon;
+  const subject = subjectIcon(n.linkPath);
+  const Icon = subject ? SUBJECT[subject] : tone.icon;
   const href = safePath(n.linkPath);
   return (
     <li className={cn("flex items-start gap-3.5 border-t border-ac-border px-5 py-3.5", unread && "bg-ac-surface-2")}>

@@ -41,7 +41,8 @@ test("HR confirms an Absent? flag as loss of pay, with a reason", async ({ brows
   await dialog.getByRole("radio", { name: "Confirm as loss of pay" }).check();
   await dialog.getByLabel("Reason").fill(`No word from Farah ${run}`);
   await dialog.getByRole("button", { name: "Save decision" }).click();
-  await expect(main.getByRole("status")).toContainText(`Farah F, ${day}: confirmed as loss of pay`);
+  // Outcomes are toasts (D-68), outside the page's main region; the newest is first.
+  await expect(hr.getByRole("status", { name: "Loss of pay confirmed" }).first()).toContainText(`Farah F, ${day}: confirmed as loss of pay`);
 
   // Under Loss of pay, with who decided and why.
   await main.getByRole("button", { name: "Loss of pay", exact: true }).click();

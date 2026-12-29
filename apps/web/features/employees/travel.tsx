@@ -12,6 +12,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { ErrorState, FormDialog, LoadingRows, SelectField, TextField, buttonClass, cardClass } from "@/components/app/kit";
 import { SuggestField } from "@/features/organization/list-suggestions";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listDocuments } from "@/features/files/documents-client";
@@ -67,28 +68,24 @@ export function TravelPanel({ api, scope }: { api: ApiClient; scope: TravelScope
   const [state, reload] = useLoad(() => getTravel(api, scope), [api, key]);
   const [fresh, setFresh] = useState<TravelView | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const v = fresh ?? (state.kind === "ok" ? state.data : null);
 
-  const done = (text: string, next: TravelView) => {
+  const fail = (description: string) => toasts.error({ title: "Couldn't make the change", description });
+  const done = (title: string, text: string, next: TravelView) => {
     setDialog(null);
-    setProblem(null);
-    setMessage(text);
+    toasts.success({ title, description: text });
     setFresh(next);
   };
-  async function act(run: () => ReturnType<typeof getTravel>, text: string, conflict: string) {
-    setMessage(null);
-    setProblem(null);
+  async function act(run: () => ReturnType<typeof getTravel>, title: string, text: string, conflict: string) {
     const r = await run();
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind === "ok") return done(text, r.data);
+    if (r.kind === "ok") return done(title, text, r.data);
     if (r.kind === "conflict" || r.kind === "stale") {
       setFresh(null);
       reload();
-      return setProblem(r.kind === "stale" ? "This changed meanwhile. The latest is shown; try again." : conflict);
+      return fail(r.kind === "stale" ? "This changed meanwhile. The latest is shown; try again." : conflict);
     }
-    setProblem(failMessage(r));
+    fail(failMessage(r));
   }
 
   if (state.kind === "loading" && !v) return <LoadingRows rows={3} label="Loading the passport and visas" />;
@@ -110,27 +107,17 @@ export function TravelPanel({ api, scope }: { api: ApiClient; scope: TravelScope
   const p = v.passport;
   const employeeId = v.employeeId;
   return (
-    <div className="grid min-w-0 gap-4">
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          {problem}
-        </p>
-      )}
+    <div className="grid min-w-0 gap-5 xl:grid-cols-2">
       <section aria-labelledby={`passport-h-${key}`} className={cn(cardClass, "min-w-0")}>
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-ac-border px-5 py-4">
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1 basis-[220px]">
             <h3 id={`passport-h-${key}`} className="text-[15px] font-semibold text-ac-fg">
               Passport
             </h3>
             <p className="text-[13px] text-ac-muted">Needed for client travel and visa processing. Visible to the person and HR.</p>
           </div>
           {v.canEdit && (
-            <button type="button" className={buttonClass} onClick={() => (setMessage(null), setDialog({ kind: "passport" }))}>
+            <button type="button" className={buttonClass} onClick={() => setDialog({ kind: "passport" })}>
               {p ? "Change passport" : (
                 <>
                   <Plus aria-hidden="true" className="size-4" />
@@ -164,17 +151,17 @@ export function TravelPanel({ api, scope }: { api: ApiClient; scope: TravelScope
             </p>
             <div className="flex flex-wrap gap-2">
               {v.canVerify && !p.verifiedBy && (
-                <button type="button" className={smallButton} onClick={() => void act(() => verifyPassport(api, employeeId), "Passport verified.", "This passport is already verified.")}>
+                <button type="button" className={smallButton} onClick={() => void act(() => verifyPassport(api, employeeId), "Passport verified", "Passport verified.", "This passport is already verified.")}>
                   Verify passport
                 </button>
               )}
               {v.canReveal && (
-                <button type="button" className={smallButton} onClick={() => (setMessage(null), setDialog({ kind: "reveal" }))}>
+                <button type="button" className={smallButton} onClick={() => setDialog({ kind: "reveal" })}>
                   Reveal number
                 </button>
               )}
               {v.canEdit && (
-                <button type="button" className={smallButton} onClick={() => void act(() => removePassport(api, scope, p), "Passport removed.", "")}>
+                <button type="button" className={smallButton} onClick={() => void act(() => removePassport(api, scope, p), "Passport removed", "Passport removed.", "")}>
                   <Trash2 aria-hidden="true" className="size-3.5" />
                   Remove passport
                 </button>
@@ -186,14 +173,14 @@ export function TravelPanel({ api, scope }: { api: ApiClient; scope: TravelScope
 
       <section aria-labelledby={`visas-h-${key}`} className={cn(cardClass, "min-w-0")}>
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-ac-border px-5 py-4">
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1 basis-[220px]">
             <h3 id={`visas-h-${key}`} className="text-[15px] font-semibold text-ac-fg">
               Visas
             </h3>
             <p className="text-[13px] text-ac-muted">Expiry reminders are sent {v.reminderDays} days ahead.</p>
           </div>
           {v.canEdit && (
-            <button type="button" className={buttonClass} onClick={() => (setMessage(null), setDialog({ kind: "visa", visa: null }))}>
+            <button type="button" className={buttonClass} onClick={() => setDialog({ kind: "visa", visa: null })}>
               <Plus aria-hidden="true" className="size-4" />
               Add visa
             </button>
@@ -216,14 +203,14 @@ export function TravelPanel({ api, scope }: { api: ApiClient; scope: TravelScope
                 </div>
                 {v.canEdit && (
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" className={smallButton} aria-label={`Change ${x.country} · ${x.visaType}`} onClick={() => (setMessage(null), setDialog({ kind: "visa", visa: x }))}>
+                    <button type="button" className={smallButton} aria-label={`Change ${x.country} · ${x.visaType}`} onClick={() => setDialog({ kind: "visa", visa: x })}>
                       Change
                     </button>
                     <button
                       type="button"
                       className={smallButton}
                       aria-label={`Remove ${x.country} · ${x.visaType}`}
-                      onClick={() => void act(() => removeVisa(api, scope, x), `${x.country} visa removed.`, "")}
+                      onClick={() => void act(() => removeVisa(api, scope, x), "Visa removed", `${x.country} visa removed.`, "")}
                     >
                       <Trash2 aria-hidden="true" className="size-3.5" />
                       Remove
@@ -236,10 +223,10 @@ export function TravelPanel({ api, scope }: { api: ApiClient; scope: TravelScope
         )}
       </section>
       {dialog?.kind === "passport" && (
-        <PassportDialog api={api} scope={scope} passport={p} onClose={() => setDialog(null)} onSaved={(next) => done(scope.kind === "me" ? "Passport saved. HR verifies it." : "Passport saved.", next)} />
+        <PassportDialog api={api} scope={scope} passport={p} onClose={() => setDialog(null)} onSaved={(next) => done("Passport saved", scope.kind === "me" ? "Passport saved. HR verifies it." : "Passport saved.", next)} />
       )}
       {dialog?.kind === "visa" && (
-        <VisaDialog api={api} scope={scope} visa={dialog.visa} onClose={() => setDialog(null)} onSaved={(next, c) => done(dialog.visa ? `${c} visa saved.` : `${c} visa added.`, next)} />
+        <VisaDialog api={api} scope={scope} visa={dialog.visa} onClose={() => setDialog(null)} onSaved={(next, c) => done(dialog.visa ? "Visa saved" : "Visa added", dialog.visa ? `${c} visa saved.` : `${c} visa added.`, next)} />
       )}
       {dialog?.kind === "reveal" && <RevealDialog api={api} employeeId={employeeId} onClose={() => setDialog(null)} />}
     </div>

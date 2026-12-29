@@ -135,16 +135,20 @@ describe("MyTimesheet", () => {
     const strip = screen.getByRole("list", {
       name: "Days of 30 Nov – 6 Dec 2026",
     });
-    expect(
-      within(strip).getByRole("button", { name: /4\.5 h on Mon 30 Nov/ }),
-    ).toBeTruthy();
+    // UX-C-008: the day tiles are links to each day's band; today is marked.
     expect(
       within(strip)
-        .getByRole("button", { name: /Tue 1 Dec/ })
-        .getAttribute("aria-pressed"),
-    ).toBe("true");
+        .getByRole("link", { name: /4\.5 h on Mon 30 Nov/ })
+        .getAttribute("href"),
+    ).toBe("#day-2026-11-30");
     expect(
-      screen.getByRole("list", { name: "Entries on Mon 30 Nov" }).textContent,
+      within(strip)
+        .getByRole("link", { name: /Tue 1 Dec/ })
+        .getAttribute("aria-current"),
+    ).toBe("date");
+    expect(
+      screen.getByRole("rowgroup", { name: "Entries on Mon 30 Nov" })
+        .textContent,
     ).toContain("KRT-1042");
     const summary = screen.getByRole("region", { name: "Week summary" });
     expect(summary.textContent).toContain("8 h");
@@ -172,7 +176,7 @@ describe("MyTimesheet", () => {
     const user = userEvent.setup();
     render(<MyTimesheet api={api} today="2026-12-01" timeZone={TZ} />);
     await user.click(
-      await screen.findByRole("button", { name: "Add entry on Wed 2 Dec" }),
+      await screen.findByRole("button", { name: "Add entry for Wed 2 Dec" }),
     );
     const dialog = screen.getByRole("dialog", { name: "Add entry" });
     expect(
@@ -191,14 +195,15 @@ describe("MyTimesheet", () => {
     ]);
     await user.selectOptions(project, "POS Modernisation");
     await user.type(
-      within(dialog).getByLabelText("Jira reference (optional)"),
+      within(dialog).getByLabelText("Jira ticket reference (optional)"),
       "krt-1051",
     );
-    await user.type(within(dialog).getByLabelText("Title"), "Fix GST rounding");
+    await user.type(within(dialog).getByLabelText("Task description"), "Fix GST rounding");
     await user.type(within(dialog).getByLabelText("Estimated hours"), "3");
     await user.type(within(dialog).getByLabelText("Actual hours"), "3.5");
-    await user.click(within(dialog).getByRole("button", { name: "Add" }));
-    expect((await screen.findByRole("status")).textContent).toBe(
+    await user.click(within(dialog).getByRole("button", { name: "Save entry" }));
+    // The outcome is a toast (D-68): its title names it, the sentence says what happened.
+    expect((await screen.findByRole("status", { name: "Entry added" })).textContent).toContain(
       "Added “Fix GST rounding” on Wed 2 Dec.",
     );
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({
@@ -230,7 +235,7 @@ describe("MyTimesheet", () => {
     const actual = within(dialog).getByLabelText("Actual hours");
     await user.clear(actual);
     await user.type(actual, "12.25");
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save entry" }));
     expect(
       within(dialog).getByText(
         "A day holds at most 12 hours; Mon 30 Nov already has 0 h.",
@@ -238,7 +243,7 @@ describe("MyTimesheet", () => {
     ).toBeTruthy();
     await user.clear(actual);
     await user.type(actual, "6");
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save entry" }));
     expect(
       await within(dialog).findByText(
         "You aren't assigned to this project on that day.",
@@ -263,7 +268,7 @@ describe("MyTimesheet", () => {
     await user.click(
       await screen.findByRole("button", { name: "Submit week" }),
     );
-    const dialog = screen.getByRole("dialog", {
+    const dialog = screen.getByRole("alertdialog", {
       name: "Submit timesheet for 30 Nov – 6 Dec 2026?",
     });
     expect(
@@ -275,14 +280,63 @@ describe("MyTimesheet", () => {
       ),
     ).toBeTruthy();
     await user.click(
-      within(dialog).getByRole("button", { name: "Submit week" }),
+      within(dialog).getByRole("button", { name: "Submit for approval" }),
     );
-    expect((await screen.findByRole("status")).textContent).toBe(
+    // The outcome is a toast (D-68): its title names it, the sentence says what happened.
+    expect((await screen.findByRole("status", { name: "Timesheet submitted" })).textContent).toContain(
       "Submitted 30 Nov – 6 Dec 2026 for approval to Karthik Raman.",
     );
     expect(calls.some((c) => c.url.endsWith("/submit"))).toBe(true);
     expect(await screen.findByText("Awaiting approval")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Add entry/ })).toBeNull();
+  });
+
+  it("recalls a just-submitted week from the toast (the design's Recall)", async () => {
+    let submitted = false;
+    const { api, calls } = timesheetApi((c) => {
+      if (c.method === "POST" && c.url === "/me/timesheets/2026-11-30/submit") {
+        submitted = true;
+        return [200, week({ status: "submitted", approvalRequestId: "a1" })];
+      }
+      if (c.method === "POST" && c.url === "/me/timesheets/2026-11-30/withdraw") {
+        submitted = false;
+        return [200, week()];
+      }
+      if (submitted && c.url === "/me/timesheets/2026-11-30") return [200, week({ status: "submitted", approvalRequestId: "a1" })];
+      return null;
+    });
+    const user = userEvent.setup();
+    render(<MyTimesheet api={api} today="2026-12-01" timeZone={TZ} />);
+    await user.click(await screen.findByRole("button", { name: "Submit week" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Submit for approval" }));
+    const toast = await screen.findByRole("status", { name: "Timesheet submitted" });
+    await user.click(within(toast).getByRole("button", { name: "Recall" }));
+    expect((await screen.findByRole("status", { name: "Timesheet recalled" })).textContent).toContain("back in draft");
+    expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/withdraw"))).toBe(true);
+  });
+
+  it("deletes a draft entry and puts it back with Undo", async () => {
+    const { api, calls } = timesheetApi((c) => {
+      if (c.method === "DELETE" && c.url === "/me/timesheet-entries/x1") return [204];
+      if (c.method === "POST" && c.url === "/me/timesheets/2026-11-30/entries") return [201, entry("x7")];
+      return null;
+    });
+    const user = userEvent.setup();
+    render(<MyTimesheet api={api} today="2026-12-01" timeZone={TZ} />);
+    const row = await screen.findByRole("button", { name: "Delete “Refactor tender reconciliation” on Mon 30 Nov" });
+    await user.click(row);
+    const toast = await screen.findByRole("status", { name: "Entry deleted" });
+    expect(toast.textContent).toContain("Deleted “Refactor tender reconciliation” from Mon 30 Nov.");
+    await user.click(within(toast).getByRole("button", { name: "Undo" }));
+    expect(await screen.findByRole("status", { name: "Entry restored" })).toBeTruthy();
+    expect(calls.find((c) => c.method === "POST" && c.url === "/me/timesheets/2026-11-30/entries")?.body).toEqual({
+      projectId: "p1",
+      workDate: "2026-11-30",
+      title: "Refactor tender reconciliation",
+      jiraRef: "KRT-1042",
+      estimatedHours: 4,
+      actualHours: 4.5,
+    });
   });
 
   it("shows a returned week's reason, and copies last week into an empty week", async () => {
@@ -406,30 +460,139 @@ describe("Approvals: timesheets", () => {
     });
     const user = userEvent.setup();
     render(<ApprovalsInbox api={api} timeZone={TZ} />);
-    expect(await screen.findByText("Nothing waiting for you")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: /^Timesheets 1/ }));
+    // Timesheets is the first tab and opens by default when weeks are waiting (UX-C-018).
+    const tab = await screen.findByRole("button", { name: /^Timesheets 1/ });
+    expect(tab.getAttribute("aria-pressed")).toBe("true");
     const list = screen.getByRole("list", {
       name: "Waiting for your decision",
     });
-    expect(list.textContent).toContain(
+    expect(within(list).getByRole("button", { name: "Open Asha A 30 Nov – 6 Dec 2026 8 h" }).getAttribute("aria-pressed")).toBe("true");
+    // The queue and the selected week's detail (UX-C-019).
+    const pane = screen.getByRole("region", { name: "Asha A's timesheet for 30 Nov – 6 Dec 2026" });
+    expect(pane.textContent).toContain(
       "Timesheet for 30 Nov – 6 Dec 2026 · 8 h · 2 entries",
     );
     expect(
-      within(list).getByRole("list", {
+      within(pane).getByRole("list", {
         name: "Hours by day, 30 Nov – 6 Dec 2026",
       }).textContent,
     ).toContain("Tue 3.5 h");
+    expect(within(pane).getByRole("table", { name: "Entries, 30 Nov – 6 Dec 2026" })).toBeTruthy();
+    expect(within(pane).getByRole("button", { name: "Return for correction: Asha A's timesheet for 30 Nov – 6 Dec 2026" })).toBeTruthy();
     await user.click(
-      within(list).getByRole("button", {
+      within(pane).getByRole("button", {
         name: "Approve Asha A's timesheet for 30 Nov – 6 Dec 2026",
       }),
     );
-    expect((await screen.findByRole("status")).textContent).toBe(
+    // The outcome is a toast (D-68): its title names it, the sentence says what happened.
+    expect((await screen.findByRole("status", { name: "Request approved" })).textContent).toContain(
       "Approved Asha A's timesheet for 30 Nov – 6 Dec 2026.",
     );
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({
       decision: "approve",
     });
+  });
+});
+
+// UX-C-019 (D-79; Approvals.dc.html L1026-1041): the last 6 weeks' approved hours and the median
+// turnaround beside the four figures, a placeholder of their size while read, and the queue's Filter.
+describe("Approvals: the timesheet review's trend and filter", () => {
+  const pending = (id: string, subjectId: string, overdue = false) => ({
+    id,
+    requestType: "timesheet.week",
+    subjectId,
+    status: "pending",
+    submittedAt: "2026-12-05T06:00:00Z",
+    decidedAt: null,
+    overdue,
+    requestedBy: { id: "u1", displayName: "Asha A" },
+    steps: [{ id: `s-${id}`, stepNumber: 1, status: "pending", approver: { id: "u2", displayName: "Karthik Raman" }, decidedBy: null, decidedAt: null, comment: null }],
+  });
+  const summary = {
+    weeks: [
+      { weekStart: "2026-11-16", approvedHours: 20 },
+      { weekStart: "2026-11-23", approvedHours: 0 },
+      { weekStart: "2026-11-30", approvedHours: 40 },
+      { weekStart: "2026-12-07", approvedHours: 30 },
+      { weekStart: "2026-12-14", approvedHours: 10 },
+      { weekStart: "2026-12-21", approvedHours: 8 },
+    ],
+    approvedWeeks: 5,
+    medianTurnaroundHours: 29,
+  };
+
+  it("draws the approved hours by week and the median turnaround, holding their place while read", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const { api, calls } = routedApi(async (c) => {
+      if (c.url === "/approvals/inbox") return [200, page([pending("a1", "w1")])];
+      if (c.url === "/timesheets/w1") return [200, week({ status: "submitted", approvalRequestId: "a1" })];
+      if (c.url === "/timesheets/review-summary") {
+        await gate;
+        return [200, summary];
+      }
+      return [500];
+    });
+    const { container } = render(<ApprovalsInbox api={api} timeZone={TZ} />);
+    const metrics = await screen.findByRole("region", { name: "Timesheet metrics" });
+    expect(metrics.querySelector(".animate-pulse")).toBeTruthy();
+    release();
+    const bars = await within(metrics).findByRole("img", { name: "Approved hours per week: 20, 0, 40, 30, 10, 8" });
+    expect(metrics.querySelector(".animate-pulse")).toBeNull();
+    // Scaled to the busiest week (40 h is 44px), an empty week a 2px line.
+    const heights = [...bars.children].map((b) => (b as HTMLElement).style.height);
+    expect(heights).toEqual(["22px", "2px", "44px", "33px", "11px", "9px"]);
+    expect(metrics.textContent).toContain("16 Nov – 27 Dec · median turnaround 1.2 days");
+    expect(new URLSearchParams(calls.find((c) => c.url === "/timesheets/review-summary")!.search).get("team")).toBe("true");
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("leaves the trend out when it cannot be read, and says when nothing was timed", async () => {
+    const failing = routedApi((c) => {
+      if (c.url === "/approvals/inbox") return [200, page([pending("a1", "w1")])];
+      if (c.url === "/timesheets/w1") return [200, week({ status: "submitted", approvalRequestId: "a1" })];
+      return [500];
+    });
+    const first = render(<ApprovalsInbox api={failing.api} timeZone={TZ} />);
+    const metrics = await screen.findByRole("region", { name: "Timesheet metrics" });
+    await screen.findByRole("list", { name: "Waiting for your decision" });
+    expect(within(metrics).queryByText("Approved hours · last 6 weeks")).toBeNull();
+    first.unmount();
+
+    const none = routedApi((c) => {
+      if (c.url === "/approvals/inbox") return [200, page([pending("a1", "w1")])];
+      if (c.url === "/timesheets/w1") return [200, week({ status: "submitted", approvalRequestId: "a1" })];
+      if (c.url === "/timesheets/review-summary") return [200, { ...summary, approvedWeeks: 0, medianTurnaroundHours: null }];
+      return [500];
+    });
+    render(<ApprovalsInbox api={none.api} timeZone={TZ} />);
+    expect(await screen.findByText(/no approvals of yours to time yet/)).toBeTruthy();
+  });
+
+  it("filters the queue to the weeks over estimate or overdue", async () => {
+    const user = userEvent.setup();
+    const { api } = routedApi((c) => {
+      if (c.url === "/approvals/inbox") return [200, page([pending("a1", "w1"), pending("a2", "w2", true)])];
+      // w1 is 8 h actual against 8.5 h estimated; w2 is over (one entry of 3 h against 1 h).
+      if (c.url === "/timesheets/w1") return [200, week({ status: "submitted", approvalRequestId: "a1" })];
+      if (c.url === "/timesheets/w2")
+        return [200, week({ id: "w2", weekStart: "2026-12-07", status: "submitted", approvalRequestId: "a2", entries: [entry("x9", { workDate: "2026-12-07", estimatedHours: 1, actualHours: 3 })] })];
+      return [500];
+    });
+    render(<ApprovalsInbox api={api} timeZone={TZ} />);
+    const list = await screen.findByRole("list", { name: "Waiting for your decision" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    const filter = screen.getByRole("button", { name: "Filter" });
+    filter.focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("menuitem", { name: /Flags/ });
+    await user.keyboard("{ArrowRight}");
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: /Overdue/ }));
+    await user.keyboard("{Escape}{Escape}");
+    expect(within(screen.getByRole("list", { name: "Waiting for your decision" })).getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Filter, 1 applied" })).toBeTruthy();
+    // The figures stay those of the whole queue.
+    expect(screen.getByRole("region", { name: "Timesheet metrics" }).textContent).toContain("Weeks waiting2");
   });
 });
 

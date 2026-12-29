@@ -37,6 +37,8 @@ export interface CompanyForm {
   timezone: string;
   adminName: string;
   adminEmail: string;
+  /** D-86: a demo company, which can receive demo data; set only when it is created. */
+  demo: boolean;
 }
 
 export type CompanyErrors = Partial<Record<keyof CompanyForm, string>>;

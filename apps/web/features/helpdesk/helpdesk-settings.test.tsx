@@ -24,7 +24,7 @@ describe("HelpdeskSettingsView", () => {
     );
     const { container } = render(<HelpdeskSettingsView api={api} manages />);
     expect(screen.getByRole("heading", { level: 1, name: "Help desk settings" })).toBeTruthy();
-    expect(await screen.findByText(/Provisional default \(BR-HELP-001, owner directive 2026-12-13\)/)).toBeTruthy();
+    expect(await screen.findByText(/^Provisional default$/)).toBeTruthy();
     expect(field("Urgent").value).toBe("4");
     expect(field("High").value).toBe("8");
     expect(field("Normal").value).toBe("24");

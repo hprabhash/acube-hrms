@@ -24,7 +24,7 @@ func TestTheEmployeeDocumentPolicyIsA20(t *testing.T) {
 	}
 	// employee_document, tax_proof, claim_bill, policy_document (IMP-176), letterhead_image (Z-27e,
 	// which raised the count from 4) and leave_document (Z-30a2, from 5).
-	if len(Policies) != 7 { // Z-44b adds ticket_attachment
+	if len(Policies) != 8 { // Z-44b adds ticket_attachment; UX-D-014 tax_certificate
 		t.Fatalf("%d purposes; later purposes come with their units", len(Policies))
 	}
 }
@@ -169,6 +169,18 @@ func TestTheTicketAttachmentPolicy(t *testing.T) {
 	}
 	e := Policies["employee_document"]
 	if p.MaxBytes != e.MaxBytes || len(p.Types) != len(e.Types) || p.PerRecord != 5 || p.Hint != e.Hint {
+		t.Fatalf("policy: %+v", p)
+	}
+}
+
+// UX-D-014 (D-81 (4)): an issued Form 16 / Form 130 part is the portal's signed PDF, one a part, up to
+// 10 MB, with the short download link of every personal file.
+func TestTheTaxCertificatePolicy(t *testing.T) {
+	p, ok := Policies["tax_certificate"]
+	if !ok {
+		t.Fatal("no tax_certificate purpose")
+	}
+	if p.MaxBytes != 10*MiB || len(p.Types) != 1 || p.Types[PDF] == nil || p.PerRecord != 1 || p.Hint != "PDF, up to 10 MB" || p.DownloadTTL != 5*time.Minute {
 		t.Fatalf("policy: %+v", p)
 	}
 }

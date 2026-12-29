@@ -62,7 +62,8 @@ describe("ProjectHours", () => {
     expect(within(dialog).getByText("Write a question of 3 to 1,000 characters.")).toBeTruthy();
     await user.type(within(dialog).getByLabelText("Question"), "Which ticket is the review?");
     await user.click(within(dialog).getByRole("button", { name: "Send question" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Question sent to Asha A. Their week went back to them to fix.");
+    // The outcome is a toast (D-68): its title names it, the sentence says what happened.
+    expect((await screen.findByRole("status", { name: "Question sent" })).textContent).toContain("Question sent to Asha A. Their week went back to them to fix.");
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ note: "Which ticket is the review?" });
   });
 

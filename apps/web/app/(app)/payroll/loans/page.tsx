@@ -16,7 +16,12 @@ export default async function PayrollLoansPage() {
       <AppHeader title="Loans & advances" />
       <PageMain>
         {canAll("payroll.salary.view", "payroll.salary.manage") ? (
-          <PayrollLoansScreen csrfToken={session.csrfToken} canManage={canAll("payroll.salary.manage")} selfId={session.employee?.id ?? null} />
+          <PayrollLoansScreen
+            csrfToken={session.csrfToken}
+            canManage={canAll("payroll.salary.manage")}
+            selfId={session.employee?.id ?? null}
+            canExport={canAll("payroll.loans.export")}
+          />
         ) : (
           <>
             <PageHeader title="Loans & advances" />

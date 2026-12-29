@@ -241,7 +241,7 @@ func TestStatutoryOutputs(t *testing.T) {
 		return e.Do(http.MethodPost, "/api/v1/payroll/form130-draft/"+year, s, map[string]any{"employeeId": employee})
 	}
 	draft := exportedFile(t, e, pay, form("2026", asha, pay))
-	body := string(draft.Content)
+	body := apitest.PDFText(draft.Content)
 	if draft.Kind != "form130_draft" || draft.MediaType != "application/pdf" || !strings.HasPrefix(body, "%PDF") || !strings.Contains(body, "DRAFT") ||
 		!strings.Contains(draft.FileName, "2026-27") || !strings.Contains(draft.FileName, "ATS-000001") || !strings.HasPrefix(draft.Notice, "Verify before filing") ||
 		!strings.Contains(body, "(DRAFT - Verify before filing) Tj") {
@@ -302,7 +302,7 @@ func TestForm130DraftOldRegime(t *testing.T) {
 	// Z-21d (F4): the employee's current address and the period of employment in the tax year.
 	e.Exec(`UPDATE employees SET current_address = '12 Lake Road', current_city = 'Bengaluru', current_pin = '560001' WHERE id = $1`, asha)
 	draft := exportedFile(t, e, pay, e.Do(http.MethodPost, "/api/v1/payroll/form130-draft/2026", pay, map[string]any{"employeeId": asha}))
-	body := string(draft.Content)
+	body := apitest.PDFText(draft.Content)
 	for _, want := range []string{"(Period of employment) Tj", "(1 Apr 2026 to 31 Mar 2027) Tj", "(12 Lake Road, Bengaluru 560001) Tj"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("the draft lacks %s", want)
@@ -312,7 +312,7 @@ func TestForm130DraftOldRegime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rs := func(p int64) string { return fmt.Sprintf("(Rs %s.%02d) Tj", indian(p/100), p%100) }
+	rs := func(p int64) string { return fmt.Sprintf("(₹%s.%02d) Tj", indian(p/100), p%100) }
 	// IMP-191 (F1): the professional tax deducted is taken off salary under the old regime.
 	for _, want := range []string{`(Old regime \(declared by the employee\)) Tj`, "(XXXXX1234A) Tj", rs(100000000), rs(10000000), rs(2000000), rs(tds),
 		`(Less: professional tax paid \(old regime\)) Tj`, rs(20000)} {

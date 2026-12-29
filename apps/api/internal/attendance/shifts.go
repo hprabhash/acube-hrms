@@ -452,10 +452,10 @@ func (h *Handlers) SetBranchDefaultShift(ctx context.Context, req api.SetBranchD
 					hours(s.NetMinutes), hours(limit), name, source))
 			}
 		}
-		row := tx.QueryRow(ctx, `SELECT id, code, name, city, state, state_code, default_shift_id, status, updated_at FROM app.app_set_branch_shift($1, $2)`,
+		row := tx.QueryRow(ctx, `SELECT id, code, name, city, state, state_code, default_shift_id, status, is_head_office, updated_at FROM app.app_set_branch_shift($1, $2)`,
 			req.BranchId, req.Body.ShiftId)
 		var status string
-		if err := row.Scan(&br.Id, &br.Code, &br.Name, &br.City, &br.State, &br.StateCode, &br.DefaultShiftId, &status, &v); err != nil {
+		if err := row.Scan(&br.Id, &br.Code, &br.Name, &br.City, &br.State, &br.StateCode, &br.DefaultShiftId, &status, &br.HeadOffice, &v); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return module.NotFound()
 			}
@@ -673,6 +673,10 @@ func readSettings(ctx context.Context, tx db.Tx) (api.AttendanceSettings, time.T
 	}
 	s.Safeguards.Rule = nightRule
 	s.Version = module.ETag(v)
+	// UX-C-032 (D-82): the attendance policy the pages link.
+	if s.PolicyDocument, err = readPolicyDocument(ctx, tx); err != nil {
+		return s, v, err
+	}
 	s.Rules, err = stateRules(ctx, tx)
 	return s, v, err
 }

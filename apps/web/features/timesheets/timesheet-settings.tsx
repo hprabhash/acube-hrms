@@ -6,7 +6,7 @@
 // start after it. Reminders are in-app notifications only.
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { CircleAlert, Lock } from "lucide-react";
+import { CircleAlert, Lock, Save } from "lucide-react";
 import {
   Busy,
   ErrorState,
@@ -18,6 +18,7 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
@@ -31,6 +32,7 @@ import {
   type SettingsDraft,
   type TimesheetSettings,
 } from "./timesheets-client";
+import { plainSource } from "@/lib/plain-source";
 
 const dayName = (n: number) => WEEKDAYS[n - 1]?.label ?? String(n);
 
@@ -66,7 +68,6 @@ export function TimesheetSettingsForm({
   const dated = useDated(areaSetting, today, canManage && !areaSetting?.lock);
   const [draft, setDraft] = useState<SettingsDraft | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   if (state.kind === "loading")
@@ -86,7 +87,6 @@ export function TimesheetSettingsForm({
   const set = (p: Partial<SettingsDraft>) => setDraft({ ...d, ...p });
 
   async function save() {
-    setMessage(null);
     setProblem(null);
     const e = settingsErrors(d);
     const fromError = dated.error();
@@ -119,10 +119,13 @@ export function TimesheetSettingsForm({
     if (r.kind === "ok") {
       setDraft(null);
       setErrors({});
-      setMessage(
-        dated.savedWords("Timesheet settings") ??
+      // The outcome is a toast (D-68); a refusal stays inline beside the form.
+      toasts.success({
+        title: "Settings saved",
+        description:
+          dated.savedWords("Timesheet settings") ??
           `Timesheet settings saved. They apply to weeks from ${dayLabel(r.data.changesApplyFrom)}; weeks already started keep their rules.`,
-      );
+      });
       dated.reset();
       return reload();
     }
@@ -162,7 +165,7 @@ export function TimesheetSettingsForm({
             Provisional
           </span>
         </h2>
-        <p className="text-[12px] text-ac-muted">Source: {s.source}.</p>
+        <p className="text-[12px] text-ac-muted">Source: {plainSource(s.source)}.</p>
         <p className="text-[12px] text-ac-muted">
           A week is due on {dayName(s.deadlineWeekday)} at {s.deadlineTime} in
           the week after it. A week submitted later is marked late, never
@@ -179,26 +182,6 @@ export function TimesheetSettingsForm({
           <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           {lockLine(setting.lock)}. An org admin unlocks it in Admin › Policy
           settings.
-        </p>
-      )}
-      {message && (
-        <p
-          role="status"
-          className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg"
-        >
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p
-          role="alert"
-          className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg"
-        >
-          <CircleAlert
-            aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0 text-ac-error"
-          />
-          {problem}
         </p>
       )}
       <form
@@ -351,10 +334,22 @@ export function TimesheetSettingsForm({
           </label>
         </fieldset>
         {editable && dated.control({ disabled: busy, error: errors.applyFrom })}
+        {problem && (
+          <p
+            role="alert"
+            className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg"
+          >
+            <CircleAlert
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 text-ac-error"
+            />
+            {problem}
+          </p>
+        )}
         {editable && (
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryClass} disabled={busy}>
-              <Busy busy={busy} label="Saving…">
+              <Busy busy={busy} label="Saving…" icon={Save}>
                 Save
               </Busy>
             </button>

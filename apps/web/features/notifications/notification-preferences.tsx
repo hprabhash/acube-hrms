@@ -4,14 +4,14 @@
 // one row per category, in-app always on (locked), email per category saved at once; and one
 // locked row for the mandatory emails (security alerts, sign-in invitations, password resets
 // and exit decisions), which are sent whatever the choice. A refused save puts the switch back.
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { Lock } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { cardClass, ErrorState, LoadingRows } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
+import { toasts } from "@/components/app/toast";
 import { getPreferences, setEmailPreferences, type EmailPreference } from "./notifications-client";
 import { CATEGORIES, categoryLabel, notificationRefusal, type Category } from "./notifications-logic";
 
@@ -21,18 +21,19 @@ const td = "px-4 py-3 align-middle";
 export function NotificationPreferences({ api }: { api: ApiClient }) {
   const [state, reload] = useLoad(() => getPreferences(api), [api]);
   const [email, setEmail] = useState<Record<string, boolean> | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState<Category | null>(null);
   const titleId = useId();
 
-  useEffect(() => {
-    if (state.kind === "ok") setEmail(Object.fromEntries(state.data.email.map((e) => [e.category, e.enabled])));
-  }, [state]);
+  // Each answer replaces the choices. Copied while rendering (the answer last copied is kept), so
+  // the switches are drawn with it at once.
+  const [from, setFrom] = useState<unknown>(null);
+  if (state.kind === "ok" && from !== state) {
+    setFrom(state);
+    setEmail(Object.fromEntries(state.data.email.map((e) => [e.category, e.enabled])));
+  }
 
-  async function toggle(category: Category, enabled: boolean) {
-    setFlash(null);
-    setProblem(null);
+  // Outcomes are toasts (D-68); a choice can be undone from its toast, which switches it back.
+  async function toggle(category: Category, enabled: boolean, undoable = true) {
     setSaving(category);
     setEmail((x) => ({ ...x, [category]: enabled }));
     const r = await setEmailPreferences(api, [{ category, enabled } as EmailPreference]);
@@ -40,10 +41,13 @@ export function NotificationPreferences({ api }: { api: ApiClient }) {
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") {
       setEmail((x) => ({ ...x, [category]: !enabled }));
-      return setProblem(notificationRefusal(r));
+      return void toasts.error({ title: "Couldn't save your choice", description: notificationRefusal(r) });
     }
     setEmail(Object.fromEntries(r.data.email.map((e) => [e.category, e.enabled])));
-    setFlash({ title: `${categoryLabel(category)} emails turned ${enabled ? "on" : "off"}` });
+    toasts.success({
+      title: `${categoryLabel(category)} emails turned ${enabled ? "on" : "off"}`,
+      ...(undoable ? { actions: [{ label: "Undo", onClick: () => void toggle(category, !enabled, false) }] } : {}),
+    });
   }
 
   return (
@@ -56,16 +60,6 @@ export function NotificationPreferences({ api }: { api: ApiClient }) {
           In-app notifications are always on. Choose which categories also come by email, to your sign-in address, where your company has set up email delivery.
         </p>
       </div>
-      {(flash || problem) && (
-        <div className="border-b border-ac-border px-5 py-3">
-          {flash && <FlashMessage flash={flash} />}
-          {problem && (
-            <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
-              {problem}
-            </p>
-          )}
-        </div>
-      )}
       {state.kind === "loading" || (state.kind === "ok" && !email) ? (
         <div className="p-5">
           <LoadingRows rows={3} label="Loading preferences" />

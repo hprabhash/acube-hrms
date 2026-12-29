@@ -10,6 +10,7 @@ import { TeamReports } from "./team-reports";
 import type { AttendanceReport, LeaveReport, TimesheetReport } from "./reports-client";
 
 const LEAVE: LeaveReport = {
+  crowding: { thresholdPercent: 25, branches: [] },
   from: "2026-12-01",
   to: "2026-12-23",
   rows: [{ leaveType: { id: "t1", code: "CL", name: "Casual leave", paid: true }, approvedDays: 3, approvedRequests: 2, pendingRequests: 1, people: 2 }],

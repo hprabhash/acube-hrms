@@ -37,7 +37,7 @@ test("HR opens a cycle; the employee reviews, the manager rates, HR signs off", 
   const year = await dialog.getByLabel("Year").inputValue();
   expect(year).toMatch(/^20\d\d$/);
   await dialog.getByRole("button", { name: "Open cycle" }).click();
-  await expect(hm.getByRole("status").filter({ hasText: "The cycle is open." })).toBeVisible({ timeout: 15_000 });
+  await expect(hr.getByRole("status", { name: "Cycle opened" }).filter({ hasText: "The cycle is open." })).toBeVisible({ timeout: 15_000 });
 
   // Esha writes her self-review.
   const esha = await as(browser, c.employee);
@@ -46,7 +46,7 @@ test("HR opens a cycle; the employee reviews, the manager rates, HR signs off", 
   const card = em.getByRole("region", { name: `Appraisal ${year}` });
   await card.getByLabel("Your self-review").fill("Fictional: led the release of the leave module.", { timeout: 15_000 });
   await card.getByRole("button", { name: "Submit self-review" }).click();
-  await expect(card.getByRole("status")).toContainText("Your self-review is submitted.", { timeout: 15_000 });
+  await expect(esha.getByRole("status", { name: "Self-review submitted" })).toContainText("Your self-review is submitted.", { timeout: 15_000 });
   await expect(card).toContainText("Your rating is shown once HR has signed your appraisal off.");
 
   // Manu rates her.
@@ -56,10 +56,11 @@ test("HR opens a cycle; the employee reviews, the manager rates, HR signs off", 
   await mm.getByRole("button", { name: "Rate Esha E" }).click({ timeout: 15_000 });
   const rate = manu.getByRole("dialog");
   await expect(rate).toContainText("led the release of the leave module");
-  await rate.getByLabel("Rating").selectOption("4");
+  // The overall rating is a radio group of chips (UX-E-410).
+  await rate.getByRole("radiogroup", { name: "Overall rating" }).getByRole("radio", { name: /^4 · / }).click();
   await rate.getByLabel("Comments").fill("Fictional: steady delivery; mentors new joiners.");
   await rate.getByRole("button", { name: "Submit rating" }).click();
-  await expect(mm.getByRole("status").filter({ hasText: "Your rating of Esha E is saved." })).toBeVisible({ timeout: 15_000 });
+  await expect(manu.getByRole("status", { name: "Rating saved" }).filter({ hasText: "Your rating of Esha E is saved." })).toBeVisible({ timeout: 15_000 });
 
   // Apu signs it off.
   await hr.goto("/hr/appraisals");
@@ -68,7 +69,7 @@ test("HR opens a cycle; the employee reviews, the manager rates, HR signs off", 
   const review = hr.getByRole("dialog");
   await expect(review).toContainText("steady delivery", { timeout: 15_000 });
   await review.getByRole("button", { name: "Sign off" }).click();
-  await expect(hm.getByRole("status").filter({ hasText: "Esha E's appraisal is signed off." })).toBeVisible({ timeout: 15_000 });
+  await expect(hr.getByRole("status", { name: "Appraisal signed off" }).filter({ hasText: "Esha E's appraisal is signed off." })).toBeVisible({ timeout: 15_000 });
 
   // Esha sees the rating and the comments.
   await esha.reload();
@@ -79,7 +80,7 @@ test("HR opens a cycle; the employee reviews, the manager rates, HR signs off", 
   // Apu closes the cycle.
   await hm.getByRole("button", { name: "Close cycle" }).click();
   await hr.getByRole("dialog").getByRole("button", { name: "Close cycle" }).click();
-  await expect(hm.getByRole("status").filter({ hasText: `The ${year} cycle is closed.` })).toBeVisible({ timeout: 15_000 });
+  await expect(hr.getByRole("status", { name: "Cycle closed" }).filter({ hasText: `The ${year} cycle is closed.` })).toBeVisible({ timeout: 15_000 });
 
   await esha.context().close();
   await manu.context().close();

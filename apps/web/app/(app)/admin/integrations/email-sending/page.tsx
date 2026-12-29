@@ -2,11 +2,11 @@
 // organization.settings.manage only (the matrix's org admin, IMP-074); the API checks again.
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
-import { NoAccess, PageHeader, PageMain, TabLinks } from "@/components/app/kit";
+import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";
 import { EmailSendingScreen } from "@/features/integrations/email-sending";
-import { INTEGRATIONS_TABS } from "@/features/notifications/settings-tabs";
 import { holdsForAllBranches } from "@/lib/grant-scope";
 import { pageSession } from "@/lib/page-access";
+import { IntegrationsTabsScreen } from "@/features/integrations/screens";
 
 export const metadata: Metadata = { title: "Email sending" };
 
@@ -17,10 +17,11 @@ export default async function EmailSendingRoute() {
     <>
       <AppHeader title="Email sending" />
       <PageMain>
-        <PageHeader title="Integrations" description="What the portal connects to, as it is today, and the emails it sends." />
+        <PageHeader title="Integrations" description="What the portal connects to, as it is today, and the emails it sends."
+          tabs={manages ? <IntegrationsTabsScreen csrfToken={session.csrfToken} current="email-sending" /> : undefined}
+        />
         {manages ? (
           <>
-            <TabLinks label="Integrations sections" tabs={INTEGRATIONS_TABS} current="email-sending" />
             <EmailSendingScreen csrfToken={session.csrfToken} timeZone={session.organization.timezone} />
           </>
         ) : (

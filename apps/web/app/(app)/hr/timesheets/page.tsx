@@ -15,7 +15,7 @@ export default async function TimesheetWeeksPage() {
       <PageMain>
         <PageHeader
           title="Timesheet weeks"
-          description="Everyone's timesheet weeks and their decisions, with weeks submitted late or still open after the deadline marked. A day holds at most 12 hours, and a long day needs a note (owner decision D-23)."
+          description="Everyone's timesheet weeks and their decisions, with weeks submitted late or still open after the deadline marked. A day holds at most 12 hours, and a long day needs a note."
         />
         {can("timesheets.view") ? (
           <TimesheetWeeksScreen

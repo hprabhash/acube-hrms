@@ -42,7 +42,7 @@ describe("ApprovalSettingsForm", () => {
     expect(await axeViolations(container)).toEqual([]);
     await user.click(wfh);
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Approval settings saved");
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toContain("Approval settings saved");
     expect(calls.find((c) => c.method === "PUT")!.body).toEqual({
       reminderWorkingDays: 2,
       escalationWorkingDays: 5,
@@ -67,7 +67,7 @@ describe("ApprovalSettingsForm", () => {
     const { container } = render(<ApprovalSettingsForm api={api} canManage />);
     const reminder = await screen.findByLabelText("Remind the approver after (working days)");
     expect((reminder as HTMLInputElement).value).toBe("2");
-    expect(screen.getByText(/item 14/)).toBeTruthy();
+    expect(screen.getByText(/Default set on 16 Dec 2026; provisional/)).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
 
     const escalation = screen.getByLabelText("Escalate to HR after (working days)");
@@ -81,7 +81,7 @@ describe("ApprovalSettingsForm", () => {
     await user.type(escalation, "7");
     await user.click(screen.getByRole("checkbox", { name: /Let approvers delegate/ }));
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Approval settings saved");
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toContain("Approval settings saved");
     const put = calls.find((c) => c.method === "PUT")!;
     // Z-31a (D-21): the form now always sends HR's second steps, unchanged here (off).
     expect(put.body).toEqual({ reminderWorkingDays: 2, escalationWorkingDays: 7, delegationEnabled: false, hrStepWorkFromHome: false, hrStepCorrections: false });
@@ -153,7 +153,8 @@ describe("MyDelegations", () => {
     expect(within(rows).getByText("Divya Delegate no longer decides approvals, so this delegation has no effect.")).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
     await user.click(within(rows).getByRole("button", { name: "End the delegation to Divya Delegate now" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Delegation ended. Divya Delegate no longer decides for you.");
+    // The outcome is a toast (D-68): its title names it, the sentence says what happened.
+    expect((await screen.findByRole("status", { name: "Delegation ended" })).textContent).toContain("Delegation ended. Divya Delegate no longer decides for you.");
     expect(calls.some((c) => c.method === "DELETE" && c.url === "/me/approval-delegations/d1")).toBe(true);
   });
 
@@ -189,11 +190,41 @@ describe("MyDelegations", () => {
     await user.type(within(dialog).getByLabelText("Until"), "2026-12-24");
     await user.type(within(dialog).getByLabelText("Reason"), "Annual leave");
     await user.click(within(dialog).getByRole("button", { name: "Delegate" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Divya Delegate decides your approvals from 20 Dec 2026 to 24 Dec 2026");
+    expect((await screen.findByRole("status", { name: "Approvals delegated" })).textContent).toContain("Divya Delegate decides your approvals from 20 Dec 2026 to 24 Dec 2026");
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ toUserId: "u2", startDate: "2026-12-20", endDate: "2026-12-24", reason: "Annual leave" });
 
     await user.click(await screen.findByRole("button", { name: "Cancel the delegation to Divya Delegate from 20 Dec 2026" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Delegation cancelled");
+    expect((await screen.findByRole("status", { name: "Delegation cancelled" })).textContent).toContain("Delegation cancelled.");
+    expect(calls.some((c) => c.method === "DELETE" && c.url === "/me/approval-delegations/d2")).toBe(true);
+  });
+
+  it("undoes a delegation just made from its toast", async () => {
+    let list: ReturnType<typeof delegation>[] = [];
+    const { api, calls } = routedApi((c) => {
+      if (c.url === "/me/approval-delegations" && c.method === "GET") return [200, { data: list, delegationEnabled: true }];
+      if (c.url === "/me/approval-delegates") return [200, { data: [{ id: "u2", displayName: "Divya Delegate" }] }];
+      if (c.url === "/me/approval-delegations" && c.method === "POST") {
+        list = [delegation("d2", "scheduled")];
+        return [201, list[0]];
+      }
+      if (c.url === "/me/approval-delegations/d2" && c.method === "DELETE") {
+        list = [];
+        return [204];
+      }
+      return [500];
+    });
+    const user = userEvent.setup();
+    render(<MyDelegations api={api} meId="me" today="2026-12-16" />);
+    await user.click(await screen.findByRole("button", { name: "Delegate approvals" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delegate approvals" });
+    await user.selectOptions(within(dialog).getByLabelText("Delegate to"), "u2");
+    await user.type(within(dialog).getByLabelText("From"), "2026-12-20");
+    await user.type(within(dialog).getByLabelText("Until"), "2026-12-24");
+    await user.type(within(dialog).getByLabelText("Reason"), "Annual leave");
+    await user.click(within(dialog).getByRole("button", { name: "Delegate" }));
+    const toast = await screen.findByRole("status", { name: "Approvals delegated" });
+    await user.click(within(toast).getByRole("button", { name: "Undo" }));
+    expect((await screen.findByRole("status", { name: "Delegation undone" })).textContent).toContain("Divya Delegate no longer decides for you.");
     expect(calls.some((c) => c.method === "DELETE" && c.url === "/me/approval-delegations/d2")).toBe(true);
   });
 

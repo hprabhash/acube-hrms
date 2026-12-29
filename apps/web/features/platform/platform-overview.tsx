@@ -5,8 +5,8 @@
 // people: the API returns counts only (getPlatformOverview, IMP-129).
 import Link from "next/link";
 import { useCallback } from "react";
-import { ArrowRight, Building2, CircleAlert, ShieldCheck } from "lucide-react";
-import { cardClass, EmptyState, ErrorState, LoadingRows, PageHeader, PageMain } from "@/components/app/kit";
+import { ArrowRight, CircleAlert, Plus, ShieldCheck } from "lucide-react";
+import { cardClass, EmptyState, ErrorState, LoadingRows, PageHeader, PageMain, primaryClass } from "@/components/app/kit";
 import { cn } from "@/lib/utils";
 import { getOverview, type PlatformOverview } from "./platform-client";
 import { attentionItems, auditActionLabel } from "./platform-logic";
@@ -14,7 +14,7 @@ import { dateOnly, dateTime, HealthPill, SignedOutState, usePlatformApi, usePlat
 
 function Kpi({ label, value, hint, tone }: { label: string; value: number; hint: string; tone?: "warn" }) {
   return (
-    <div className={cn(cardClass, "grid gap-1 p-4")}>
+    <div className="-mr-px -mb-px grid gap-1 border-r border-b border-ac-border px-5 py-4">
       <span className="text-[12px] font-medium text-ac-muted">{label}</span>
       <span className={cn("text-[24px] leading-8 font-semibold text-ac-fg", tone === "warn" && "text-ac-warning")}>{value.toLocaleString("en-IN")}</span>
       <span className="text-[11px] text-ac-muted">{hint}</span>
@@ -51,7 +51,8 @@ export function OverviewView({ data }: { data: PlatformOverview }) {
   const attention = attentionItems(data);
   return (
     <>
-      <section aria-label="Key figures" className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
+      {/* One card divided into cells (SuperAdmin.dc.html L1105-1113; UX-B-048). */}
+      <section aria-label="Key figures" className={cn(cardClass, "grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] overflow-hidden")}>
         <Kpi label="Companies" value={t.companies} hint="On the platform" />
         <Kpi label="Active" value={t.active} hint="People can sign in" />
         <Kpi label="Suspended" value={t.suspended} hint="Sign-in blocked, data kept" tone={t.suspended > 0 ? "warn" : undefined} />
@@ -171,8 +172,8 @@ export function PlatformOverviewPage({ today }: { today: string }) {
           title="Platform overview"
           description="Companies on ACUBE HRMS, their health from counts, and the platform's own security. The platform never opens a company's data."
           actions={
-            <Link href="/platform/companies?add=1" className="inline-flex h-9 items-center gap-2 rounded-lg bg-ac-primary px-3 text-[13px] font-semibold text-ac-primary-fg outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
-              <Building2 aria-hidden="true" className="size-4" />
+            <Link href="/platform/companies?add=1" className={primaryClass}>
+              <Plus aria-hidden="true" className="size-4" />
               Add company
             </Link>
           }

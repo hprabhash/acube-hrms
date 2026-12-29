@@ -6,11 +6,12 @@
 // IMP-157: the half-day threshold and the "Absent?" flag are editable, with their source and an org admin's lock (IMP-152).
 import { useEffect, useState } from "react";
 import type { ApiClient, Schemas } from "@acube/api-client";
-import { Lock, Plus } from "lucide-react";
-import { EmptyState, ErrorState, LoadingRows, StatusPill, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
+import { Check, Lock, Plus } from "lucide-react";
+import { Busy, EmptyState, ErrorState, LoadingRows, StatusPill, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
+import { AttendancePolicySetting } from "./attendance-policy";
 import { listBranches } from "@/features/organization/org-client";
 import { RecordEditor, type FieldSpec, type Values } from "@/features/organization/record-editor";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
@@ -38,6 +39,7 @@ import { AttendanceDevices } from "./devices";
 import { BranchGeofences } from "./geofences";
 import { Rosters } from "./rosters";
 import { SAFEGUARD_ITEMS, WEEK_OPTIONS, safeguardLabel, shiftBody, shiftSub, shiftTime, type SafeguardItem, type Shift } from "./shifts-logic";
+import { plainSource } from "@/lib/plain-source";
 
 const sectionClass = cn(cardClass, "grid content-start gap-3 p-5 min-w-0");
 const rowClass = "flex items-center gap-3 border-t border-ac-border py-3 text-[13px] first:border-t-0 first:pt-0";
@@ -198,7 +200,7 @@ export function ShiftsAndRules({
                     <span className="text-[12px] text-ac-muted">
                       {shiftSub(s)}
                       {s.branches.length > 0 && ` · Default for ${s.branches.map((b) => b.name).join(", ")}`}
-                      {s.source && ` · ${s.source}`}
+                      {s.source && ` · ${plainSource(s.source)}`}
                     </span>
                   </span>
                   <span className="font-semibold text-ac-fg tabular-nums">{shiftTime(s)}</span>
@@ -356,7 +358,7 @@ export function ShiftsAndRules({
             </li>
             {(
               [
-                ["Geofence", "Not used (BR-DATA-001)"],
+                ["Geofence", "Not used"],
                 ["Work from home", "Requested and approved like leave · counts as present"],
               ] as const
             ).map(([k, sub]) => (
@@ -369,7 +371,7 @@ export function ShiftsAndRules({
             ))}
           </ul>
           <p className="text-[12px] text-ac-muted">
-            Flags are never automatic: nothing is deducted until HR confirms a flag as loss of pay. Source: {st.source}.
+            Flags are never automatic: nothing is deducted until HR confirms a flag as loss of pay. Source: {plainSource(st.source)}.
           </p>
           {closed && <p className="text-[12px] text-ac-muted">{closed}</p>}
           {dated && (
@@ -389,6 +391,8 @@ export function ShiftsAndRules({
           </p>
         )}
         <Safeguards key={st.version} api={api} settings={st} canManage={canManage} onSaved={reloadSettings} />
+        {/* UX-C-032 (D-82): the attendance policy the attendance pages link; locked with the area. */}
+        <AttendancePolicySetting key={`policy-${st.policyDocument?.id ?? "none"}`} api={api} settings={st} canManage={editRules} onSaved={reloadSettings} />
       </div>
       {/* Z-33a (D-22): the optional geofence per branch, off by default. */}
       <BranchGeofences api={api} canManage={canManage} />
@@ -416,7 +420,7 @@ export function ShiftsAndRules({
         onOpenChange={(o) => !o && setRule(null)}
         title="Change the grace minutes"
         submitLabel="Save"
-        fields={[{ name: "graceMinutes", label: "Grace minutes", required: true, inputType: "number", hint: "0 to 120. Provisional default 15 (BR-ATT-001)." }]}
+        fields={[{ name: "graceMinutes", label: "Grace minutes", required: true, inputType: "number", hint: "0 to 120. Provisional default 15." }]}
         initial={{ graceMinutes: String(st.graceMinutes) }}
         editing
         conflictField="graceMinutes"
@@ -437,7 +441,7 @@ export function ShiftsAndRules({
             name: "halfDayHours",
             label: "Half day below (hours)",
             required: true,
-            hint: "A working day with less worked is flagged for HR. Up to 12, in quarter hours; 0 turns it off. Provisional default 4.5 (owner decision 2026-12-16).",
+            hint: "A working day with less worked is flagged for HR. Up to 12, in quarter hours; 0 turns it off. Provisional default 4.5.",
           },
         ]}
         initial={{ halfDayHours: String(st.halfDayMinutes / 60) }}
@@ -485,7 +489,7 @@ export function ShiftsAndRules({
             label: "Early leave after (minutes before the end)",
             required: true,
             inputType: "number",
-            hint: "A check-out more than this before the shift ends marks the day. 0 to 240; 0 turns it off. Default 15 (owner decision D-22b).",
+            hint: "A check-out more than this before the shift ends marks the day. 0 to 240; 0 turns it off. Default 15.",
           },
         ]}
         initial={{ earlyLeaveMinutes: String(st.earlyLeaveMinutes) }}
@@ -509,7 +513,7 @@ export function ShiftsAndRules({
             label: "Flag for HR after (working days)",
             required: true,
             inputType: "number",
-            hint: "A day still without a check-out or a correction after this many working days is flagged for HR, decided like Absent?. 1 to 30. Default 3 (owner decision D-22b).",
+            hint: "A day still without a check-out or a correction after this many working days is flagged for HR, decided like Absent?. 1 to 30. Default 3.",
           },
         ]}
         initial={{ missedCheckOutFlagDays: String(st.missedCheckOutFlagDays) }}
@@ -538,7 +542,7 @@ export function ShiftsAndRules({
             label: "Corrections go back at most (days)",
             required: true,
             inputType: "number",
-            hint: "An employee may ask to correct a day at most this many days back, and never in a month whose payroll is approved. 1 to 60. Default 60 (owner decision D-22b).",
+            hint: "An employee may ask to correct a day at most this many days back, and never in a month whose payroll is approved. 1 to 60. Default 60.",
           },
         ]}
         initial={{ correctionDays: String(st.correctionDays) }}
@@ -614,7 +618,7 @@ export function ShiftsAndRules({
             label: "Overtime after (hours a week)",
             required: true,
             inputType: "number",
-            hint: "A week counts the hours beyond this, or beyond each day's state cap, whichever is more. 10 to 72 hours. Default 48 (owner decision D-22b; research 2026-12-15).",
+            hint: "A week counts the hours beyond this, or beyond each day's state cap, whichever is more. 10 to 72 hours. Default 48.",
           },
         ]}
         initial={{ hours: String(st.overtimeWeeklyMinutes / 60) }}
@@ -687,7 +691,7 @@ function StateLimits({ rules }: { rules: readonly Schemas["StateRule"][] }) {
                 <td className="py-2 pr-4 tabular-nums">
                   {r.nightStart}–{r.nightEnd}
                 </td>
-                <td className="py-2 text-[12px] text-ac-muted">{r.source}</td>
+                <td className="py-2 text-[12px] text-ac-muted">{plainSource(r.source)}</td>
               </tr>
             ))}
           </tbody>
@@ -699,7 +703,8 @@ function StateLimits({ rules }: { rules: readonly Schemas["StateRule"][] }) {
 
 function BranchShifts({ api, shifts, canManage, onChanged }: { api: ApiClient; shifts: readonly Shift[]; canManage: boolean; onChanged: () => void }) {
   const [branches, reload] = useLoad(() => listBranches(api), [api]);
-  const [problem, setProblem] = useState<string | null>(null);
+  // A refusal shows on the branch row just changed, not above the list (UX-F-047).
+  const [problem, setProblem] = useState<{ id: string; text: string } | null>(null);
   const active = shifts.filter((s) => s.active);
   return (
     <section aria-labelledby="branch-shifts-h" className={sectionClass}>
@@ -711,11 +716,6 @@ function BranchShifts({ api, shifts, canManage, onChanged }: { api: ApiClient; s
       ) : (
         <>
       <p className="text-[13px] text-ac-muted">The shift of a branch&apos;s people who have none of their own. Without one, nobody there is marked late.</p>
-      {problem && (
-        <p role="alert" className="text-[13px] text-ac-error">
-          {problem}
-        </p>
-      )}
       <ul className="grid">
         {branches.data
           .filter((b) => b.status === "active")
@@ -740,11 +740,13 @@ function BranchShifts({ api, shifts, canManage, onChanged }: { api: ApiClient; s
                     reload();
                     onChanged();
                   } else
-                    setProblem(
-                      r.kind === "invalid" && r.fields.shiftId === "daily_cap"
-                        ? `That shift is longer than the daily limit for ${b.state ?? "this branch"} (provisional default, BR-ATT-001).`
-                        : failMessage(r),
-                    );
+                    setProblem({
+                      id: b.id,
+                      text:
+                        r.kind === "invalid" && r.fields.shiftId === "daily_cap"
+                          ? `That shift is longer than the daily limit for ${b.state ?? "this branch"} (provisional default, BR-ATT-001).`
+                          : failMessage(r),
+                    });
                 }}
               >
                 <option value="">No shift</option>
@@ -754,6 +756,11 @@ function BranchShifts({ api, shifts, canManage, onChanged }: { api: ApiClient; s
                   </option>
                 ))}
               </select>
+              {problem?.id === b.id && (
+                <p role="alert" className="basis-full text-[13px] text-ac-error">
+                  {problem.text}
+                </p>
+              )}
             </li>
           ))}
       </ul>
@@ -821,7 +828,9 @@ function Safeguards({ api, settings, canManage, onSaved }: { api: ApiClient; set
             else setProblem(failMessage(r));
           }}
         >
-          Confirm safeguards
+          <Busy busy={busy} label="Confirming…" icon={Check}>
+            Confirm safeguards
+          </Busy>
         </button>
       )}
     </section>
@@ -947,7 +956,7 @@ export function EmployeeShift({ api, employeeId, today, canManage }: { api: ApiC
                   label: "Eligible from",
                   required: true,
                   inputType: "date",
-                  hint: "Overtime is paid only with the employee's written consent and the manager's approval, for weeks starting on or after this day (owner decision D-22b).",
+                  hint: "Overtime is paid only with the employee's written consent and the manager's approval, for weeks starting on or after this day.",
                 },
                 { name: "consentOn", label: "Written consent given on", required: true, inputType: "date", hint: "On or before the first eligible day." },
               ]

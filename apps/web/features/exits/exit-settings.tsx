@@ -5,9 +5,12 @@
 // defaults, shown with their source until it does. Exit managers with every branch save them with
 // the version as If-Match; exits already submitted keep their notice (the API's rule).
 import { useId, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { ArrowLeft, Save } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { useFirstErrorFocus } from "@/components/app/first-error-focus";
 import {
+  buttonClass,
   cardClass,
   ErrorState,
   inputClass,
@@ -16,13 +19,10 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import {
-  FlashMessage,
-  Problem,
-  type Flash,
-} from "@/features/announcements/announcement-parts";
+import { Problem } from "@/features/announcements/announcement-parts";
 import {
   getExitSettings,
   saveExitSettings,
@@ -37,6 +37,8 @@ import {
   type SettingsDraft,
 } from "./exits-logic";
 import { AreaLockNote, useAreaLock } from "@/features/policy-settings/area-lock";
+import { Busy } from "@/components/app/busy";
+import { plainSource } from "@/lib/plain-source";
 
 const LETTER_HINT =
   "Placeholders: {name}, {code}, {designation}, {company}, {joined} and {lwd}. Separate paragraphs with a blank line. The letterhead, date, title and signature are added around the wording.";
@@ -96,11 +98,11 @@ export function ExitSettingsView({
           className="rounded-[10px] bg-ac-info-soft px-3.5 py-3 text-[13px] text-ac-fg-2"
         >
           <b className="font-semibold text-ac-fg">Source: </b>
-          <span>{s.source}</span>
+          <span>{plainSource(s.source)}</span>
           {s.isDefault && (
             <span>
               {
-                ". These are provisional defaults until the owner approves them."
+                ". These are provisional defaults until your company confirms them."
               }
             </span>
           )}
@@ -121,7 +123,17 @@ export function ExitSettingsView({
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      <PageHeader title="Exit settings" description={DESCRIPTION} />
+      {/* The back link sits in the header card's actions, as on Onboarding settings (UX-E-310). */}
+      <PageHeader
+        title="Exit settings"
+        description={DESCRIPTION}
+        actions={
+          <Link href="/hr/exits" className={buttonClass}>
+            <ArrowLeft aria-hidden="true" className="size-4" />
+            Back to exits
+          </Link>
+        }
+      />
       {body}
     </div>
   );
@@ -196,7 +208,6 @@ function SettingsForm({
     Partial<Record<keyof SettingsDraft, string>>
   >({});
   const [busy, setBusy] = useState(false);
-  const [flash, setFlash] = useState<Flash>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const focusFirstError = useFirstErrorFocus(formRef);
@@ -209,7 +220,6 @@ function SettingsForm({
     if (busy) return;
     setTried(true);
     setServer({});
-    setFlash(null);
     setProblem(null);
     if (Object.keys(errors).length) return focusFirstError();
     setBusy(true);
@@ -231,9 +241,10 @@ function SettingsForm({
     });
     setBusy(false);
     if (r.kind === "ok") {
-      setFlash({
+      // The outcome is a toast (D-68); a refusal stays inline beside the form.
+      toasts.success({
         title: "Exit settings saved",
-        detail: "They apply to resignations from now on.",
+        description: "They apply to resignations from now on.",
       });
       return onSaved(r.data);
     }
@@ -268,7 +279,7 @@ function SettingsForm({
           </label>
           <button
             type="button"
-            className="text-[12px] font-medium text-ac-primary underline-offset-2 hover:underline"
+            className="text-[12px] font-medium text-ac-link underline-offset-2 hover:underline"
             onClick={() => {
               setV((x) => ({ ...x, [l.key]: settings[l.builtIn] }));
               setServer({});
@@ -338,8 +349,6 @@ function SettingsForm({
 
   return (
     <form ref={formRef} noValidate onSubmit={submit} className="grid gap-5">
-      {flash && <FlashMessage flash={flash} />}
-      {problem && <Problem>{problem}</Problem>}
       <section
         aria-labelledby={`${base}-n`}
         className={cn(cardClass, "grid gap-4 px-5 py-4 shadow-xs")}
@@ -454,9 +463,12 @@ function SettingsForm({
           </div>
         </div>
       </section>
+      {problem && <Problem>{problem}</Problem>}
       <div className="flex justify-end">
         <button type="submit" className={primaryClass} disabled={busy}>
-          {busy ? "Saving…" : "Save settings"}
+          <Busy busy={busy} label="Saving…" icon={Save}>
+            Save settings
+          </Busy>
         </button>
       </div>
     </form>

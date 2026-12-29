@@ -30,23 +30,35 @@ function fold(line: string): string[] {
   return out;
 }
 
-export function holidaysIcs(holidays: readonly Holiday[], opts: { year: number; stamp: string }): string {
+/** An all-day event: its unique id, day, title and, optionally, its notes. */
+export type DayEvent = { uid: string; date: string; summary: string; description?: string };
+
+/** A calendar of all-day events (UX-D-038 shares it with the compliance calendar). */
+export function dayEventsIcs(events: readonly DayEvent[], opts: { product: string; name: string; stamp: string }): string {
   const stamp = opts.stamp.replace(/[-:]/g, "").replace(/\.\d+/, "");
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//ACUBE HRMS//Holidays//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", `X-WR-CALNAME:Holidays ${opts.year}`];
-  for (const h of holidays) {
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", `PRODID:-//ACUBE HRMS//${opts.product}//EN`, "CALSCALE:GREGORIAN", "METHOD:PUBLISH", `X-WR-CALNAME:${escape(opts.name)}`];
+  for (const e of events) {
     lines.push(
       "BEGIN:VEVENT",
-      `UID:${h.id}@holidays.acube-hrms`,
+      `UID:${e.uid}`,
       `DTSTAMP:${stamp}`,
-      `DTSTART;VALUE=DATE:${compact(h.date)}`,
-      `DTEND;VALUE=DATE:${compact(nextDay(h.date))}`,
-      `SUMMARY:${escape(h.name)}`,
+      `DTSTART;VALUE=DATE:${compact(e.date)}`,
+      `DTEND;VALUE=DATE:${compact(nextDay(e.date))}`,
+      `SUMMARY:${escape(e.summary)}`,
+      ...(e.description ? [`DESCRIPTION:${escape(e.description)}`] : []),
       "TRANSP:TRANSPARENT",
       "END:VEVENT",
     );
   }
   lines.push("END:VCALENDAR");
   return lines.flatMap(fold).join("\r\n") + "\r\n";
+}
+
+export function holidaysIcs(holidays: readonly Holiday[], opts: { year: number; stamp: string }): string {
+  return dayEventsIcs(
+    holidays.map((h) => ({ uid: `${h.id}@holidays.acube-hrms`, date: h.date, summary: h.name })),
+    { product: "Holidays", name: `Holidays ${opts.year}`, stamp: opts.stamp },
+  );
 }
 
 /** The design's file name (Holidays.dc.html "Holidays_2026_<branch>.ics"), without the branch. */

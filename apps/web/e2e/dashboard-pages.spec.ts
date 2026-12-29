@@ -25,9 +25,9 @@ test("dashboard", async ({ page }, info) => {
   for (const name of [
     "Today",
     "Next holiday",
-    "Requests",
+    "Timesheets & requests",
     "Assigned projects",
-    "Upcoming holidays",
+    "Pinned announcements",
     "Recent notifications",
   ])
     await expect(main.getByRole("region", { name })).toBeVisible();

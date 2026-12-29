@@ -43,9 +43,9 @@ INSERT INTO leave_year_closing_lines (id, tenant_id, closing_id, employee_id, le
   (:l24, :A, :c24, :asha, :el, 34, 30, 0, 0, 4),
   (:l25, :A, :c25, :asha, :el, 36.5, 30, 0, 0, 6.5);
 SET session_replication_role = replica;
-INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, approved_at, approved_by) VALUES
-  ('00000000-0000-7000-8000-000000175e30', :A, '2025-01-01', '2025-01-31', 'approved', now(), :uMgr, now(), :uChk),
-  (:dec, :A, '2025-12-01', '2025-12-31', 'draft', NULL, NULL, NULL, NULL);
+INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, approved_at, approved_by, reference) VALUES
+  ('00000000-0000-7000-8000-000000175e30', :A, '2025-01-01', '2025-01-31', 'approved', now(), :uMgr, now(), :uChk, 'PR-2025-01-01'),
+  (:dec, :A, '2025-12-01', '2025-12-31', 'draft', NULL, NULL, NULL, NULL, 'PR-2025-12-01');
 INSERT INTO payroll_run_leave_encashments (tenant_id, run_id, employee_id, closing_line_id, days, amount) VALUES
   (:A, '00000000-0000-7000-8000-000000175e30', :asha, :l24, 4, 9200);
 SET session_replication_role = origin;

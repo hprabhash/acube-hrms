@@ -88,7 +88,10 @@ describe("MySeparation", () => {
         "Recovered from your final settlement, with your consent",
       ),
     ).toBeTruthy();
-    expect(within(terms).getByText(/BR-EXT-001/)).toBeTruthy();
+    // IMP-425: the employee reads that the terms are provisional, in plain words. The rule's code and
+    // its research source are for HR, on the exit settings (exit-settings.test.tsx).
+    expect(within(terms).getByText("Provisional terms, until your company confirms them. Ask HR if you have a question.")).toBeTruthy();
+    expect(terms.textContent).not.toMatch(/BR-EXT-001|Source:/);
     expect(
       screen.getByRole("button", { name: "Submit resignation" }),
     ).toBeTruthy();

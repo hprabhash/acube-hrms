@@ -32,6 +32,15 @@ test("Payroll › Statutory filings", async ({ page }, info) => {
   await expect(filings).toContainText("TDS deposit (salary)");
   await expect(filings.getByRole("button", { name: "Change the record of TDS deposit (salary) for October 2026" })).toBeEnabled();
   await main.getByRole("tab", { name: "Due" }).click();
+  // UX-D-014 (D-81 (4)): the issued certificates of the year, a column a part.
+  const certs = main.getByRole("table", { name: "Form 16 for 2025-26" });
+  await expect(certs.getByRole("row", { name: /Asha Rao/ })).toContainText("Issued 10 Jun 2026");
+  await expect(certs.getByRole("button", { name: "Replace Part A for Asha Rao" })).toBeEnabled();
+  await expect(main.getByText("0 of 2 people have every part issued.")).toBeVisible();
+  // UX-D-038 (D-80 (10)): the header's Compliance calendar downloads the tax year's due dates.
+  const download = page.waitForEvent("download");
+  await main.getByRole("button", { name: "Compliance calendar" }).click();
+  expect((await download).suggestedFilename()).toBe("Compliance_calendar_2026-27.ics");
   if (info.project.name.startsWith("desktop"))
     await expect(page.getByRole("navigation").locator('a[href="/payroll/statutory"]')).toBeVisible();
   await expectClean(page);
@@ -43,7 +52,7 @@ test("Payroll › Settings › Statutory outputs", async ({ page }, info) => {
   await signInAs(page, "e2e-payroll");
   await page.goto("/payroll/settings/statutory-outputs");
   const main = page.getByRole("main");
-  await expect(main.getByText(/Source: Owner decision 2026-12-16 \(item 25, F5\)/)).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByText(/Source: Default set on 16 Dec 2026/)).toBeVisible({ timeout: 15_000 });
   await expect(main.getByLabel(/Round half days up/)).toBeChecked();
   // IMP-191: the EPS age limit and the professional tax statement period.
   await expect(main.getByLabel("EPS stops at age")).toHaveValue("58");

@@ -10,6 +10,14 @@ import { businessDate, pageSession } from "@/lib/page-access";
 
 export const metadata: Metadata = { title: "People overview" };
 
+/** "Saturday, 12 December 2026, 10:30": when the page is opened, in the company's time zone
+ * (UX-A-032; HRDashboard.dc.html L1006 "As of ..."). */
+function asOfWords(timeZone: string, at = new Date()): string {
+  const date = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone }).format(at);
+  const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(at);
+  return `${date.replace(/^(\w+) /, "$1, ")}, ${time}`;
+}
+
 export default async function PeopleOverviewPage() {
   const { session, can } = await pageSession();
   const today = businessDate(session.organization.timezone);
@@ -18,13 +26,12 @@ export default async function PeopleOverviewPage() {
     <>
       <AppHeader title="People overview" />
       <PageMain>
-        <PageHeader
-          title="People overview"
-          description={`Headcount, joiners and leavers, attendance and leave as of ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${today}T00:00:00Z`))}. Open positions are not built yet.`}
-        />
+        {/* The header, with its branch filter, is drawn by the overview itself (UX-A-032). */}
+        {!allowed && <PageHeader title="People overview" />}
         {allowed ? (
           <PeopleOverviewScreen
             csrfToken={session.csrfToken}
+            asOf={asOfWords(session.organization.timezone)}
             today={today}
             timeZone={session.organization.timezone}
             can={{

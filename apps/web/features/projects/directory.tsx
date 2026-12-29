@@ -7,14 +7,16 @@
 // assignments; without it a person asks for an assignment change through the help desk.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { LayoutGrid, List, Pencil, Plus, Search, UserPlus } from "lucide-react";
+import { ArrowDownUp, Building2, IndianRupee, LayoutGrid, List, Pencil, Plus, Search, User, UserPlus } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { EmptyState, ErrorState, LoadingRows, PageHeader, StatusPill, TabLinks, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
+import { EmptyState, ErrorState, IconTip, LoadingRows, NoMatch, PageHeader, StatusPill, TabLinks, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
+import { FilterMenu, type FilterField, type FilterValue } from "@/components/app/filter-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { RadioGroup } from "@/components/app/radio-group";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import {
   addDays,
@@ -78,7 +80,6 @@ export function ClientsProjects({ api, tab, today, can, initialQuery = "" }: { a
   const [state, reload] = useLoad(() => loadAll(api, can, today), [api, can.viewAssignments, today]);
   const [drawer, setDrawer] = useState<Drawer>(null);
   const [sheet, setSheet] = useState<string | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
   const assignments = state.kind === "ok" ? state.data.assignments : null;
   const people = useMemo(() => assignedPeople(assignments), [assignments]);
   useEffect(() => {
@@ -87,26 +88,31 @@ export function ClientsProjects({ api, tab, today, can, initialQuery = "" }: { a
 
   function done(title: string, detail?: string) {
     setDrawer(null);
-    setFlash({ title, detail });
+    // The outcome is a toast (D-68), not a banner above the list.
+    toasts.success({ title, description: detail });
     reload();
   }
 
   const data = state.kind === "ok" ? state.data : null;
   const tabs = [
-    { id: "projects", label: "Projects", href: "/projects?tab=projects", count: data?.projects.length },
-    { id: "clients", label: "Clients", href: "/projects?tab=clients", count: data?.clients?.length },
-    ...(can.viewAssignments ? [{ id: "assignments", label: "Assignments", href: "/projects?tab=assignments", count: data?.assignments?.length }] : []),
-    ...(can.viewIncome ? [{ id: "income", label: "Income", href: "/projects/income" }] : []),
+    { id: "projects", label: "Projects", icon: "brief" as const, href: "/projects?tab=projects", count: data?.projects.length },
+    { id: "clients", label: "Clients", icon: "org" as const, href: "/projects?tab=clients", count: data?.clients?.length },
+    ...(can.viewAssignments ? [{ id: "assignments", label: "Assignments", icon: "users" as const, href: "/projects?tab=assignments", count: data?.assignments?.length }] : []),
+    ...(can.viewIncome ? [{ id: "income", label: "Income", icon: "rupee" as const, href: "/projects/income" }] : []),
     // Z-52c (KL-121): the dashboard and planner settings, for those who may change them.
-    ...(can.manageClients ? [{ id: "settings", label: "Settings", href: "/projects/settings" }] : []),
+    ...(can.manageClients ? [{ id: "settings", label: "Settings", icon: "gear" as const, href: "/projects/settings" }] : []),
   ];
   const actions: ReactNode[] = [];
-  actions.push(
-    <button key="asg" type="button" className={tab === "assignments" ? primaryClass : buttonClass} onClick={() => setDrawer({ kind: "assign" })}>
-      <UserPlus aria-hidden="true" className="size-4" />
-      {can.manageAssignments ? "Assign people" : "Request assignment change"}
-    </button>,
-  );
+  // One primary action per tab (Clients.dc.html L2549-2550; UX-B-043): "Assign people" is the
+  // Assignments tab's. A manager's "Request assignment change" stays on every tab, as it is their
+  // only way to ask for one.
+  if (tab === "assignments" || !can.manageAssignments)
+    actions.push(
+      <button key="asg" type="button" className={tab === "assignments" ? primaryClass : buttonClass} onClick={() => setDrawer({ kind: "assign" })}>
+        <UserPlus aria-hidden="true" className="size-4" />
+        {can.manageAssignments ? "Assign people" : "Request assignment change"}
+      </button>,
+    );
   if (tab === "projects" && can.manageProjects)
     actions.push(
       <button key="new" type="button" className={primaryClass} onClick={() => setDrawer({ kind: "project" })}>
@@ -125,9 +131,9 @@ export function ClientsProjects({ api, tab, today, can, initialQuery = "" }: { a
   const open = data?.projects.find((p) => p.id === sheet);
   return (
     <>
-      <PageHeader title="Clients & projects" description="Projects exist to organise timesheets: who can log time where, for how long, and against what budget." actions={actions} />
-      <TabLinks label="Project sections" current={tab} tabs={tabs} />
-      {flash && <FlashMessage flash={flash} />}
+      <PageHeader title="Clients & projects" description="Projects exist to organise timesheets: who can log time where, for how long, and against what budget." actions={actions}
+          tabs={<TabLinks label="Project sections" current={tab} tabs={tabs} />}
+        />
       {state.kind === "loading" && <LoadingRows rows={4} label="Loading projects" />}
       {state.kind !== "loading" && state.kind !== "ok" && state.kind !== "signed_out" && <ErrorState message={failMessage(state)} onRetry={reload} />}
       {data && tab === "projects" && <ProjectsView data={data} today={today} initialQuery={initialQuery} onOpen={setSheet} />}
@@ -248,13 +254,14 @@ function Segment<T extends string>({ label, value, options, onChange }: { label:
   );
 }
 
-function Toolbar({ q, onQ, placeholder, children }: { q: string; onQ: (q: string) => void; placeholder: string; children?: ReactNode }) {
+function Toolbar({ q, onQ, placeholder, tools, children }: { q: string; onQ: (q: string) => void; placeholder: string; tools?: ReactNode; children?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 py-3">
       <label className="flex h-8 w-[250px] max-w-full items-center gap-2 rounded-lg border border-ac-border bg-ac-card px-2.5 text-ac-muted focus-within:ring-[3px] focus-within:ring-ac-ring/50">
-        <Search aria-hidden="true" className="size-3.5 shrink-0" />
+        <Search aria-hidden="true" className="size-4 shrink-0" />
         <input type="search" aria-label={placeholder} placeholder={placeholder} value={q} onChange={(e) => onQ(e.target.value)} className="min-w-0 flex-1 bg-transparent text-[13px] text-ac-fg outline-none" />
       </label>
+      {tools}
       <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>
     </div>
   );
@@ -264,13 +271,13 @@ function Avatars({ names }: { names: string[] }) {
   if (!names.length) return <span className="text-[13px] text-ac-muted">Not staffed</span>;
   const shown = names.slice(0, 3);
   return (
-    <span role="img" aria-label={`${names.length} ${names.length === 1 ? "person" : "people"} assigned`} className="flex -space-x-1.5">
+    <span role="img" aria-label={`${names.length} ${names.length === 1 ? "person" : "people"} assigned`} className="flex -space-x-1">
       {shown.map((n) => (
-        <span key={n} title={n} className="grid size-6 place-items-center rounded-full border-2 border-ac-card bg-ac-hover text-[10px] font-semibold text-ac-fg-2">
+        <span key={n} title={n} className="grid size-7 shrink-0 place-items-center rounded-full border-2 border-ac-card bg-ac-hover text-[10px] font-semibold text-ac-fg-2">
           {initials(n)}
         </span>
       ))}
-      {names.length > 3 && <span className="grid size-6 place-items-center rounded-full border-2 border-ac-card bg-ac-hover text-[10px] font-semibold text-ac-fg-2">+{names.length - 3}</span>}
+      {names.length > 3 && <span className="grid size-7 shrink-0 place-items-center rounded-full border-2 border-ac-card bg-ac-hover text-[10px] font-semibold text-ac-fg-2">+{names.length - 3}</span>}
     </span>
   );
 }
@@ -280,7 +287,7 @@ function Timeline({ t }: { t: ReturnType<typeof timeline> }) {
     <span className="grid gap-1">
       {t.pct !== null && (
         <span aria-hidden="true" className="h-1 w-full overflow-hidden rounded-full bg-ac-hover">
-          <span className={cn("block h-full rounded-full", t.tone === "warning" ? "bg-ac-warning" : "bg-ac-primary/70")} style={{ width: `${t.pct}%` }} />
+          <span className={cn("transition-[width] duration-(--duration-slow) ease-(--ease-out) block h-full rounded-full", t.tone === "warning" ? "bg-ac-warning" : "bg-ac-primary/70")} style={{ width: `${t.pct}%` }} />
         </span>
       )}
       <span className={cn("text-[12px]", t.tone === "warning" ? "text-ac-warning" : "text-ac-muted")}>{t.sub}</span>
@@ -289,6 +296,68 @@ function Timeline({ t }: { t: ReturnType<typeof timeline> }) {
 }
 
 // ---- Projects ----
+
+type ProjectSort = "name" | "ending" | "used";
+const SORTS: [ProjectSort, string][] = [
+  ["name", "Name"],
+  ["ending", "Ending soonest"],
+  ["used", "Most of budget used"],
+];
+
+function projectFilterFields(projects: Project[]): FilterField[] {
+  const tally = (key: (p: Project) => [string, string]) => {
+    const m = new Map<string, { label: string; count: number }>();
+    for (const p of projects) {
+      const [value, label] = key(p);
+      const e = m.get(value);
+      if (e) e.count++;
+      else m.set(value, { label, count: 1 });
+    }
+    return [...m.entries()].map(([value, e]) => ({ value, label: e.label, count: e.count })).sort((a, b) => a.label.localeCompare(b.label));
+  };
+  return [
+    { id: "manager", label: "Manager", icon: User, options: tally((p) => (p.manager ? [p.manager.id, p.manager.displayName] : ["none", "No manager"])) },
+    { id: "client", label: "Client", icon: Building2, options: tally((p) => [p.client.id, p.client.name]) },
+    { id: "billing", label: "Billing", icon: IndianRupee, options: tally((p) => (p.billable ? ["billable", "Billable"] : ["non_billable", "Non-billable"])) },
+  ];
+}
+
+function passes(filter: FilterValue, p: Project): boolean {
+  const ok = (field: string, value: string) => !filter[field]?.length || filter[field]!.includes(value);
+  return ok("manager", p.manager?.id ?? "none") && ok("client", p.client.id) && ok("billing", p.billable ? "billable" : "non_billable");
+}
+
+function sortProjects(rows: Project[], sort: ProjectSort): Project[] {
+  const used = (p: Project) => budget(p.approvedHours, p.estimatedHours ?? null, p.warnAtPercent).pct ?? -1;
+  const out = [...rows];
+  if (sort === "name") out.sort((a, b) => a.name.localeCompare(b.name));
+  // Projects with no end date go last.
+  if (sort === "ending") out.sort((a, b) => (a.endDate ?? "9999-12-31").localeCompare(b.endDate ?? "9999-12-31"));
+  if (sort === "used") out.sort((a, b) => used(b) - used(a));
+  return out;
+}
+
+function SortMenu({ value, onChange }: { value: ProjectSort; onChange: (v: ProjectSort) => void }) {
+  const words = SORTS.find(([v]) => v === value)![1];
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger className={buttonClass} aria-label={`Sort, by ${words.toLowerCase()}`}>
+        <ArrowDownUp aria-hidden="true" className="size-4" />
+        Sort
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-[200px]">
+        <DropdownMenuLabel className="text-[12px] text-ac-muted">Sort by</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={value} onValueChange={(v) => onChange(v as ProjectSort)}>
+          {SORTS.map(([v, label]) => (
+            <DropdownMenuRadioItem key={v} value={v}>
+              {label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 type ProjectFilter = "all" | "active" | "on_hold" | "closed";
 
@@ -306,12 +375,30 @@ function ProjectsView({ data, today, initialQuery, onOpen }: { data: Data; today
     }
     return m;
   }, [data.assignments, today]);
-  const searched = data.projects.filter((p) => matches(q, p.name, p.code, p.client.name, p.manager?.displayName, p.externalKey));
-  const rows = searched.filter((p) => status === "all" || p.status === status);
+  // The Filter and Sort popovers of the shared table (Clients.dc.html; UX-B-044): Manager, Client
+  // and Billing, several values a field; the sort runs over what is shown.
+  const [filter, setFilter] = useState<FilterValue>({});
+  const [sort, setSort] = useState<ProjectSort>("name");
+  const fields = useMemo(() => projectFilterFields(data.projects), [data.projects]);
+  const searched = data.projects.filter((p) => matches(q, p.name, p.code, p.client.name, p.manager?.displayName, p.externalKey) && passes(filter, p));
+  const rows = sortProjects(
+    searched.filter((p) => status === "all" || p.status === status),
+    sort,
+  );
   const count = (s: ProjectFilter) => searched.filter((p) => s === "all" || p.status === s).length;
   return (
     <section aria-label="Projects" className={cn(cardClass, "overflow-hidden")}>
-      <Toolbar q={q} onQ={setQ} placeholder="Search projects or clients">
+      <Toolbar
+        q={q}
+        onQ={setQ}
+        placeholder="Search projects or clients"
+        tools={
+          <>
+            <FilterMenu fields={fields} value={filter} onChange={setFilter} />
+            <SortMenu value={sort} onChange={setSort} />
+          </>
+        }
+      >
         <Segment
           label="Status"
           value={status}
@@ -330,18 +417,18 @@ function ProjectsView({ data, today, initialQuery, onOpen }: { data: Data; today
               ["cards", "Cards", LayoutGrid],
             ] as const
           ).map(([v, label, Icon]) => (
-            <button
-              key={v}
-              type="button"
-              role="radio"
-              aria-checked={view === v}
-              aria-label={label}
-              title={`${label} view`}
-              onClick={() => setView(v)}
-              className={cn("grid size-[26px] place-items-center rounded-[7px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50", view === v ? "bg-ac-card text-ac-fg shadow-sm" : "text-ac-muted")}
-            >
-              <Icon aria-hidden="true" className="size-4" />
-            </button>
+            <IconTip key={v} tip={label}>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={view === v}
+                aria-label={label}
+                onClick={() => setView(v)}
+                className={cn("grid size-[26px] place-items-center rounded-[7px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50", view === v ? "bg-ac-card text-ac-fg shadow-sm" : "text-ac-muted")}
+              >
+                <Icon aria-hidden="true" className="size-3.5" />
+              </button>
+            </IconTip>
           ))}
         </RadioGroup>
       </Toolbar>
@@ -350,7 +437,7 @@ function ProjectsView({ data, today, initialQuery, onOpen }: { data: Data; today
           {data.projects.length === 0 ? (
             <EmptyState title="No projects yet">Create a project, then assign people so they can log time to it.</EmptyState>
           ) : (
-            <EmptyState title="Nothing matches">Try another search or status.</EmptyState>
+            <NoMatch title="Nothing matches">Try another search or status.</NoMatch>
           )}
         </div>
       ) : view === "table" ? (
@@ -491,7 +578,7 @@ function ClientsView({ data, clients, canEdit, onEdit }: { data: Data; clients: 
       <Toolbar q={q} onQ={setQ} placeholder="Search clients or contacts" />
       {rows.length === 0 ? (
         <div className="border-t border-ac-border p-4">
-          {clients.length === 0 ? <EmptyState title="No clients yet">Add a client, then create projects for them.</EmptyState> : <EmptyState title="Nothing matches">Try another search.</EmptyState>}
+          {clients.length === 0 ? <EmptyState title="No clients yet">Add a client, then create projects for them.</EmptyState> : <NoMatch title="Nothing matches">Try another search.</NoMatch>}
         </div>
       ) : (
         <ScrollRegion label="Clients table">
@@ -657,7 +744,7 @@ function AssignmentsView({
           {assignments.length === 0 ? (
             <EmptyState title="No assignments yet">People can log time to a project only while they are assigned to it.</EmptyState>
           ) : (
-            <EmptyState title="Nothing matches">Try another search or filter.</EmptyState>
+            <NoMatch title="Nothing matches">Try another search or filter.</NoMatch>
           )}
         </div>
       ) : (
@@ -708,7 +795,7 @@ function AssignmentsView({
                       <span className="grid gap-1">
                         {pct !== null && (
                           <span aria-hidden="true" className="h-1 w-full overflow-hidden rounded-full bg-ac-hover">
-                            <span className={cn("block h-full rounded-full", s === "ended" ? "bg-ac-border-strong" : s === "ending" ? "bg-ac-warning" : "bg-ac-primary/70")} style={{ width: `${pct}%` }} />
+                            <span className={cn("transition-[width] duration-(--duration-slow) ease-(--ease-out) block h-full rounded-full", s === "ended" ? "bg-ac-border-strong" : s === "ending" ? "bg-ac-warning" : "bg-ac-primary/70")} style={{ width: `${pct}%` }} />
                           </span>
                         )}
                         <span className={cn("text-[12px]", s === "ending" ? "text-ac-warning" : "text-ac-muted")}>{assignmentSub(a, today)}</span>

@@ -12,7 +12,7 @@ test("Payroll › Settings › Loans and advances", async ({ page }, info) => {
   await signInAs(page, "e2e-payroll");
   await page.goto("/payroll/settings/loans");
   const main = page.getByRole("main");
-  await expect(main.getByText(/Source: Owner decision 2026-12-16 \(item 12\)/)).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByText(/Source: Default set on 27 Dec 2026/)).toBeVisible({ timeout: 15_000 });
   await expect(main.getByLabel(/Offer salary advances/)).toBeChecked();
   await expect(main.getByLabel(/Offer personal loans/)).not.toBeChecked();
   await expect(main.getByLabel("Interest (% a year)")).toBeDisabled();

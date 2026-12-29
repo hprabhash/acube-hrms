@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Busy, EmptyState, ErrorState, FormDialog, LoadingRows, StatusPill, buttonClass, cardClass, inputClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { drawerClass } from "@/features/payroll/reimbursement-parts";
@@ -31,6 +32,7 @@ import {
   type GrantRequest,
 } from "./access-client";
 import { refusalMessage } from "./access-logic";
+import { Check } from "lucide-react";
 
 type Filter = "pending" | "all";
 
@@ -283,8 +285,6 @@ export function SecurityRequestsPanel({
   const [filter, setFilter] = useState<Filter>(initialStatus);
   const [list, reload] = useLoad(() => loadItems(api, filter, grants, actions, changes), [api, filter, grants, actions, changes]);
   const [open, setOpen] = useState<Item | null>(null);
-  const [message, setMessage] = useState("");
-
   const items = list.kind === "ok" ? list.data : [];
 
   return (
@@ -312,9 +312,6 @@ export function SecurityRequestsPanel({
           ))}
         </fieldset>
       </div>
-      <p role="status" className={cn("text-[13px] text-ac-fg", message && "rounded-lg bg-ac-success-soft px-4 py-3")}>
-        {message}
-      </p>
       {list.kind === "loading" ? (
         <LoadingRows label="Loading security requests" />
       ) : list.kind !== "ok" ? (
@@ -325,7 +322,6 @@ export function SecurityRequestsPanel({
         </EmptyState>
       ) : (
         <div className={cn(cardClass, "overflow-hidden")}>
-          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
           <div role="region" aria-label="Security requests, scrollable" tabIndex={0} className="overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
             <table aria-label="Security requests" className="w-full min-w-[720px] text-[14px]">
               <thead className="border-b border-ac-border bg-ac-hover/40">
@@ -371,9 +367,10 @@ export function SecurityRequestsPanel({
           request={open}
           timeZone={timeZone}
           onClose={() => setOpen(null)}
-          onDone={(m) => {
+          onDone={(title, m) => {
             setOpen(null);
-            setMessage(m);
+            // The decision's outcome is a toast (D-68), with no Undo: a decision can't be taken back.
+            toasts.success({ title, description: m });
             reload();
           }}
         />
@@ -411,7 +408,7 @@ function RequestSheet({
   request: Item;
   timeZone: string;
   onClose: () => void;
-  onDone: (message: string) => void;
+  onDone: (title: string, message: string) => void;
 }) {
   const [busy, setBusy] = useState<"approve" | "cancel" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -427,7 +424,7 @@ function RequestSheet({
     const res = kind === "approve" ? await r.approve(api) : await r.cancel(api);
     setBusy(null);
     if (res.kind === "signed_out") return goToSignIn();
-    if (res.kind === "ok") return onDone(kind === "approve" ? r.approved : r.cancelled);
+    if (res.kind === "ok") return kind === "approve" ? onDone("Request approved", r.approved) : onDone("Request cancelled", r.cancelled);
     setProblem(decisionProblem(res, r));
   }
 
@@ -511,7 +508,7 @@ function RequestSheet({
                     Reject
                   </button>
                   <button type="button" className={primaryClass} disabled={!!busy} onClick={() => void act("approve")}>
-                    <Busy busy={busy === "approve"} label="Approving…">
+                    <Busy icon={Check} busy={busy === "approve"} label="Approving…">
                       Approve
                     </Busy>
                   </button>
@@ -526,7 +523,7 @@ function RequestSheet({
           api={api}
           request={r}
           onClose={() => setRejecting(false)}
-          onDone={() => onDone(r.rejected)}
+          onDone={() => onDone("Request rejected", r.rejected)}
         />
       )}
     </>

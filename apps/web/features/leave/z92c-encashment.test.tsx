@@ -47,11 +47,12 @@ describe("asking to encash leave (Z-92c)", () => {
     expect(await axeViolations(container)).toEqual([]);
     await user.type(within(card).getByLabelText("Days to encash"), "5");
     await user.click(within(card).getByRole("button", { name: "Ask to encash" }));
-    expect(await within(card).findByText("You asked to encash 5 days of Earned leave. HR will decide.")).toBeTruthy();
+    // Outcomes are toasts (D-68): the title names it, the sentence says what happened.
+    expect((await screen.findByRole("status", { name: "Encashment requested" })).textContent).toContain("You asked to encash 5 days of Earned leave. HR will decide.");
     const post = f.calls.find((c) => c.method === "POST" && c.url === "/me/leave/encashments")!;
     expect(post.body).toEqual({ leaveTypeId: "lt-el", days: "5" });
     await user.click(await within(card).findByRole("button", { name: "Cancel the request for 5 days of Earned leave" }));
-    expect(await within(card).findByText("Your request is cancelled.")).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Request cancelled" })).textContent).toContain("Your request is cancelled.");
   });
 
   it("explains a refusal", async () => {
@@ -107,13 +108,13 @@ describe("HR deciding encashment requests (Z-92c)", () => {
     expect(within(table).getAllByRole("row")).toHaveLength(3);
     expect(await axeViolations(container)).toEqual([]);
     await user.click(within(table).getByRole("button", { name: "Approve 5 days of Earned leave for Asha A" }));
-    expect(await screen.findByText("Approved. Payroll pays it with the next monthly run.")).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Encashment approved" })).textContent).toContain("Approved. Payroll pays it with the next monthly run.");
     expect(f.calls.find((c) => c.url === "/leave/encashments/r1/decision")!.body).toEqual({ decision: "approve" });
     await user.click(within(table).getByRole("button", { name: "Reject 2.5 days of Earned leave for Asha A" }));
     const dialog = await screen.findByRole("dialog", { name: "Reject the request" });
     await user.type(within(dialog).getByLabelText("Reason (optional)"), "Please take the days");
     await user.click(within(dialog).getByRole("button", { name: "Reject" }));
-    expect(await screen.findByText("Rejected. The days stay in the balance.")).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Encashment rejected" })).textContent).toContain("Rejected. The days stay in the balance.");
     expect(f.calls.find((c) => c.url === "/leave/encashments/r2/decision")!.body).toEqual({ decision: "reject", comment: "Please take the days" });
   });
 });
@@ -142,7 +143,7 @@ describe("the company's limit on the leave policy (Z-92c)", () => {
     expect(within(section).getByText(/Empty: the days above the carry-forward cap/)).toBeTruthy();
     await user.type(field, "8");
     await user.click(within(section).getByRole("button", { name: "Save leave policy" }));
-    await screen.findByRole("status");
+    await screen.findByRole("status", { name: "Leave policy saved" });
     expect(f.calls.find((c) => c.method === "PUT")!.body).toMatchObject({ encashRequestLimit: "8" });
   });
 });

@@ -9,10 +9,10 @@ import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { EmptyState, ErrorState, LoadingRows, buttonClass, cardClass } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { deviceLabel, formatDateTime } from "@/features/security/format";
-import Link from "next/link";
 import { listLiveSessions, signOutEveryone, signOutEverywhere, type LiveSession, type SignOutEveryoneResult } from "./access-client";
 import { ConfirmDialog } from "./users-roles";
 
@@ -34,7 +34,6 @@ export function LiveSessionsPanel({
   const [ending, setEnding] = useState<LiveSession | null>(null);
   const [endingAll, setEndingAll] = useState(false);
   const [allDone, setAllDone] = useState<SignOutEveryoneResult | null>(null);
-  const [message, setMessage] = useState("");
   const items = list.kind === "ok" ? list.data.data : [];
 
   return (
@@ -59,10 +58,7 @@ export function LiveSessionsPanel({
               type="button"
               className={buttonClass}
               disabled={allDone !== null}
-              onClick={() => {
-                setMessage("");
-                setEndingAll(true);
-              }}
+              onClick={() => setEndingAll(true)}
             >
               Sign everyone out
             </button>
@@ -76,15 +72,14 @@ export function LiveSessionsPanel({
             {allDone.skipped > 0 ? `, ${allDone.skipped} skipped because they hold access you may not remove.` : "."}
           </p>
           <p>
-            <Link href="/sign-in" className="font-semibold text-ac-link underline underline-offset-2">
+            {/* A full page load on purpose: this session has just ended, so no client state of it may survive. */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a href="/sign-in" className="font-semibold text-ac-link underline underline-offset-2">
               Sign in again
-            </Link>
+            </a>
           </p>
         </div>
       )}
-      <p role="status" className={cn("text-[13px] text-ac-fg", message && "rounded-lg bg-ac-success-soft px-4 py-3")}>
-        {message}
-      </p>
       {list.kind === "loading" ? (
         <LoadingRows label="Loading who is signed in" />
       ) : list.kind !== "ok" ? (
@@ -93,7 +88,6 @@ export function LiveSessionsPanel({
         <EmptyState title="Nobody in your scope is signed in right now." />
       ) : (
         <div className={cn(cardClass, "overflow-hidden")}>
-          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
           <div role="region" aria-label="Signed in now, scrollable" tabIndex={0} className="overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
             <table aria-label="Signed in now" className="w-full min-w-[760px] text-[13px]">
               <thead className="border-b border-ac-border bg-ac-hover/40">
@@ -113,7 +107,7 @@ export function LiveSessionsPanel({
                   <tr key={s.id} className="border-b border-ac-border last:border-0">
                     <td className="px-4 py-2.5 align-middle">
                       <p className="font-semibold break-words text-ac-fg">{s.user.displayName}</p>
-                      <p className="text-[12px] break-all text-ac-muted">{s.user.email}</p>
+                      <p className="text-[12px] break-words text-ac-muted">{s.user.email}</p>
                     </td>
                     <td className="px-4 py-2.5 align-middle">
                       {s.ip ? <span className="font-mono text-[12px]">{s.ip}</span> : <span className="text-ac-muted">Not recorded</span>}
@@ -129,10 +123,7 @@ export function LiveSessionsPanel({
                           type="button"
                           className={cn(buttonClass, "h-7 px-2.5 text-[12px]")}
                           aria-label={`Sign out ${s.user.displayName} everywhere`}
-                          onClick={() => {
-                            setMessage("");
-                            setEnding(s);
-                          }}
+                          onClick={() => setEnding(s)}
                         >
                           Sign out
                         </button>
@@ -167,7 +158,8 @@ export function LiveSessionsPanel({
           run={() => signOutEverywhere(api, ending.user.userId)}
           onClose={() => setEnding(null)}
           onDone={() => {
-            setMessage(`${ending.user.displayName} is signed out of every session.`);
+            // The outcome is a toast (D-68), with no Undo: a signed-out session can't be brought back.
+            toasts.success({ title: "Signed out everywhere", description: `${ending.user.displayName} is signed out of every session.` });
             setEnding(null);
             reload();
           }}

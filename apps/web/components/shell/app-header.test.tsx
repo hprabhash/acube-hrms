@@ -214,6 +214,32 @@ describe("search palette", () => {
   });
 });
 
+describe("palette group headers", () => {
+  // UX-A-014 (Main.dc.html L1248): sentence-case 12px/500 headers naming each group, in the
+  // export's order, the first without a divider.
+  it("labels each group in sentence case, in the export's order", async () => {
+    const u = userEvent.setup();
+    renderHeader();
+    await u.keyboard("{Control>}k{/Control}");
+    await u.type(screen.getByRole("combobox"), "e");
+    const dialog = await screen.findByRole("dialog");
+    const groups = within(dialog).getAllByRole("group");
+    expect(groups.map((g) => g.getAttribute("aria-labelledby") && document.getElementById(g.getAttribute("aria-labelledby")!)!.textContent)).toEqual(["Pages", "Actions"]);
+    const heads = dialog.querySelectorAll("[data-palette-group]");
+    expect([...heads].map((h) => h.textContent)).toEqual(["Pages", "Actions"]);
+    for (const h of heads) {
+      expect(h.className).toContain("text-[12px]");
+      expect(h.className).toContain("font-medium");
+      expect(h.className).not.toContain("uppercase");
+    }
+    expect(heads[0]!.className).not.toContain("border-t");
+    expect(heads[1]!.className).toContain("border-t");
+    // Each group is named by its header.
+    expect(within(dialog).getByRole("group", { name: "Pages" })).toBeTruthy();
+    expect(within(dialog).getByRole("group", { name: "Actions" })).toBeTruthy();
+  });
+});
+
 describe("keyboard shortcuts", () => {
   it("lists the shortcuts, from the account menu and with Ctrl /", async () => {
     const u = userEvent.setup();
@@ -221,8 +247,14 @@ describe("keyboard shortcuts", () => {
     await u.click(screen.getByRole("button", { name: "Account menu: Divya Natarajan" }));
     await u.click(screen.getByRole("menuitem", { name: /Keyboard shortcuts/ }));
     const dialog = await screen.findByRole("dialog", { name: "Keyboard shortcuts" });
-    for (const what of ["Search and commands", "Collapse or expand the sidebar", "Switch light or dark theme", "Close a dialog, menu or drawer"])
+    // UX-A-016: the export's labels (Main.dc.html L1227-1233).
+    for (const what of ["Search and commands", "Collapse or expand sidebar", "Switch light or dark theme", "Move through results", "Open selected", "Close dialog, menu or drawer"])
       expect(within(dialog).getByText(what)).toBeTruthy();
+    // The symbols are read as keys, and the Mac note stays for assistive technology.
+    expect(within(dialog).getByLabelText("Ctrl Shift L")).toBeTruthy();
+    expect(within(dialog).getByLabelText("Enter")).toBeTruthy();
+    expect(within(dialog).getByText("On a Mac, use Cmd in place of Ctrl.").className).toContain("sr-only");
+    expect(within(dialog).getByRole("button", { name: "Close" })).toBeTruthy();
     await u.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
     await u.keyboard("{Control>}/{/Control}");
@@ -267,6 +299,60 @@ describe("account menu", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  // UX-A-011 (Main.dc.html L1000-1009): one "Appearance" row with three icon-only choices.
+  it("offers the appearance as one named group of three choices, the current one checked", async () => {
+    const u = userEvent.setup();
+    renderHeader();
+    await u.click(screen.getByRole("button", { name: "Account menu: Divya Natarajan" }));
+    const group = screen.getByRole("group", { name: "Appearance" });
+    const choices = within(group).getAllByRole("menuitemradio");
+    expect(choices.map((c) => c.getAttribute("aria-label"))).toEqual(["Light", "Dark", "System"]);
+    for (const c of choices) expect(c.textContent).toBe(""); // icon-only: the name is the aria-label
+    // next-themes reports "system" (the mock): System is checked, the others are not.
+    expect(within(group).getByRole("menuitemradio", { name: "System" }).getAttribute("aria-checked")).toBe("true");
+    expect(within(group).getByRole("menuitemradio", { name: "Light" }).getAttribute("aria-checked")).toBe("false");
+    expect(within(group).getByRole("menuitemradio", { name: "Dark" }).getAttribute("aria-checked")).toBe("false");
+    await u.click(within(group).getByRole("menuitemradio", { name: "Dark" }));
+    expect(setTheme).toHaveBeenCalledWith("dark");
+    // The old three-row "Theme" section is gone.
+    expect(screen.queryByText("Theme")).toBeNull();
+  });
+
+  it("chooses an appearance by keyboard", async () => {
+    const u = userEvent.setup();
+    renderHeader();
+    await u.click(screen.getByRole("button", { name: "Account menu: Divya Natarajan" }));
+    screen.getByRole("menuitemradio", { name: "Light" }).focus();
+    await u.keyboard("{Enter}");
+    expect(setTheme).toHaveBeenCalledWith("light");
+  });
+
+  // UX-A-013 (Main.dc.html L1013): Sign out is in the error colour, its icon too.
+  it("shows Sign out in the error tone", async () => {
+    const u = userEvent.setup();
+    renderHeader();
+    await u.click(screen.getByRole("button", { name: "Account menu: Divya Natarajan" }));
+    const item = screen.getByRole("menuitem", { name: "Sign out" });
+    expect(item.className).toContain("text-ac-error");
+    const icon = item.querySelector("svg")!;
+    expect(icon.getAttribute("class")).toContain("text-current");
+    expect(icon.getAttribute("class")).not.toContain("text-ac-muted");
+    // Help & support keeps the muted icon of the other items.
+    expect(screen.getByRole("menuitem", { name: "Help & support" }).className).not.toContain("text-ac-error");
+  });
+
+  // UX-A-012 (Main.dc.html L979-988): the menu's header shows the name, the email and the avatar.
+  it("heads the menu with the user's name, email and avatar", async () => {
+    const u = userEvent.setup();
+    renderHeader();
+    await u.click(screen.getByRole("button", { name: "Account menu: Divya Natarajan" }));
+    const menu = screen.getByRole("menu");
+    expect(within(menu).getByText("Divya Natarajan")).toBeTruthy();
+    expect(within(menu).getByText("divya@ats.example")).toBeTruthy();
+    const avatar = within(menu).getByText("DN");
+    expect(avatar.closest('[aria-hidden="true"]')).not.toBeNull();
   });
 
   it("stays signed in and says so when the API did not sign out", async () => {

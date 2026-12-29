@@ -50,7 +50,8 @@ describe("staffing requests", () => {
     expect((within(dialog).getByLabelText("Share of their time") as HTMLSelectElement).value).toBe("100");
     await user.click(within(dialog).getByRole("button", { name: "Send to HR" }));
     await waitFor(() => expect(sent).toEqual({ projectId: "p1", profile: "React engineer", percent: 100, fromMonth: "2027-01", note: "For the checkout rebuild" }));
-    const status = await screen.findByRole("status");
+    // The outcome is a toast (D-68): its title names it, the sentence says what happened.
+    const status = await screen.findByRole("status", { name: "Request sent to HR" });
     expect(status.textContent).toContain("Request sent to HR");
     expect(status.textContent).toContain("Profile: React engineer, 100% for POS Modernisation from January 2027.");
   });

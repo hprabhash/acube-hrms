@@ -265,10 +265,10 @@ RESET ROLE;
 -- (Database writers use the contract names since the final branch correction: db/tests/16.)
 SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE "C") FROM app.database_audit_actions),
   -- 00177 (Z-32e): attendance_flag.reraised.
-  'account_action.approved,account_action.cancelled,account_action.invalidated,account_action.rejected,account_action.requested,attendance.device_punches_received,attendance_flag.reopened,attendance_flag.reraised,'
+  'account_action.approved,account_action.cancelled,account_action.invalidated,account_action.rejected,account_action.requested,attendance.device_punches_received,attendance.relocked,attendance.unlocked,attendance_flag.reopened,attendance_flag.reraised,'
   'auth.identity_linked,auth.identity_unlinked,auth.invitation_accepted,auth.oidc_sign_in_failed,auth.password_changed,auth.password_rehashed,auth.password_reset_completed,'
   'auth.password_reset_requested,auth.reauth_failed,auth.reauth_locked,auth.recovery_code_used,auth.recovery_codes_regenerated,auth.session_ended_exited,auth.sign_in_failed,auth.sign_in_network_refused,auth.sign_in_refused_exited,auth.totp_enabled,'
-  'auth.totp_removed,auth.two_step_failed,branch.created,branch.updated,clearance.cancelled,clearance.completed,clearance.email_requested,clearance.expired,clearance.invalidated,clearance.started,clearance.superseded,company_suspension.actioned,company_suspension.cancelled,company_suspension.dismissed,company_suspension.requested,email.test_requested,employee.aadhaar_purged,employee.contact_updated,employee.created,'
+  'auth.totp_removed,auth.two_step_failed,branch.created,branch.updated,clearance.cancelled,clearance.completed,clearance.email_requested,clearance.expired,clearance.invalidated,clearance.started,clearance.superseded,company_suspension.actioned,company_suspension.cancelled,company_suspension.dismissed,company_suspension.requested,email.test_requested,employee.aadhaar_purged,employee.about_updated,employee.contact_updated,employee.created,'
   -- 00009 D2 (r5 D.2, D.3 #22): user.role_revoked, user.disabled and user.enabled moved here;
   -- user.action_refused is database-only.
   -- 00009 D3: user.role_granted moved here; role_grant.* are database-only. D4: role_change.*. D5: user.invitation_revoked, user.invited.
@@ -287,6 +287,8 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   -- 00089 (IMP-185): employee.personal_data_erased (an approved erasure) and retention.purged (the retention job).
   'employee.personal_data_erased,employee.position_changed,'
   'employee.updated,'
+  -- 00274 (UX-B-016): employee.about_updated; 00277 (UX-D-023, D-80 (11)): attendance.unlocked and
+  -- attendance.relocked (missed in their own checks; found by U25's run of this test, 2026-12-27).
   -- 00184 (Z-33b, D-22): attendance.device_punches_received, written by the device push function
   -- (missed in Z-33b's own checks, caught by checkpoint cp13).
   -- 00154 (Z-27f, D-14 (3)): exit.former_access_granted and exit.former_access_ended (HR gives and ends a

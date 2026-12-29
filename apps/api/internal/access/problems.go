@@ -12,6 +12,7 @@ func (x problem) VisitDisableUserResponse(w http.ResponseWriter) error          
 func (x problem) VisitEnableUserResponse(w http.ResponseWriter) error              { return x.Write(w) }
 func (x problem) VisitRevokeUserSessionsResponse(w http.ResponseWriter) error      { return x.Write(w) }
 func (x problem) VisitListUserRolesResponse(w http.ResponseWriter) error           { return x.Write(w) }
+func (x problem) VisitListRoleHoldersResponse(w http.ResponseWriter) error         { return x.Write(w) }
 func (x problem) VisitGrantUserRoleResponse(w http.ResponseWriter) error           { return x.Write(w) }
 func (x problem) VisitRevokeUserRoleResponse(w http.ResponseWriter) error          { return x.Write(w) }
 func (x problem) VisitListRoleGrantRequestsResponse(w http.ResponseWriter) error   { return x.Write(w) }

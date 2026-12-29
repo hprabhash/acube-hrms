@@ -1,7 +1,8 @@
-// Package pdf writes simple A4 documents (PDF 1.4) with text, rules and filled boxes in the
-// standard Helvetica fonts, and PNG or JPEG images (Z-27e), using only the standard library (IMP-100). Positions are in points
-// from the top-left of the page. Text is encoded in WinAnsi; a character it cannot hold prints
-// as "?" (no font is embedded). Output is deterministic for the same input.
+// Package pdf writes simple A4 documents (PDF 1.4) with text, rules and filled boxes, and PNG or
+// JPEG images (Z-27e), using only the standard library (IMP-100). Positions are in points from the
+// top-left of the page. Text is drawn in Inter regular and bold, embedded as a subset of the glyphs
+// the document uses (UX-D-011, ttf.go), so the rupee sign prints; a character Inter has no glyph
+// for prints as "?". Output is deterministic for the same input.
 package pdf
 
 import (
@@ -28,11 +29,12 @@ type Info struct {
 type Doc struct {
 	pages  []*bytes.Buffer
 	gray   float64
-	images []*Image // drawn images, numbered from 1 (Z-27e)
+	images []*Image           // drawn images, numbered from 1 (Z-27e)
+	used   [2]map[uint16]bool // the glyphs drawn in the regular and the bold font
 }
 
 // New starts an empty document; call Page before drawing.
-func New() *Doc { return &Doc{} }
+func New() *Doc { return &Doc{used: [2]map[uint16]bool{{}, {}}} }
 
 // Page starts a new page and makes it the one drawn on.
 func (d *Doc) Page() {
@@ -56,13 +58,20 @@ func (d *Doc) Gray(g float64) {
 	fmt.Fprintf(d.cur(), "%s g\n", num(g))
 }
 
-// Text draws s with its baseline at y, starting at x.
+// Text draws s with its baseline at y, starting at x: the glyphs' numbers in hex (Identity-H).
 func (d *Doc) Text(x, y, size float64, bold bool, s string) {
-	font := "F1"
+	font, which := "F1", 0
 	if bold {
-		font = "F2"
+		font, which = "F2", 1
 	}
-	fmt.Fprintf(d.cur(), "BT /%s %s Tf %s %s Td (%s) Tj ET\n", font, num(size), num(x), num(PageHeight-y), escape(encode(s)))
+	f := fontFor(bold)
+	var hex strings.Builder
+	for _, r := range s {
+		g := f.glyph(r)
+		d.used[which][g] = true
+		fmt.Fprintf(&hex, "%04X", g)
+	}
+	fmt.Fprintf(d.cur(), "BT /%s %s Tf %s %s Td <%s> Tj ET\n", font, num(size), num(x), num(PageHeight-y), hex.String())
 }
 
 // TextRight draws s ending at x.
@@ -83,19 +92,12 @@ func (d *Doc) Fill(x, y, w, h, gray float64) {
 
 // Width is the width of s in points.
 func (d *Doc) Width(s string, size float64, bold bool) float64 {
-	widths := &regular
-	if bold {
-		widths = &boldW
+	f := fontFor(bold)
+	total := 0.0
+	for _, r := range s {
+		total += f.width(f.glyph(r))
 	}
-	total := 0
-	for _, c := range encode(s) {
-		w := widths[c]
-		if w == 0 {
-			w = 556
-		}
-		total += w
-	}
-	return float64(total) * size / 1000
+	return total * size / 1000
 }
 
 // Bytes is the finished file.
@@ -113,8 +115,13 @@ func (d *Doc) Bytes(info Info) []byte {
 	}
 	obj("<< /Type /Catalog /Pages 2 0 R >>")
 	obj(fmt.Sprintf("<< /Type /Pages /Kids [%s] /Count %d >>", strings.Join(kids, " "), len(d.pages)))
-	obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
-	obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>")
+	// The two fonts' own objects (descendant font, descriptor, font file, ToUnicode map: four
+	// each) follow the pages and the images.
+	fontBase := 6 + 2*len(d.pages) + len(d.images)
+	for i := range 2 {
+		obj(fmt.Sprintf("<< /Type /Font /Subtype /Type0 /BaseFont /%s /Encoding /Identity-H /DescendantFonts [%d 0 R] /ToUnicode %d 0 R >>",
+			d.subsetName(i), fontBase+4*i, fontBase+4*i+3))
+	}
 	meta := "<< /Producer (ACUBE HRMS)"
 	if info.Title != "" {
 		meta += " /Title (" + escape(encode(info.Title)) + ")"
@@ -140,6 +147,9 @@ func (d *Doc) Bytes(info Info) []byte {
 	for _, img := range d.images {
 		obj(fmt.Sprintf("<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace %s /BitsPerComponent 8 /Filter %s /Length %d >>\nstream\n%s\nendstream",
 			img.Width, img.Height, img.colorSpace, img.filter, len(img.data), img.data))
+	}
+	for i := range 2 {
+		d.fontObjects(i, fontBase+4*i, obj)
 	}
 	xref := b.Len()
 	fmt.Fprintf(&b, "xref\n0 %d\n0000000000 65535 f \n", len(offsets)+1)

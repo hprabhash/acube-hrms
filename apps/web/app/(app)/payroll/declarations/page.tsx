@@ -26,6 +26,7 @@ export default async function TaxDeclarationsPage() {
             canChange={canAll("payroll.salary.manage")}
             canWindow={canAll("payroll.settings.manage")}
             selfId={session.employee?.id ?? null}
+            canExport={canAll("payroll.declarations.export")}
           />
         ) : (
           <>

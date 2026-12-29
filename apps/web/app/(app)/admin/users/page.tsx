@@ -4,8 +4,8 @@
 // 04-06 Second administrator (KL-116, IMP-389) for all-branch role assigners.
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
-import { NoAccess, PageHeader, PageMain, TabLinks } from "@/components/app/kit";
-import { LiveSessionsScreen, PeopleScreen, RolesScreen, SecondAdminScreen, SecurityRequestsScreen } from "@/features/access/screens";
+import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";
+import { InviteUserScreen, LiveSessionsScreen, PeopleScreen, RolesScreen, SecondAdminScreen, SecurityRequestsScreen, UsersTabsScreen } from "@/features/access/screens";
 import { pageSession } from "@/lib/page-access";
 
 export const metadata: Metadata = { title: "Users & roles" };
@@ -16,11 +16,11 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   // The caller's own assignment scope, as the session reports access.roles.assign (KL-77).
   const assign = session.permissions.find((p) => p.code === "access.roles.assign");
   const tabs = [
-    ...(can("access.roles.view") ? [{ id: "roles", label: "Roles & permissions" }] : []),
-    ...(can("users.view") ? [{ id: "people", label: "People" }] : []),
-    ...(can("access.roles.assign") || can("users.manage") ? [{ id: "requests", label: "Security requests" }] : []),
-    ...(can("users.view") ? [{ id: "sessions", label: "Signed in now" }] : []),
-    ...(assign?.scope === "all" ? [{ id: "second-admin", label: "Second administrator" }] : []),
+    ...(can("access.roles.view") ? [{ id: "roles", label: "Roles & permissions", icon: "lock" as const }] : []),
+    ...(can("users.view") ? [{ id: "people", label: "People", icon: "ucircle" as const }] : []),
+    ...(can("access.roles.assign") || can("users.manage") ? [{ id: "requests", label: "Security requests", icon: "ushield" as const }] : []),
+    ...(can("users.view") ? [{ id: "sessions", label: "Signed in now", icon: "users" as const }] : []),
+    ...(assign?.scope === "all" ? [{ id: "second-admin", label: "Second administrator", icon: "crown" as const }] : []),
   ];
   const tab = tabs.find((t) => t.id === raw)?.id ?? tabs[0]?.id;
   const assignScope = { all: assign?.scope === "all", branchIds: assign?.branchIds ?? [] };
@@ -32,13 +32,29 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       <PageMain>
         <PageHeader
           title="Users & roles"
-          description="Grant roles and manage sign-in. The database checks every change; this screen only shows what the server answers."
+          description="Give people roles, see what each role allows, and manage how people sign in."
+          // UX-B-033: Invite user picks a person to invite; the directory lists them, so it needs both rights.
+          actions={can("employees.invitations.create") && can("employees.directory.view") ? <InviteUserScreen csrfToken={session.csrfToken} /> : undefined}
+          tabs={
+            tab ? (
+              <UsersTabsScreen
+                csrfToken={session.csrfToken}
+                current={tab}
+                tabs={tabs.map((t) => ({ ...t, href: `/admin/users?tab=${t.id}` }))}
+                countSessions={can("users.view")}
+              />
+            ) : undefined
+          }
         />
         {tab ? (
           <>
-            <TabLinks label="Users and roles sections" current={tab} tabs={tabs.map((t) => ({ ...t, href: `/admin/users?tab=${t.id}` }))} />
             {tab === "roles" ? (
-              <RolesScreen csrfToken={session.csrfToken} canEdit={can("access.roles.assign")} />
+              <RolesScreen
+                csrfToken={session.csrfToken}
+                canEdit={can("access.roles.assign")}
+                canSeeHolders={can("users.view")}
+                timeZone={session.organization.timezone}
+              />
             ) : tab === "requests" ? (
               <SecurityRequestsScreen
                 csrfToken={session.csrfToken}

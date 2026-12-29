@@ -71,6 +71,10 @@ const designSensitive = new Set([
   // Payroll file exports (Z-09b2, D-08): the bank advice carries full account numbers, the
   // statutory files every employee's numbers and pay.
   "payroll.bank_advice.export", "payroll.filings.export", "payroll.reports.export",
+  // The list exports of D-75 (00258): tax declarations, reimbursement claims and the loan recovery
+  // schedule carry salary and tax data; and the ratings export (00268, D-78 (7)): ratings are
+  // confidential. Each was seeded sensitive on purpose; this list had not been updated.
+  "payroll.declarations.export", "payroll.reimbursements.export", "payroll.loans.export", "appraisals.export",
   // Custom roles (Z-12, D-02b): managing users and roles and company settings are sensitive.
   "access.roles.assign", "users.manage", "organization.settings.manage",
   // Statutory rules (Z-20, D-10): the payroll adviser's confirm-and-lock is sensitive.

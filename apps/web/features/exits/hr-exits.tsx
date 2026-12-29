@@ -6,14 +6,14 @@
 // attrition rate give way to its counts, and attrition to "exited in the last 12 months", because
 // there is no agreed headcount base (IMP-124 as built). "Record separation" opens HR's start form
 // here instead of the design's pointer to the profile (L2346), recorded.
+import Link from "next/link";
 import { useState } from "react";
 import {
   ChartLine,
   CircleCheck,
   Clock,
-  LogOut,
   Plus,
-  Settings2,
+  Settings,
 } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import {
@@ -23,12 +23,9 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import {
-  FlashMessage,
-  type Flash,
-} from "@/features/announcements/announcement-parts";
 import {
   HeaderCard,
   HkKpi,
@@ -53,7 +50,6 @@ export function HrExits({
 }) {
   const [state, reload] = useLoad(() => getExitOverview(api), [api]);
   const [starting, setStarting] = useState(false);
-  const [flash, setFlash] = useState<Flash>(null);
   const sheet = useOpened(openId ?? null);
   const d = state.kind === "ok" ? state.data : null;
   const k = d?.kpis;
@@ -67,25 +63,27 @@ export function HrExits({
         action={
           manages ? (
             <>
-              <a
+              <Link
                 href="/hr/exits/settings"
                 className={cn(buttonClass, "h-8 border-ac-border-strong")}
               >
-                <Settings2 aria-hidden="true" className="size-[15px]" />
+                <Settings aria-hidden="true" className="size-4" />
                 Exit settings
-              </a>
+              </Link>
               <button
                 type="button"
                 className={cn(primaryClass, "h-8 px-3.5")}
                 onClick={() => setStarting(true)}
               >
-                <Plus aria-hidden="true" className="size-[15px]" />
+                <Plus aria-hidden="true" className="size-4" />
                 Record separation
               </button>
             </>
           ) : undefined
         }
         kpis={
+          // Icons from the design's KPI_IC (L2086): ChartLine for a count, Clock for the warning,
+          // CircleCheck for the success (UX-E-311).
           k && (
             <KpiStrip label="Exits at a glance">
               <HkKpi
@@ -96,7 +94,7 @@ export function HrExits({
                 sub="Resignations and contract ends"
               />
               <HkKpi
-                icon={LogOut}
+                icon={ChartLine}
                 tone="primary"
                 label="Leaving this month"
                 value={k.leavingThisMonth}
@@ -122,7 +120,6 @@ export function HrExits({
           )
         }
       />
-      {flash && <FlashMessage flash={flash} />}
       {state.kind === "loading" ? (
         <LoadingRows rows={4} label="Loading exits" />
       ) : !d ? (
@@ -166,9 +163,10 @@ export function HrExits({
           onClose={() => setStarting(false)}
           onDone={(x) => {
             setStarting(false);
-            setFlash({
+            // The outcome is a toast (D-68).
+            toasts.success({
               title: "Separation started",
-              detail: `${x.employee.displayName} is on notice until ${dayWords(x.finalLastWorkingDay ?? x.requestedLastWorkingDay)}.`,
+              description: `${x.employee.displayName} is on notice until ${dayWords(x.finalLastWorkingDay ?? x.requestedLastWorkingDay)}.`,
             });
             reload();
           }}

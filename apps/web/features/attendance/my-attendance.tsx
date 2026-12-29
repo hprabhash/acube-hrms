@@ -2,11 +2,14 @@
 // Attendance (06-01; ATT-001, ATT-003, ATT-005): check in and out on the web, the month's days
 // with punches and hours, and corrections with cancel. No geofence, devices, shifts, late
 // marks or work from home: those rules are open (BR-ATT-001, BR-DATA-001; IMP-067).
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { CircleAlert, LogIn, LogOut, PencilLine } from "lucide-react";
-import { Busy, EmptyState, ErrorState, FormDialog, LoadingRows, StatusPill, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
+import { Check, LogIn, LogOut, Pencil } from "lucide-react";
+import { FormDrawer, Segmented, TextAreaField } from "@/components/app/form-drawer";
+import { Busy, EmptyLine, ErrorState, LoadingRows, PageHeader, StatusPill, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
+import { ListExportButton } from "@/features/files/list-export";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
@@ -17,6 +20,7 @@ import {
   correctionProblem,
   daysBefore,
   getToday,
+  hours,
   myCorrections,
   myMonth,
   punch,
@@ -25,9 +29,14 @@ import {
   correctionTimes,
   requestCorrection,
   shortDay,
+  CORRECTION_FIXES,
+  type AttendanceDay,
   type Correction,
+  type CorrectionFix,
 } from "./attendance-client";
 import { DayPanel, MonthCalendar, MonthStats } from "./month-view";
+import { OnDutySection } from "./on-duty";
+import { AttendancePolicyActions } from "./attendance-policy";
 
 const STATUS_LABEL: Record<Correction["status"], string> = { pending: "Pending", approved: "Approved", rejected: "Rejected", cancelled: "Cancelled" };
 
@@ -42,15 +51,29 @@ export function CorrectionStatusPill({ status, secondStep }: { status: Correctio
  * attendance setting comes with the month; the API refuses older days). */
 const DEFAULT_CORRECTION_DAYS = 60;
 
-export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: string; timeZone: string }) {
+export function MyAttendance({
+  api,
+  today,
+  timeZone,
+  header,
+  canExport = false,
+}: {
+  api: ApiClient;
+  today: string;
+  timeZone: string;
+  /** The page header (UX-C-023): drawn here so Download report exports the month on screen. */
+  header?: { title: string; description?: ReactNode; actions?: ReactNode; tabs?: ReactNode };
+  /** D-75: Download report, the month on screen as a private CSV file, for attendance.own_export holders. */
+  canExport?: boolean;
+}) {
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selected, setSelected] = useState<string | null>(today);
   const [now, reloadNow] = useLoad(() => getToday(api), [api]);
   const [days, reloadDays] = useLoad(() => myMonth(api, month), [api, month]);
   const [corrections, reloadCorrections] = useLoad(() => allPages((c) => myCorrections(api, c)), [api]);
   const [punching, setPunching] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  // Outcomes are toasts (D-68). A correction just sent can be cancelled from its toast: the same
+  // cancel as the row's button, refused once it is decided.
   const [correcting, setCorrecting] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
 
@@ -61,28 +84,29 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
   };
 
   async function doPunch(direction: "in" | "out") {
-    setMessage(null);
-    setProblem(null);
     setPunching(true);
     const r = await punch(api, direction, now.kind === "ok" && now.data.locationRequested);
     setPunching(false);
     if (r.kind === "signed_out") return goToSignIn();
+    const failed = direction === "in" ? "Couldn't check in" : "Couldn't check out";
     if (r.kind === "ok")
-      setMessage(`${direction === "in" ? "Checked in" : "Checked out"} at ${clock(r.data.punchedAt, timeZone)}.${outsideWords(r.data)}`);
-    else if (r.kind === "conflict" && r.code === "no_employee_record") setProblem("Your account is not linked to an employee record. Ask HR to link it.");
-    else setProblem(r.kind === "conflict" ? "Your check-in changed in another window. The page is up to date now." : failMessage(r));
+      toasts.success({
+        title: direction === "in" ? "Checked in" : "Checked out",
+        description: `${direction === "in" ? "Checked in" : "Checked out"} at ${clock(r.data.punchedAt, timeZone)}.${outsideWords(r.data)}`,
+      });
+    else if (r.kind === "conflict" && r.code === "no_employee_record")
+      toasts.error({ title: failed, description: "Your account is not linked to an employee record. Ask HR to link it." });
+    else toasts.error({ title: failed, description: r.kind === "conflict" ? "Your check-in changed in another window. The page is up to date now." : failMessage(r) });
     reload();
   }
 
   async function doCancel(c: Correction) {
-    setMessage(null);
-    setProblem(null);
     setCancelling(c.id);
     const r = await cancelCorrection(api, c.id);
     setCancelling(null);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind === "ok") setMessage(`Your correction for ${shortDay(c.workDate)} is cancelled.`);
-    else setProblem(r.kind === "conflict" ? "This correction was already decided." : failMessage(r));
+    if (r.kind === "ok") toasts.success({ title: "Correction cancelled", description: `Your correction for ${shortDay(c.workDate)} is cancelled.` });
+    else toasts.error({ title: "Couldn't cancel the correction", description: r.kind === "conflict" ? "This correction was already decided." : failMessage(r) });
     reload();
   }
 
@@ -93,6 +117,23 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
   const correctable = (d: string) => d <= today && d >= daysBefore(today, windowDays);
 
   return (
+    <>
+      {header && (
+        <PageHeader
+          title={header.title}
+          description={header.description}
+          tabs={header.tabs}
+          actions={
+            <>
+              {canExport && <ListExportButton api={api} kind="myAttendance" body={{ month }} label="Download report" />}
+              {header.actions}
+              {/* UX-C-032 (D-82): the attendance policy, when HR linked one this person may read; last, so
+                  its arrival after the page loads moves no other action. */}
+              <AttendancePolicyActions api={api} />
+            </>
+          }
+        />
+      )}
     <div className="grid gap-6">
       <section aria-labelledby="today-h" className={cn(cardClass, "flex flex-wrap items-center justify-between gap-4 px-5 py-4")}>
         <div className="grid gap-0.5">
@@ -100,7 +141,11 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
             Today
           </h2>
           {now.kind === "loading" ? (
-            <p className="text-[13px] text-ac-muted">Loading…</p>
+            // A line of the final shape while today's punches load (UX-F-044).
+            <p className="text-[13px] text-ac-muted">
+              <span className="sr-only">Loading today</span>
+              <span aria-hidden="true" className="ac-shimmer inline-block h-3 w-64 max-w-full rounded align-middle" />
+            </p>
           ) : now.kind !== "ok" ? (
             <p className="text-[13px] text-ac-muted">
               {now.kind === "conflict" ? "Your account is not linked to an employee record. Ask HR to link it." : failMessage(now)}
@@ -118,25 +163,12 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
         </div>
         {t && (
           <button type="button" className={primaryClass} disabled={punching} onClick={() => void doPunch(t.checkedIn ? "out" : "in")}>
-            <Busy busy={punching} label="Saving…">
-              {t.checkedIn ? <LogOut aria-hidden="true" className="size-4" /> : <LogIn aria-hidden="true" className="size-4" />}
+            <Busy busy={punching} label="Saving…" icon={t.checkedIn ? LogOut : LogIn}>
               {t.checkedIn ? "Check out" : "Check in"}
             </Busy>
           </button>
         )}
       </section>
-
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {problem}
-        </p>
-      )}
 
       {days.kind === "loading" ? (
         <LoadingRows rows={5} label="Loading your month" />
@@ -158,23 +190,26 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
                 setSelected(m === today.slice(0, 7) ? today : `${m}-01`);
               }}
             />
-            {day ? (
-              <DayPanel
-                day={day}
-                today={today}
-                timeZone={timeZone}
-                action={
-                  correctable(day.date) && day.correction !== "pending" ? (
-                    <button type="button" className={buttonClass} onClick={() => setCorrecting(day.date)}>
-                      <PencilLine aria-hidden="true" className="size-4" />
-                      Request correction
-                    </button>
-                  ) : null
-                }
-              />
-            ) : (
-              <p className={cn(cardClass, "p-5 text-[13px] text-ac-muted")}>Select a day to see its check-ins.</p>
-            )}
+            <aside aria-label="Day detail" className="grid min-w-0 content-start gap-4">
+              {day ? (
+                <DayPanel
+                  day={day}
+                  today={today}
+                  timeZone={timeZone}
+                  action={
+                    correctable(day.date) && day.correction !== "pending" ? (
+                      <button type="button" className={cn(buttonClass, "w-full border-ac-border-strong")} onClick={() => setCorrecting(day.date)}>
+                        <Pencil aria-hidden="true" className="size-4" />
+                        Request correction
+                      </button>
+                    ) : null
+                  }
+                />
+              ) : (
+                <p className={cn(cardClass, "p-5 text-[13px] text-ac-muted")}>Select a day to see its check-ins.</p>
+              )}
+              <AttendanceRules days={days.data.data} today={today} correctionDays={windowDays} rules={days.data.rules} />
+            </aside>
           </div>
         </>
       )}
@@ -188,7 +223,7 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
             <p className="text-[12px] text-ac-muted">Missed a check-in or check-out? Ask for a correction; your approver decides it.</p>
           </div>
           <button type="button" className={buttonClass} onClick={() => setCorrecting(today)}>
-            <PencilLine aria-hidden="true" className="size-4" />
+            <Pencil aria-hidden="true" className="size-4" />
             Request correction
           </button>
         </div>
@@ -197,47 +232,45 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
         ) : corrections.kind !== "ok" ? (
           <ErrorState message={corrections.kind === "conflict" ? "Your account is not linked to an employee record." : failMessage(corrections)} onRetry={reloadCorrections} />
         ) : corrections.data.data.length === 0 ? (
-          <div className="border-t border-ac-border">
-            <EmptyState title="No corrections yet">When you ask to correct a day, it appears here with its decision.</EmptyState>
-          </div>
+          <EmptyLine title="No corrections yet">When you ask to correct a day, it appears here with its decision.</EmptyLine>
         ) : (
           <ScrollRegion label="My corrections, scrollable">
-            <table aria-label="My corrections" className="w-full min-w-[620px] border-t border-ac-border text-[13px]">
-              <thead>
-                <tr className="border-b border-ac-border">
-                  <th scope="col" className={thClass}>
+            <table aria-label="My corrections" role="table" className="ac-stack w-full sm:min-w-[620px] border-t border-ac-border text-[13px]">
+              <thead role="rowgroup">
+                <tr role="row" className="border-b border-ac-border">
+                  <th scope="col" role="columnheader" className={thClass}>
                     Day
                   </th>
-                  <th scope="col" className={thClass}>
+                  <th scope="col" role="columnheader" className={thClass}>
                     Times asked for
                   </th>
-                  <th scope="col" className={thClass}>
+                  <th scope="col" role="columnheader" className={thClass}>
                     Status
                   </th>
-                  <th scope="col" className={cn(thClass, "text-right")}>
+                  <th scope="col" role="columnheader" className={cn(thClass, "text-right")}>
                     <span className="sr-only">Action</span>
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {corrections.data.data.map((c) => (
-                  <tr key={c.id} className="border-b border-ac-border last:border-0">
-                    <td className={tdClass}>
+                  <tr key={c.id} role="row" className="border-b border-ac-border last:border-0">
+                    <td role="cell" className={tdClass}>
                       <div className="grid">
                         <span className="font-medium text-ac-fg">{shortDay(c.workDate)}</span>
                         <span className="max-w-[260px] truncate text-[12px] text-ac-muted">{c.reason}</span>
                       </div>
                     </td>
-                    <td className={tdClass}>
+                    <td role="cell" className={tdClass}>
                       {correctionTimes(c)}
                     </td>
-                    <td className={tdClass}>
+                    <td role="cell" className={tdClass}>
                       <div className="grid justify-items-start gap-0.5">
                         <CorrectionStatusPill status={c.status} secondStep={c.secondStep} />
                         {c.decisionComment && <span className="max-w-[220px] truncate text-[12px] text-ac-muted">{c.decisionComment}</span>}
                       </div>
                     </td>
-                    <td className={cn(tdClass, "text-right")}>
+                    <td role="cell" className={cn(tdClass, "text-right")}>
                       {c.status === "pending" && (
                         <button
                           type="button"
@@ -260,6 +293,9 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
         )}
       </section>
 
+      {/* UX-A-034 (D-82): on duty, decided by the approver; an approved day changes the month. */}
+      <OnDutySection api={api} today={today} onChanged={reloadDays} />
+
       {correcting && (
         <CorrectionDialog
           api={api}
@@ -269,13 +305,71 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
           onClose={() => setCorrecting(null)}
           onDone={(c) => {
             setCorrecting(null);
-            setProblem(null);
-            setMessage(`Your correction for ${shortDay(c.workDate)} (${correctionTimes(c)}) is waiting for approval.`);
+            toasts.success({
+              title: "Correction requested",
+              description: `Your correction for ${shortDay(c.workDate)} (${correctionTimes(c)}) is waiting for approval.`,
+              actions: [{ label: "Cancel request", onClick: () => void doCancel(c) }],
+            });
             reload();
           }}
         />
       )}
     </div>
+    </>
+  );
+}
+
+// "What needs fixing?" leads the reason the approver reads (CORRECTION_FIXES; UX-C-029).
+const FIXES = CORRECTION_FIXES;
+type Fix = CorrectionFix;
+
+/** The correction form as the export's right drawer (UX-C-029). */
+/**
+ * Attendance rules (Attendance.dc.html L1071-1074; UX-C-026): what the person's month is read against,
+ * from what their month carries: the shift, how far back a correction may go, and, from the rules in
+ * force today (D-77), the grace time, the half-day threshold, the early-leave margin and the office
+ * geofence's radius. Late marks and early leave are recorded only.
+ */
+function AttendanceRules({
+  days,
+  today,
+  correctionDays,
+  rules,
+}: {
+  days: readonly AttendanceDay[];
+  today: string;
+  correctionDays: number;
+  rules?: { graceMinutes: number; halfDayMinutes: number; earlyLeaveMinutes: number; geofenceRadiusMetres: number | null };
+}) {
+  const shift = (days.find((d) => d.date === today) ?? days.find((d) => d.shift))?.shift ?? null;
+  const rows: [string, string][] = [
+    ["Shift", shift ? `${shift.name} · ${shift.startTime}–${shift.endTime}` : "No shift assigned"],
+    ...(rules
+      ? ([
+          ["Grace time", `${rules.graceMinutes} ${rules.graceMinutes === 1 ? "minute" : "minutes"}, then late`],
+          ["Half day", rules.halfDayMinutes > 0 ? `Under ${hours(rules.halfDayMinutes)} worked` : "Not flagged"],
+          ["Early leave", rules.earlyLeaveMinutes > 0 ? `More than ${rules.earlyLeaveMinutes} minutes early` : "Not marked"],
+          ["Office location", rules.geofenceRadiusMetres != null ? `Within ${rules.geofenceRadiusMetres} m of the office` : "Not checked"],
+        ] as [string, string][])
+      : []),
+    ["Corrections", `Up to ${correctionDays} days back`],
+    ["Late marks", "Recorded only, never leave or pay"],
+  ];
+  return (
+    <section aria-labelledby="rules-h" className={cn(cardClass, "grid gap-3 px-5 py-[18px]")}>
+      <h2 id="rules-h" className="text-[15px] font-semibold text-ac-fg">
+        Attendance rules
+      </h2>
+      <dl className="grid gap-2.5 text-[13px]">
+        {rows.map(([k, v]) => (
+          <div key={k} className="flex justify-between gap-3">
+            <dt className="text-ac-muted">{k}</dt>
+            <dd className="text-right font-semibold text-ac-fg">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="rounded-lg bg-ac-surface-2 px-3 py-2.5 text-[12px] text-ac-fg-2">Grace time, half days and the office location are set by HR. Ask HR if a day looks wrong.</p>
+    </section>
   );
 }
 
@@ -296,19 +390,21 @@ function CorrectionDialog({
   onDone: (c: Correction) => void;
 }) {
   const [workDate, setWorkDate] = useState(date);
+  const [fix, setFix] = useState<Fix | "">("");
   const [checkIn, setCheckIn] = useState("09:00");
   const [checkOut, setCheckOut] = useState("18:00");
   // Z-32b (D-22b (7)): a night shift's check-out falls the next day; the day stays the shift's start.
   const [nextDay, setNextDay] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const [errors, setErrors] = useState<Partial<Record<"workDate" | "checkIn" | "checkOut" | "reason", string>>>({});
+  const [errors, setErrors] = useState<Partial<Record<"workDate" | "fix" | "checkIn" | "checkOut" | "reason", string>>>({});
   const [problem, setProblem] = useState<string | null>(null);
   const min = daysBefore(today, windowDays);
 
   async function submit() {
     const e: typeof errors = {};
     if (!workDate || workDate > today || workDate < min) e.workDate = `Choose today or a day in the last ${windowDays} days.`;
+    if (!fix) e.fix = "Choose what needs fixing.";
     if (!/^\d{2}:(00|15|30|45)$/.test(checkIn)) e.checkIn = "Use a time in 15-minute steps, before check-out.";
     if (!/^\d{2}:(00|15|30|45)$/.test(checkOut)) e.checkOut = "Use a time in 15-minute steps, after check-in.";
     else if (!e.checkIn && !nextDay && checkOut <= checkIn)
@@ -319,7 +415,7 @@ function CorrectionDialog({
     setProblem(null);
     if (Object.keys(e).length) return;
     setBusy(true);
-    const r = await requestCorrection(api, { workDate, checkIn, checkOut, ...(nextDay ? { checkOutNextDay: true } : {}), reason: reason.trim() });
+    const r = await requestCorrection(api, { workDate, checkIn, checkOut, ...(nextDay ? { checkOutNextDay: true } : {}), reason: `${fix}: ${reason.trim()}` });
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") return onDone(r.data);
@@ -329,30 +425,35 @@ function CorrectionDialog({
   }
 
   return (
-    <FormDialog
-      open
-      onOpenChange={(o) => !o && onClose()}
+    <FormDrawer
       title="Request correction"
-      description="Give the times you actually started and finished. Once approved, they replace the day's check-ins."
-      submitLabel="Send for approval"
+      description="Goes to your approver for approval. Once approved, the times replace the day's check-ins."
+      submitLabel="Send request"
+      submitIcon={<Check aria-hidden="true" className="size-4" />}
       busy={busy}
+      problem={problem}
+      onClose={onClose}
       onSubmit={() => void submit()}
     >
-      {problem && (
-        <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
-          {problem}
-        </p>
-      )}
       <TextField label="Day" type="date" value={workDate} min={min} max={today} required error={errors.workDate} onChange={(e) => setWorkDate(e.target.value)} />
+      <Segmented label="What needs fixing?" required value={fix} options={FIXES.map((f) => ({ value: f, label: f }))} error={errors.fix} onChange={setFix} />
       <div className="grid gap-3 sm:grid-cols-2">
-        <TextField label="Check-in" type="time" step={900} value={checkIn} required error={errors.checkIn} onChange={(e) => setCheckIn(e.target.value)} />
-        <TextField label="Check-out" type="time" step={900} value={checkOut} required error={errors.checkOut} onChange={(e) => setCheckOut(e.target.value)} />
+        <TextField label="Correct check-in" type="time" step={900} value={checkIn} required error={errors.checkIn} onChange={(e) => setCheckIn(e.target.value)} />
+        <TextField label="Correct check-out" type="time" step={900} value={checkOut} required error={errors.checkOut} onChange={(e) => setCheckOut(e.target.value)} />
       </div>
       <label className="flex items-center gap-2 text-[13px] text-ac-fg">
         <input type="checkbox" className="size-4 accent-ac-primary" checked={nextDay} onChange={(e) => setNextDay(e.target.checked)} />
         Check-out is the next day (night shift)
       </label>
-      <TextField label="Reason" value={reason} required maxLength={500} error={errors.reason} onChange={(e) => setReason(e.target.value)} />
-    </FormDialog>
+      <TextAreaField
+        label="Reason"
+        required
+        value={reason}
+        maxLength={480}
+        placeholder="e.g. Phone battery died before check-out"
+        error={errors.reason}
+        onChange={setReason}
+      />
+    </FormDrawer>
   );
 }

@@ -49,7 +49,8 @@ test("Tara raises a ticket, IT asks, she replies, IT resolves and she reopens it
   await form.getByLabel(/^Details/).fill("Since this morning the laptop stays black after closing the lid. A restart brings it back.");
   await form.getByRole("radio", { name: "Urgent" }).click();
   await form.getByRole("button", { name: "Submit ticket" }).click();
-  const raised = tm.getByRole("status", { name: /^HD-\d{4}-\d{4,} raised$/ });
+  // Outcomes are toasts (D-68), outside the page's main region.
+  const raised = tara.getByRole("status", { name: /^HD-\d{4}-\d{4,} raised$/ });
   await expect(raised).toContainText("The IT team's target for an urgent ticket is", { timeout: 15_000 });
   const number = /HD-\d{4}-\d{4,}/.exec((await raised.textContent()) ?? "")![0];
   await expect(tm.getByRole("table", { name: "My tickets" }).getByRole("button", { name: `Open ${number}` })).toBeVisible({ timeout: 15_000 });
@@ -61,12 +62,13 @@ test("Tara raises a ticket, IT asks, she replies, IT resolves and she reopens it
   await openTicket(im, "Ticket queue", number);
   let sheet = irfan.getByRole("dialog", { name: subject });
   await sheet.getByRole("button", { name: "Assign to me" }).click({ timeout: 15_000 });
-  await expect(sheet.getByRole("status", { name: "Assigned to you" })).toBeVisible({ timeout: 15_000 });
+  // The outcome is a toast (D-68), outside the sheet.
+  await expect(irfan.getByRole("status", { name: "Assigned to you" })).toBeVisible({ timeout: 15_000 });
   await sheet.getByRole("button", { name: "Ask requester" }).click();
   const ask = irfan.getByRole("dialog", { name: /^Ask / });
   await ask.getByLabel(/^Question/).fill("Which laptop model is it, and is it on the latest BIOS?");
   await ask.getByRole("button", { name: "Ask", exact: true }).click();
-  await expect(sheet.getByRole("status", { name: "Asked Tara for details" })).toBeVisible({ timeout: 15_000 });
+  await expect(irfan.getByRole("status", { name: "Asked Tara for details" })).toBeVisible({ timeout: 15_000 });
   await expect(sheet.getByText("Waiting on requester").first()).toBeVisible();
 
   // Tara sees the question and replies; the ticket is back in progress.
@@ -79,7 +81,7 @@ test("Tara raises a ticket, IT asks, she replies, IT resolves and she reopens it
   const reply = tara.getByRole("dialog", { name: "Add a reply" });
   await reply.getByLabel(/^Message/).fill("A ThinkPad T14, BIOS updated last month.");
   await reply.getByRole("button", { name: "Send reply" }).click();
-  await expect(sheet.getByRole("status", { name: "Reply sent" })).toBeVisible({ timeout: 15_000 });
+  await expect(tara.getByRole("status", { name: "Reply sent" })).toBeVisible({ timeout: 15_000 });
   await expect(sheet.getByText("In progress").first()).toBeVisible({ timeout: 15_000 });
 
   // Irfan resolves it with a note.
@@ -90,7 +92,7 @@ test("Tara raises a ticket, IT asks, she replies, IT resolves and she reopens it
   const resolve = irfan.getByRole("dialog", { name: `Resolve ${number}` });
   await resolve.getByLabel(/^Resolution note/).fill("Rolled back the power driver; sleep works again.");
   await resolve.getByRole("button", { name: "Resolve ticket" }).click();
-  await expect(sheet.getByRole("status", { name: "Resolved" })).toContainText("can reopen it until", { timeout: 15_000 });
+  await expect(irfan.getByRole("status", { name: "Resolved" })).toContainText("can reopen it until", { timeout: 15_000 });
   await expect(sheet.getByRole("button", { name: "Reopen" })).toBeFocused({ timeout: 15_000 });
 
   // Tara finds it resolved and reopens it.
@@ -100,6 +102,6 @@ test("Tara raises a ticket, IT asks, she replies, IT resolves and she reopens it
   await sheet.getByRole("tab", { name: /^Conversation/ }).click({ timeout: 15_000 });
   await expect(sheet.getByText("Rolled back the power driver; sleep works again.")).toBeVisible({ timeout: 15_000 });
   await sheet.getByRole("button", { name: "Reopen" }).click();
-  await expect(sheet.getByRole("status", { name: `${number} reopened` })).toBeVisible({ timeout: 15_000 });
+  await expect(tara.getByRole("status", { name: `${number} reopened` })).toBeVisible({ timeout: 15_000 });
   await expect(sheet.getByRole("button", { name: "Close ticket" })).toBeVisible({ timeout: 15_000 });
 });

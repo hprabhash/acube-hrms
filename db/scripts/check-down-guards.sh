@@ -10,7 +10,7 @@ for mig in db/migrations/*.sql; do
   v=$(basename "$mig" | cut -c1-5)
   [ "$((10#$v))" -lt 8 ] && continue
   down=$(awk '/^-- \+goose Down/{d=1} d' "$mig")
-  if ! printf '%s\n' "$down" | grep -q "current_database() !~ '^(acube_test(_\[a-z0-9_\]+)?|acube_attack_baseline)\$'"; then
+  if ! grep -q "current_database() !~ '^(acube_test(_\[a-z0-9_\]+)?|acube_attack_baseline)\$'" <<< "$down"; then
     missing="$missing $v"
   fi
 done

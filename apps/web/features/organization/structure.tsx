@@ -3,11 +3,15 @@
 // grades IMP-145).
 // Lists come from the API; people with organization.structure.manage add and edit records.
 // Each edit sends the row's version as If-Match, so a change made meanwhile is refused.
+import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Building2, Pencil, Plus } from "lucide-react";
+import { BadgeCheck, CalendarDays, Layers, LayoutGrid, Pencil, Plus, Search } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { EmptyState, ErrorState, LoadingRows, StatusPill, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
+import { EmptyState, ErrorState, LoadingRows, StatusPill, buttonClass, cardClass, primaryClass, inputClass } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
+import { Busy } from "@/components/app/busy";
+import { toasts } from "@/components/app/toast";
+import { FilterMenu, type FilterValue } from "@/components/app/filter-menu";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import {
@@ -20,6 +24,7 @@ import {
   listDesignations,
   listGrades,
   setBranchHead,
+  setHeadOffice,
   updateBranch,
   updateDepartment,
   updateDesignation,
@@ -34,6 +39,7 @@ import { RecordEditor, optional, type FieldSpec, type Values } from "./record-ed
 import { FormDialog } from "@/components/app/kit";
 import { goToSignIn } from "@/components/app/use-load";
 import { PersonPicker } from "@/features/employees/person-picker";
+import { HeaderAction, useHeaderSlot } from "./header-slot";
 
 export type StructureTab = "branches" | "departments" | "designations" | "lists";
 
@@ -66,17 +72,22 @@ function initials(name: string) {
 }
 
 function Toolbar({ count, noun, canManage, onAdd }: { count: number; noun: string; canManage: boolean; onAdd: () => void }) {
+  const slot = useHeaderSlot();
+  const add = canManage && (
+    <button type="button" className={primaryClass} onClick={onAdd}>
+      <Plus aria-hidden="true" className="size-4" />
+      Add {noun}
+    </button>
+  );
+  // On the Organisation page the add action is the header's (Organisation.dc.html L2510; UX-B-025),
+  // and the count is the tab's chip, so the panel has no row of its own.
+  if (slot) return <HeaderAction>{add}</HeaderAction>;
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-[13px] text-ac-muted">
         {count} {count === 1 ? noun : noun.endsWith("h") ? `${noun}es` : `${noun}s`}
       </p>
-      {canManage && (
-        <button type="button" className={primaryClass} onClick={onAdd}>
-          <Plus aria-hidden="true" className="size-4" />
-          Add {noun}
-        </button>
-      )}
+      {add}
     </div>
   );
 }
@@ -92,8 +103,15 @@ function stateRulesWords(b: Branch): string {
  * (attendance.manage) the drawer's "Default shift". Without attendance rights the shifts are
  * not read, so the shift row and field stay hidden.
  */
-export function BranchesPanel({ api, canManage, canSetShift = false }: { api: ApiClient; canManage: boolean; canSetShift?: boolean }) {
-  const [state, reload] = useLoad(() => listBranches(api), [api]);
+/** canOpenHolidays: holidays.calendar.manage, for the footer's Holiday list link (UX-B-026). */
+export function BranchesPanel({ api, canManage, canSetShift = false, canOpenHolidays = false }: { api: ApiClient; canManage: boolean; canSetShift?: boolean; canOpenHolidays?: boolean }) {
+  const [state, reloadList] = useLoad(() => listBranches(api), [api]);
+  const slot = useHeaderSlot();
+  // A save also recounts the page header's tabs (UX-B-024).
+  const reload = () => {
+    reloadList();
+    slot?.changed();
+  };
   const [shiftList] = useLoad(() => listShifts(api), [api]);
   const shifts = shiftList.kind === "ok" ? shiftList.data.data : null;
   const shiftName = (id: string | null) => {
@@ -102,6 +120,18 @@ export function BranchesPanel({ api, canManage, canSetShift = false }: { api: Ap
   };
   const ed = useEditor<Branch>();
   const [fresh, setFresh] = useState<Record<string, Branch>>({});
+  const [moving, setMoving] = useState<string | null>(null);
+  // UX-B-026 (D-79): moving the head office changes two branches, so the list is read again.
+  async function makeHeadOffice(b: Branch) {
+    setMoving(b.id);
+    const r = await setHeadOffice(api, b.id, b.version);
+    setMoving(null);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") return void toasts.error({ title: "Couldn't change the head office", description: failMessage(r) });
+    toasts.success({ title: `${b.name} is the head office`, description: "The branch that was the head office no longer is." });
+    setFresh({});
+    reload();
+  }
   const [headOf, setHeadOf] = useState<Branch | null>(null);
   const fields: FieldSpec[] = [
     { name: "code", label: "Code", required: true, maxLength: 20, upper: true, createOnly: true, hint: "Up to 20 capital letters, digits, - or _. Cannot change later." },
@@ -141,17 +171,25 @@ export function BranchesPanel({ api, canManage, canSetShift = false }: { api: Ap
                   {initials(b.name)}
                 </span>
                 <div className="grid min-w-0 flex-1 gap-0.5">
-                  <h3 className="text-[15px] font-semibold break-words text-ac-fg">{b.name}</h3>
+                  {/* An h2: the page's h1 is the only heading above a branch card. */}
+                  <h2 className="text-[15px] font-semibold break-words text-ac-fg">{b.name}</h2>
                   <p className="text-[13px] break-words text-ac-muted">{[b.city, b.state].filter(Boolean).join(", ") || "No location"}</p>
                 </div>
+                {/* L1090: the "Head office" tag (D-79). */}
+                {b.headOffice && <span className="h-5 shrink-0 rounded-[4px] bg-ac-surface-2 px-[7px] text-[11px] leading-5 font-semibold text-ac-fg-2">Head office</span>}
                 <StatusPill status={b.status} />
               </div>
               {b.summary && (
                 // Z-51b (IMP-347; Organisation.dc.html): the card's figures.
-                <dl className="grid grid-cols-2 border-t border-ac-border text-center">
+                <dl className="grid grid-cols-3 border-t border-ac-border text-center">
                   <div className="flex flex-col-reverse gap-0.5 px-4 py-3">
                     <dt className="text-[12px] text-ac-muted">Active</dt>
                     <dd className="text-[18px] font-semibold text-ac-fg tabular-nums">{b.summary.activePeople}</dd>
+                  </div>
+                  {/* D-80 (5): the positions of the branch's open job openings. */}
+                  <div className="flex flex-col-reverse gap-0.5 border-l border-ac-border px-4 py-3">
+                    <dt className="text-[12px] text-ac-muted">Open roles</dt>
+                    <dd className="text-[18px] font-semibold text-ac-fg tabular-nums">{b.summary.openPositions}</dd>
                   </div>
                   <div className="flex flex-col-reverse gap-0.5 border-l border-ac-border px-4 py-3">
                     <dt className="text-[12px] text-ac-muted">Holidays</dt>
@@ -195,15 +233,40 @@ export function BranchesPanel({ api, canManage, canSetShift = false }: { api: Ap
                   </div>
                 )}
               </dl>
-              {canManage && (
-                <div className="flex flex-wrap justify-end gap-2 border-t border-ac-border px-4 py-3">
-                  <button type="button" className={buttonClass} aria-label={`Change head of ${b.name}`} onClick={() => setHeadOf(b)}>
-                    Change head
-                  </button>
-                  <button type="button" className={buttonClass} onClick={() => ed.change(b)}>
-                    <Pencil aria-hidden="true" className="size-4" />
-                    Edit branch <span className="sr-only">{b.name}</span>
-                  </button>
+              {/* The tinted footer (Organisation.dc.html L1083-1101): Holiday list on the left, 28px
+                  buttons on the right (UX-B-026). */}
+              {(canManage || canOpenHolidays) && (
+                <div className="mt-auto flex flex-wrap items-center gap-2 rounded-b-[10px] border-t border-ac-border bg-ac-surface-2 px-4 py-2.5">
+                  {canOpenHolidays && (
+                    <Link href="/organisation/holidays" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ac-link hover:underline">
+                      <CalendarDays aria-hidden="true" className="size-4" />
+                      Holiday list <span className="sr-only">{b.name}</span>
+                    </Link>
+                  )}
+                  {canManage && (
+                    <span className="ml-auto flex flex-wrap gap-2">
+                      {!b.headOffice && b.status === "active" && (
+                        <button
+                          type="button"
+                          className={cn(buttonClass, "h-7 px-2.5 text-[12px]")}
+                          disabled={moving !== null}
+                          onClick={() => void makeHeadOffice(b)}
+                        >
+                          {/* The visible words start the accessible name (WCAG 2.5.3), the branch after them. */}
+                          <Busy busy={moving === b.id} label="Changing…">
+                            Make head office<span className="sr-only">: {b.name}</span>
+                          </Busy>
+                        </button>
+                      )}
+                      <button type="button" className={cn(buttonClass, "h-7 px-2.5 text-[12px]")} aria-label={`Change head of ${b.name}`} onClick={() => setHeadOf(b)}>
+                        Change head
+                      </button>
+                      <button type="button" className={cn(buttonClass, "h-7 px-2.5 text-[12px]")} onClick={() => ed.change(b)}>
+                        <Pencil aria-hidden="true" className="size-3.5" />
+                        Edit branch <span className="sr-only">{b.name}</span>
+                      </button>
+                    </span>
+                  )}
                 </div>
               )}
             </li>
@@ -269,7 +332,13 @@ export function BranchesPanel({ api, canManage, canSetShift = false }: { api: Ap
 }
 
 export function DepartmentsPanel({ api, canManage }: { api: ApiClient; canManage: boolean }) {
-  const [state, reload] = useLoad(() => listDepartments(api), [api]);
+  const [state, reloadList] = useLoad(() => listDepartments(api), [api]);
+  const slot = useHeaderSlot();
+  // A save also recounts the page header's tabs (UX-B-024).
+  const reload = () => {
+    reloadList();
+    slot?.changed();
+  };
   const ed = useEditor<Department>();
   const names = useMemo(() => new Map(state.kind === "ok" ? state.data.map((d) => [d.id, d.name]) : []), [state]);
   if (state.kind === "loading") return <LoadingRows label="Loading departments" />;
@@ -295,6 +364,11 @@ export function DepartmentsPanel({ api, canManage }: { api: ApiClient; canManage
     const kb = (b.parentDepartmentId ? `${names.get(b.parentDepartmentId) ?? ""}\u0001` : "") + b.name;
     return ka.localeCompare(kb);
   });
+  // Headcount (Organisation.dc.html L2520-2524; UX-B-027): the list gives each department's people
+  // only to someone who may read the directory, so the column is there only when it does. The
+  // meter is the design's: each figure against the largest in the list.
+  const counted = state.data.some((d) => d.headcount !== undefined);
+  const largest = Math.max(0, ...state.data.map((d) => d.headcount ?? 0));
   return (
     <div className="grid gap-4">
       <Toolbar count={state.data.length} noun="department" canManage={canManage} onAdd={ed.add} />
@@ -303,11 +377,18 @@ export function DepartmentsPanel({ api, canManage }: { api: ApiClient; canManage
       ) : (
         <RecordTable
           caption="Departments"
-          headings={["Department", "Part of", "Status"]}
+          groupLabel="Part of"
+          headings={["Department", "Part of", ...(counted ? ["Headcount"] : []), "Status"]}
+          note={counted ? "Headcount is the people whose position today is in the department itself; sub-departments are counted on their own rows." : undefined}
           rows={ordered.map((d) => ({
             id: d.id,
             name: d.name,
-            cells: [d.parentDepartmentId ? (names.get(d.parentDepartmentId) ?? "Unknown") : "Top level", <StatusPill key="s" status={d.status} />],
+            cells: [
+              d.parentDepartmentId ? (names.get(d.parentDepartmentId) ?? "Unknown") : "Top level",
+              ...(counted ? [d.headcount === undefined ? "—" : <HeadcountMeter key="h" people={d.headcount} largest={largest} />] : []),
+              <StatusPill key="s" status={d.status} />,
+            ],
+            group: d.parentDepartmentId ? { value: d.parentDepartmentId, label: names.get(d.parentDepartmentId) ?? "Unknown" } : { value: "", label: "Top level" },
             onEdit: canManage ? () => ed.change(d) : undefined,
           }))}
         />
@@ -336,12 +417,34 @@ export function DepartmentsPanel({ api, canManage }: { api: ApiClient; canManage
   );
 }
 
+/** The design's meter cell (Organisation.dc.html `C.meter`, `.tmeter`): the figure in words over a
+ * 5px bar, filled to its share of the largest figure in the list. The bar repeats the figure, so
+ * it is hidden from screen readers. The design's "% of company" is left out: the list gives no
+ * company total. */
+function HeadcountMeter({ people, largest }: { people: number; largest: number }) {
+  const pct = largest > 0 ? Math.round((people / largest) * 100) : 0;
+  return (
+    <span className="block max-w-[220px] min-w-[120px]">
+      <span className="block text-[13px] font-semibold text-ac-fg tabular-nums">{plural(people, "person", "people")}</span>
+      <span aria-hidden="true" className="mt-1.5 block h-[5px] overflow-hidden rounded-[3px] bg-ac-surface-2">
+        <span className="block h-full rounded-[3px] bg-(--ac-c2)" style={{ width: `${pct}%` }} />
+      </span>
+    </span>
+  );
+}
+
 const gradeLabel = (g: Pick<Grade, "code" | "name">) => `${g.code} ${g.name}`;
 
 type Linked = { api: ApiClient; canManage: boolean; /** Bumped when the other panel saves. */ refresh?: number; onChanged?: () => void };
 
 export function DesignationsPanel({ api, canManage, refresh = 0, onChanged }: Linked) {
-  const [state, reload] = useLoad(() => listDesignations(api), [api, refresh]);
+  const [state, reloadList] = useLoad(() => listDesignations(api), [api, refresh]);
+  const slot = useHeaderSlot();
+  // A save also recounts the page header's tabs (UX-B-024).
+  const reload = () => {
+    reloadList();
+    slot?.changed();
+  };
   // IMP-145: each designation's grade. Without the grades (an older answer or a refusal) the
   // designations still show, without the grade column.
   const [grades] = useLoad(() => listGrades(api), [api, refresh]);
@@ -374,6 +477,7 @@ export function DesignationsPanel({ api, canManage, refresh = 0, onChanged }: Li
       ) : (
         <RecordTable
           caption="Designations"
+          groupLabel="Grade"
           headings={gradeList ? ["Designation", "Grade", "Status"] : ["Designation", "Status"]}
           rows={[...state.data]
             .sort((a, b) => a.name.localeCompare(b.name))
@@ -384,6 +488,7 @@ export function DesignationsPanel({ api, canManage, refresh = 0, onChanged }: Li
                 id: d.id,
                 name: d.name,
                 cells: [...(gradeList ? [grade] : []), <StatusPill key="s" status={d.status} />],
+                group: gradeList ? { value: d.gradeId ?? "", label: grade } : undefined,
                 onEdit: canManage ? () => ed.change(d) : undefined,
               };
             })}
@@ -507,40 +612,100 @@ export function GradesPanel({ api, canManage, refresh = 0, onChanged }: Linked) 
   );
 }
 
+// The shared table's look (Organisation.dc.html L2457-2460; UX-B-027): the 11px/600 uppercase header
+// row on surface-2, a 30px lead tile per row (a grid for departments, a badge for designations and
+// grades, not the branch building), and 28px Edit buttons.
+const recordTh = "bg-ac-surface-2 px-4 py-[9px] text-[11px] font-semibold tracking-[.06em] text-ac-muted uppercase";
+const LEADS = { departments: LayoutGrid, designations: BadgeCheck, grades: Layers } as const;
+
 function RecordTable({
   caption,
   headings,
   rows,
+  groupLabel,
+  note,
 }: {
-  caption: string;
+  caption: "Departments" | "Designations" | "Grades";
+  /** A line under the table that says what a column holds. */
+  note?: string;
   headings: string[];
-  rows: { id: string; name: string; editLabel?: string; cells: React.ReactNode[]; onEdit?: () => void }[];
+  rows: { id: string; name: string; editLabel?: string; cells: React.ReactNode[]; onEdit?: () => void; group?: { value: string; label: string } }[];
+  /** The Filter menu's field for the rows' group ("Part of", "Grade"; Organisation.dc.html Group filter). */
+  groupLabel?: string;
 }) {
+  // The export's table toolbar (Organisation.dc.html L2457-2460; UX-B-027): a search by name and,
+  // where the rows have a group, a Filter menu by it. Both work on the list already loaded.
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<FilterValue>({});
+  const groups = new Map<string, { value: string; label: string; count: number }>();
+  for (const r of rows) {
+    if (!r.group) continue;
+    const g = groups.get(r.group.value) ?? { ...r.group, count: 0 };
+    g.count += 1;
+    groups.set(r.group.value, g);
+  }
+  const picked = filter.group ?? [];
+  const needle = q.trim().toLowerCase();
+  const shown = rows.filter((r) => (!needle || r.name.toLowerCase().includes(needle)) && (picked.length === 0 || (r.group && picked.includes(r.group.value))));
+  const noun = caption.slice(0, -1).toLowerCase();
   const editable = rows.some((r) => r.onEdit);
+  const Lead = LEADS[caption.toLowerCase() as keyof typeof LEADS];
   return (
-    <div className={cn(cardClass, "overflow-x-auto")}>
+    <div className={cn(cardClass, "min-w-0")}>
+      <div className="flex flex-wrap items-center gap-2 border-b border-ac-border px-4 py-3">
+        <div className="relative w-[250px] max-sm:w-full">
+          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ac-muted" />
+          <input
+            type="search"
+            aria-label={`Search ${caption.toLowerCase()}`}
+            placeholder={`Search ${caption.toLowerCase()}`}
+            value={q}
+            maxLength={100}
+            onChange={(e) => setQ(e.target.value)}
+            className={cn(inputClass, "h-8 pl-8 text-[13px]")}
+          />
+        </div>
+        {groupLabel && groups.size > 1 && (
+          <FilterMenu
+            fields={[{ id: "group", label: groupLabel, icon: Layers, options: [...groups.values()].sort((x, y) => x.label.localeCompare(y.label)) }]}
+            value={filter}
+            onChange={setFilter}
+          />
+        )}
+      </div>
+      <div className="overflow-x-auto">
       <table className="w-full min-w-[480px] border-collapse text-left text-[13px]">
         <caption className="sr-only">{caption}</caption>
         <thead>
-          <tr className="border-b border-ac-border text-[12px] text-ac-muted">
+          <tr className="border-b border-ac-border">
             {headings.map((h) => (
-              <th key={h} scope="col" className="px-4 py-2.5 font-medium">
+              <th key={h} scope="col" className={recordTh}>
                 {h}
               </th>
             ))}
             {editable && (
-              <th scope="col" className="px-4 py-2.5">
+              <th scope="col" className={recordTh}>
                 <span className="sr-only">Actions</span>
               </th>
             )}
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => (
+          {shown.length === 0 && (
+            <tr>
+              <td colSpan={headings.length + (editable ? 1 : 0)} className="px-4 py-8 text-center">
+                <p className="text-[13px] font-semibold text-ac-fg">{`No ${noun} matches`}</p>
+                <p className="mt-1 text-[12px] text-ac-muted">Try another name or filter.</p>
+              </td>
+            </tr>
+          )}
+          {shown.map((r) => (
             <tr key={r.id} className="border-b border-ac-border last:border-0">
               <th scope="row" className="px-4 py-3 font-semibold text-ac-fg">
-                <span className="flex items-center gap-2">
-                  <Building2 aria-hidden="true" className="size-4 shrink-0 text-ac-muted" />
+                <span className="flex items-center gap-2.5">
+                  <span aria-hidden="true" className="grid size-[30px] shrink-0 place-items-center rounded-lg bg-ac-primary-soft text-ac-primary-soft-fg">
+                    <Lead className="size-4" />
+                  </span>
                   {r.name}
                 </span>
               </th>
@@ -552,8 +717,8 @@ function RecordTable({
               {editable && (
                 <td className="px-4 py-2 text-right">
                   {r.onEdit && (
-                    <button type="button" className={buttonClass} onClick={r.onEdit} aria-label={r.editLabel ?? `Edit ${r.name}`}>
-                      <Pencil aria-hidden="true" className="size-4" />
+                    <button type="button" className={cn(buttonClass, "h-7 px-2.5 text-[12px]")} onClick={r.onEdit} aria-label={r.editLabel ?? `Edit ${r.name}`}>
+                      <Pencil aria-hidden="true" className="size-3.5" />
                       Edit
                     </button>
                   )}
@@ -563,6 +728,13 @@ function RecordTable({
           ))}
         </tbody>
       </table>
+      </div>
+      {note && <p className="border-t border-ac-border px-4 py-2.5 text-[12px] text-ac-muted">{note}</p>}
+      {/* The footer (UX-B-009): how many of the whole list are shown. The list is not paged, so
+          there is no previous or next. */}
+      <p aria-live="polite" className="border-t border-ac-border px-4 py-2.5 text-[12px] text-ac-muted tabular-nums">
+        {`Showing ${shown.length} of ${rows.length} ${caption.toLowerCase()}`}
+      </p>
     </div>
   );
 }

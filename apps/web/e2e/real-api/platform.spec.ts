@@ -79,8 +79,10 @@ test("a platform admin signs in, creates a company, suspends and reactivates it"
   await form.getByRole("button", { name: "Add company" }).click();
   // Creating a company sets up its roles and settings: on a loaded machine it can take longer than
   // the 5-second default (IMP-184 saw "Adding…" still shown), so wait as the other journeys do.
-  await expect(main.getByRole("status")).toContainText(`${name} created`, { timeout: 15_000 });
-  await expect(main.getByRole("status")).not.toContainText("deepa");
+  // Outcomes are toasts (D-68), outside the page's main region.
+  const created = page.getByRole("status", { name: `${name} created` });
+  await expect(created).toContainText("invitation is emailed", { timeout: 15_000 });
+  await expect(created).not.toContainText("deepa");
 
   // Suspend it with a reason, then reactivate it.
   await main.getByRole("searchbox", { name: "Search companies" }).fill(tag === "One" ? "northstar-labs-one" : "northstar-labs-two");
@@ -91,20 +93,55 @@ test("a platform admin signs in, creates a company, suspends and reactivates it"
   const confirm = page.getByRole("dialog", { name: `Suspend ${name}?` });
   await confirm.getByLabel("Reason").fill("Owner asked to pause the account");
   await confirm.getByRole("button", { name: "Suspend company" }).click();
-  await expect(main.getByRole("status")).toContainText(`${name} suspended`, { timeout: 15_000 });
+  await expect(page.getByRole("status", { name: `${name} suspended` })).toContainText("Nobody can sign in", { timeout: 15_000 });
 
   await main.getByRole("button", { name: `Open ${name}` }).click();
   await page.getByRole("dialog", { name }).getByRole("button", { name: "Reactivate company" }).click();
   const back = page.getByRole("dialog", { name: `Reactivate ${name}?` });
   await back.getByLabel("Reason").fill("Owner confirmed");
   await back.getByRole("button", { name: "Reactivate company" }).click();
-  await expect(main.getByRole("status")).toContainText(`${name} reactivated`, { timeout: 15_000 });
+  await expect(page.getByRole("status", { name: `${name} reactivated` })).toContainText("People can sign in again", { timeout: 15_000 });
 
   // The audit log has the three actions, naming the company.
   await page.getByRole("navigation", { name: "Platform" }).getByRole("link", { name: "Audit log" }).click();
   const log = main.getByRole("table", { name: "Platform audit log" });
   for (const action of ["Company created", "Company suspended", "Company reactivated"])
     await expect(log.getByRole("row").filter({ hasText: action }).filter({ hasText: name }).first()).toBeVisible();
+
+  // D-86 (IMP-415): a demo company is filled with data, and a demo user signs in with the password
+  // typed. Once is enough: the load is the same at every size.
+  if (!mobile) {
+    test.setTimeout(240_000);
+    const demoPassword = "Sample-Password-2026";
+    await page.getByRole("navigation", { name: "Platform" }).getByRole("link", { name: "Companies" }).click();
+    await main.getByRole("button", { name: "Add company" }).first().click();
+    await form.getByLabel("Company name").fill("Sahyadri Demo");
+    await form.getByLabel("Employee ID prefix").fill("SHY");
+    await form.getByLabel("First administrator's name").fill("Deepa Nair");
+    await form.getByLabel("First administrator's email").fill("deepa@sahyadri.example");
+    await form.getByRole("checkbox", { name: "Demo company" }).check();
+    await form.getByRole("button", { name: "Add company" }).click();
+    await expect(page.getByRole("status", { name: "Sahyadri Demo created" })).toBeVisible({ timeout: 15_000 });
+    await main.getByRole("button", { name: "Open Sahyadri Demo" }).click();
+    const panel = page.getByRole("dialog", { name: "Sahyadri Demo" }).getByRole("region", { name: "Demo data" });
+    await panel.getByRole("button", { name: "Load demo data" }).click();
+    await panel.getByLabel("Password for the demo users").fill(demoPassword);
+    await panel.getByRole("button", { name: "Start loading" }).click();
+    await expect(panel.getByRole("progressbar", { name: "Demo data" })).toBeVisible({ timeout: 15_000 });
+    await expect(panel).toContainText("The demo data is loaded", { timeout: 150_000 });
+    const esha = panel.getByRole("listitem").filter({ hasText: "Esha" });
+    await expect(esha).toContainText("Employee");
+    const email = (await esha.innerText()).match(/\S+@\S+/)![0];
+    const own = await page.context().browser()!.newContext({ baseURL: info.project.use.baseURL });
+    const theirs = await own.newPage();
+    await theirs.goto("/sign-in");
+    await theirs.getByLabel(/email/i).first().fill(email);
+    await theirs.getByLabel("Password", { exact: true }).fill(demoPassword);
+    await theirs.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(theirs.getByRole("heading", { level: 1 })).toContainText("Esha", { timeout: 20_000 });
+    await own.close();
+    await page.keyboard.press("Escape");
+  }
 
   // Sign out: the zone is closed again.
   await page.getByRole("button", { name: /session and sign-out/ }).click();

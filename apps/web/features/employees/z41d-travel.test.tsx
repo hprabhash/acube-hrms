@@ -54,7 +54,7 @@ describe("Passport and visas (Z-41d)", () => {
     const put = calls.find((c) => c.method === "PUT");
     expect(put?.headers.get("If-Match")).toBe('"0"');
     expect(put?.body).toEqual({ number: "T4829173", nameOnPassport: "Asha A", placeOfIssue: "Chennai", issuedOn: "2019-06-18", expiresOn: "2029-06-17", ecrStatus: "ecnr", documentId: null });
-    expect((await screen.findByRole("status")).textContent).toBe("Passport saved. HR verifies it.");
+    expect((await screen.findByRole("status", { name: "Passport saved" })).textContent).toContain("Passport saved. HR verifies it.");
     expect(await screen.findByText("••••9173")).toBeTruthy();
   });
 

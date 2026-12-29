@@ -252,6 +252,36 @@ describe("HrOnboarding", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it("puts the tabs in the header card and gives the KPIs the design's icon chips (UX-E-300, 301, 303)", async () => {
+    show(fake().api);
+    const card = screen.getByRole("heading", { level: 1, name: "Onboarding" }).closest(".rounded-\\[14px\\]")!;
+    expect(within(card as HTMLElement).getByRole("tablist", { name: "Sections" })).toBeTruthy();
+    // "New joiner's view" carries `user` (L2104).
+    expect(screen.getByRole("tab", { name: "New joiner's view" }).querySelector("svg.lucide-user")).toBeTruthy();
+    const kpis = await screen.findByRole("region", { name: "Onboarding at a glance" });
+    expect([...kpis.querySelectorAll("svg")].map((s) => s.getAttribute("class")?.match(/lucide-([a-z-]+)/)?.[1])).toEqual([
+      "chart-line",
+      "clock",
+      "chart-line",
+      // The app's one success icon, CircleCheck (UX-F-033), for the export's circle-check-big.
+      "circle-check",
+    ]);
+  });
+
+  it("browses records with Previous and Next cards that name the neighbours (UX-E-306)", async () => {
+    show(fake().api);
+    await userEvent.click(within(await screen.findByRole("region", { name: "Joining calendar" })).getByRole("button", { name: "Aditi Kulkarni" }));
+    const sheet = await screen.findByRole("dialog", { name: "Aditi Kulkarni" });
+    const nav = within(sheet).getByRole("navigation", { name: "Browse records" });
+    const prev = within(nav).getByRole("button", { name: "Previous Start of list" }) as HTMLButtonElement;
+    expect(prev.disabled).toBe(true);
+    expect(within(prev).getByText("Start of list")).toBeTruthy();
+    await userEvent.click(within(nav).getByRole("button", { name: "Next Rahul Menon" }));
+    const next = await screen.findByRole("dialog", { name: "Rahul Menon" });
+    expect(within(next).getByRole("button", { name: "Previous Aditi Kulkarni" })).toBeTruthy();
+    expect(within(next).getByRole("button", { name: "Next Karan Shah" })).toBeTruthy();
+  });
+
   it("loads, fails with a retry, and has a word for every empty part", async () => {
     let fail = true;
     const { api } = fake((c) => (fail && c.url === "/hr/onboarding" ? [500, { status: 500 }] : undefined));
@@ -429,22 +459,22 @@ describe("HrOnboarding", () => {
 
     // Mark done swaps to Undo in the same row.
     await userEvent.click(await within(sheet).findByRole("button", { name: "Mark done: Release letter from previous employer" }));
-    expect(await within(sheet).findByRole("status", { name: "Release letter from previous employer done" })).toBeTruthy();
+    expect(await screen.findByRole("status", { name: "Release letter from previous employer done" })).toBeTruthy();
     expect(document.activeElement).toBe(within(sheet).getByRole("button", { name: "Undo Release letter from previous employer" }));
 
     // Undo swaps back to Mark done.
     await userEvent.click(within(sheet).getByRole("button", { name: "Undo Proof of age" }));
-    expect(await within(sheet).findByRole("status", { name: "Proof of age marked not done" })).toBeTruthy();
+    expect(await screen.findByRole("status", { name: "Proof of age marked not done" })).toBeTruthy();
     expect(document.activeElement).toBe(within(sheet).getByRole("button", { name: "Mark done: Proof of age" }));
 
     // Send reminder stays where it was.
     await userEvent.click(within(sheet).getByRole("button", { name: "Send reminder" }));
-    expect((await within(sheet).findByRole("status", { name: "Reminder recorded for Rahul" })).textContent).toContain("nothing is emailed to their personal address yet");
+    expect((await screen.findByRole("status", { name: "Reminder recorded for Rahul" })).textContent).toContain("nothing is emailed to their personal address yet");
     expect(document.activeElement).toBe(within(sheet).getByRole("button", { name: "Send reminder" }));
 
     // A move that is not the last keeps focus on "Move to next stage".
     await userEvent.click(within(sheet).getByRole("button", { name: "Move to next stage" }));
-    expect(await within(sheet).findByRole("status", { name: "Rahul Menon moved to IT setup" })).toBeTruthy();
+    expect(await screen.findByRole("status", { name: "Rahul Menon moved to IT setup" })).toBeTruthy();
     expect(document.activeElement).toBe(within(sheet).getByRole("button", { name: "Move to next stage" }));
   });
 
@@ -460,7 +490,7 @@ describe("HrOnboarding", () => {
     await userEvent.click(within(await screen.findByRole("region", { name: "Pipeline" })).getByRole("button", { name: "Rahul Menon" }));
     const sheet = await screen.findByRole("dialog", { name: "Rahul Menon" });
     await userEvent.click(await within(sheet).findByRole("button", { name: "Verify Proof of age" }));
-    expect(await within(sheet).findByRole("status", { name: "Proof of age verified" })).toBeTruthy();
+    expect(await screen.findByRole("status", { name: "Proof of age verified" })).toBeTruthy();
     const row = within(sheet).getByRole("listitem", { name: "Proof of age" });
     expect(within(row).queryByRole("button")).toBeNull();
     expect(document.activeElement).toBe(row);
@@ -478,7 +508,7 @@ describe("HrOnboarding", () => {
     await userEvent.click(within(await screen.findByRole("region", { name: "Pipeline" })).getByRole("button", { name: "Aditi Kulkarni" }));
     const sheet = await screen.findByRole("dialog", { name: "Aditi Kulkarni" });
     await userEvent.click(await within(sheet).findByRole("button", { name: "Move to next stage" }));
-    expect(await within(sheet).findByRole("status", { name: "Aditi Kulkarni moved to Joined" })).toBeTruthy();
+    expect(await screen.findByRole("status", { name: "Aditi Kulkarni moved to Joined" })).toBeTruthy();
     expect(document.activeElement).toBe(within(sheet).getByRole("link", { name: "Open profile" }));
   });
 
@@ -647,5 +677,30 @@ describe("HrOnboarding", () => {
     expect(within(people).getByText("Priya Venkatesh")).toBeTruthy();
     expect(within(screen.getByRole("region", { name: "Day one" })).getByText("Reception")).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("shows no checklist of the joiner it moved away from while the chosen one loads", async () => {
+    // The preview stays mounted when another joiner is picked, and a load keeps its last answer
+    // until the new one arrives: Aditi's checklist must not stay up under Rahul's name.
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    const base = fake();
+    const { api, calls } = routedApi(async (c) => {
+      if (c.method === "GET" && c.url === "/hr/onboarding/o-rahul") await held;
+      const r = await base.api.GET(c.url as never, {} as never);
+      return [r.response.status, r.data ?? r.error] as Reply;
+    });
+    show(api);
+    await screen.findByRole("region", { name: "Joining calendar" });
+    await userEvent.click(screen.getByRole("tab", { name: "New joiner's view" }));
+    expect(await screen.findByRole("region", { name: "Aditi Kulkarni's checklist" })).toBeTruthy();
+    await userEvent.selectOptions(screen.getByLabelText("Joiner"), "o-rahul");
+    await waitFor(() => expect(calls.some((c) => c.url === "/hr/onboarding/o-rahul")).toBe(true));
+    expect(screen.getByText(/^What Rahul sees/)).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Aditi Kulkarni's checklist" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Your people" })).toBeNull();
+    expect(screen.getByRole("status", { name: "Loading the preview" })).toBeTruthy();
+    release();
+    expect(await screen.findByRole("region", { name: "Rahul Menon's checklist" })).toBeTruthy();
   });
 });

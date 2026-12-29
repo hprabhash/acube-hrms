@@ -13,8 +13,9 @@
 // company's own Privacy and Acceptable use texts.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { useTheme } from "next-themes";
+import { IconTip } from "@/components/app/kit";
 import {
   ChevronRight,
   CircleCheck,
@@ -166,7 +167,9 @@ function Header({ route }: { route: Route }) {
   return (
     <header className="v2-head">
       <Link href="/sign-in" aria-label="ACUBE home" className="flex rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a static SVG brand mark, which next/image does not optimise */}
         <img src="/brand/logo-light.svg" alt="" width={119} height={36} className="block h-9 w-auto dark:hidden" />
+        {/* eslint-disable-next-line @next/next/no-img-element -- a static SVG brand mark, which next/image does not optimise */}
         <img src="/brand/logo-dark.svg" alt="" width={119} height={36} className="hidden h-9 w-auto dark:block" />
       </Link>
       <nav aria-label="Utilities">
@@ -185,20 +188,27 @@ function Header({ route }: { route: Route }) {
   );
 }
 
+// "In the browser" never changes once true, so there is nothing to subscribe to.
+const noChange = () => () => {};
+
 /** The design's sliding theme switch. Before hydration the theme is unknown, so neither button claims to be pressed. */
 function ThemeSwitch() {
   const { resolvedTheme, setTheme } = useTheme();
-  const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
+  // False on the server and while hydrating, then true.
+  const ready = useSyncExternalStore(noChange, () => true, () => false);
   const dark = ready && resolvedTheme === "dark";
   return (
     <div className="v2-theme" role="group" aria-label="Theme" data-pos={dark ? "1" : "0"}>
-      <button type="button" aria-pressed={ready && !dark} aria-label="Light theme" onClick={() => setTheme("light")}>
-        <Sun size={15} strokeWidth={1.75} aria-hidden="true" />
-      </button>
-      <button type="button" aria-pressed={dark} aria-label="Dark theme" onClick={() => setTheme("dark")}>
-        <Moon size={15} strokeWidth={1.75} aria-hidden="true" />
-      </button>
+      <IconTip tip="Light theme">
+        <button type="button" aria-pressed={ready && !dark} aria-label="Light theme" onClick={() => setTheme("light")}>
+          <Sun size={15} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+      </IconTip>
+      <IconTip tip="Dark theme">
+        <button type="button" aria-pressed={dark} aria-label="Dark theme" onClick={() => setTheme("dark")}>
+          <Moon size={15} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+      </IconTip>
     </div>
   );
 }

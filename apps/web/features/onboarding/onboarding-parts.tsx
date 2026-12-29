@@ -6,7 +6,7 @@
 // (L1185) and "Day one" (L1186). The joiner ticks their own items; HR's preview shows the same
 // card without ticking.
 import { useId, type ReactNode } from "react";
-import { Check } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { avatarColour, initials } from "@/components/shell/account-menu";
 import { cn } from "@/lib/utils";
 import type { AgendaEntry, Contact, Group, Item, Owner } from "./onboarding-client";
@@ -34,11 +34,66 @@ export function TonePill({ tone, children, className }: { tone: Tone; children: 
   return <span className={cn("inline-flex h-[22px] shrink-0 items-center rounded-full px-[9px] text-[11.5px] font-semibold whitespace-nowrap", SOFT[tone], className)}>{children}</span>;
 }
 
+/** The record sheet's status badge (Onboarding L1267, Exits L1503): 20px, a 6px radius, bordered
+ * in its own tone. */
+export function SheetBadge({ tone, children }: { tone: Tone; children: ReactNode }) {
+  return (
+    <span className={cn("inline-flex h-5 shrink-0 items-center rounded-[6px] border border-current/25 px-[7px] text-[11px] leading-[18px] font-semibold whitespace-nowrap", SOFT[tone])}>
+      {children}
+    </span>
+  );
+}
+
+/** A chip in the sheet's meta line (Onboarding L1269, Exits L1505): 18px, a 5px radius, bordered. */
+export function SheetChip({ children }: { children: ReactNode }) {
+  return (
+    <span className="inline-flex h-[18px] items-center rounded-[5px] border border-ac-border bg-ac-surface-2 px-1.5 text-[11px] leading-4 text-ac-fg-2 tabular-nums">
+      {children}
+    </span>
+  );
+}
+
+/** Where a sheet sits in the list it was opened from, with its neighbours' names. */
+export type SheetPosition = { index: number; total: number; prev?: string; next?: string };
+
+/**
+ * `.shnav` (Onboarding L1407-1410, CSS L250-255): Previous and Next as two cards carrying the
+ * neighbours' names, "Start of list" and "End of list" at the ends. Alt+Up and Alt+Down still move
+ * (the sheets' key handlers). A card's name is its own two lines, so what is read out is what is
+ * seen (WCAG 2.5.3, found by the browser suite); the space between them is for that name.
+ */
+export function SheetNav({ position, onMove }: { position: SheetPosition; onMove: (by: -1 | 1) => void }) {
+  const atStart = position.index <= 0;
+  const atEnd = position.index >= position.total - 1;
+  const card =
+    "flex h-[46px] min-w-0 items-center gap-2 rounded-[10px] border border-ac-border bg-ac-card px-2.5 text-left text-ac-fg-2 outline-none transition-colors duration-(--duration-fast) hover:enabled:border-ac-border-strong hover:enabled:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:opacity-50";
+  const prev = atStart ? "Start of list" : (position.prev ?? "");
+  const next = atEnd ? "End of list" : (position.next ?? "");
+  return (
+    <nav aria-label="Browse records" className="grid flex-none grid-cols-2 gap-2 border-t border-ac-border bg-ac-surface-2 px-3 py-2.5">
+      <button type="button" className={card} disabled={atStart} onClick={() => onMove(-1)}>
+        <ChevronLeft aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+        <span className="min-w-0">
+          <span className="block text-[11px] leading-[14px] text-ac-muted">Previous</span>{" "}
+          <span className="block truncate text-[13px] leading-[18px] font-semibold text-ac-fg">{prev}</span>
+        </span>
+      </button>
+      <button type="button" className={cn(card, "justify-end text-right")} disabled={atEnd} onClick={() => onMove(1)}>
+        <span className="min-w-0">
+          <span className="block text-[11px] leading-[14px] text-ac-muted">Next</span>{" "}
+          <span className="block truncate text-[13px] leading-[18px] font-semibold text-ac-fg">{next}</span>
+        </span>
+        <ChevronRight aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+      </button>
+    </nav>
+  );
+}
+
 /** `.ob-bar` (L712-713): a 5px bar filled to a share; decorative, the figure is written beside it. */
 export function Bar({ percent, fill }: { percent: number; fill: string }) {
   return (
     <span aria-hidden="true" className="block h-[5px] overflow-hidden rounded-[3px] bg-ac-surface-2">
-      <span className={cn("block h-full rounded-[3px]", fill)} style={{ width: `${Math.max(0, Math.min(100, percent))}%` }} />
+      <span className={cn("transition-[width] duration-(--duration-slow) ease-(--ease-out) block h-full rounded-[3px]", fill)} style={{ width: `${Math.max(0, Math.min(100, percent))}%` }} />
     </span>
   );
 }
@@ -91,7 +146,7 @@ export function Ring({ percent }: { percent: number }) {
         cy="36"
         r={R}
         transform="rotate(-90 36 36)"
-        className="fill-none stroke-ac-success transition-[stroke-dasharray] duration-[400ms] ease-out motion-reduce:transition-none"
+        className="fill-none stroke-ac-success transition-[stroke-dasharray] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none"
         strokeWidth="7"
         strokeLinecap="round"
         strokeDasharray={`${((CIRCLE * percent) / 100).toFixed(1)} ${CIRCLE.toFixed(1)}`}
@@ -169,7 +224,7 @@ export function ChecklistCard({
 const done = (it: Item) => it.state !== "pending";
 const rowClass = (on: boolean) =>
   cn(
-    "flex w-full items-center gap-3 rounded-[10px] border border-ac-border px-3.5 py-3 text-left text-[13px] text-ac-fg transition-[border-color,background-color] duration-150 motion-reduce:transition-none",
+    "flex w-full items-center gap-3 rounded-[10px] border border-ac-border px-3.5 py-3 text-left text-[13px] text-ac-fg transition-[border-color,background-color] duration-(--duration-fast) motion-reduce:transition-none",
     on ? "bg-ac-surface-2" : "bg-ac-card",
   );
 
@@ -178,7 +233,7 @@ function Box({ on }: { on: boolean }) {
     <span
       aria-hidden="true"
       className={cn(
-        "grid size-5 shrink-0 place-items-center rounded-md border-[1.5px] text-white transition-[background-color,border-color] duration-150 motion-reduce:transition-none",
+        "grid size-5 shrink-0 place-items-center rounded-md border-[1.5px] text-white transition-[background-color,border-color] duration-(--duration-fast) motion-reduce:transition-none",
         on ? "border-ac-success bg-ac-success" : "border-ac-border-strong",
       )}
     >

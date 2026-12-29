@@ -1,11 +1,14 @@
 // Leave policy (06-03; LVE-007; IMP-155): leave types, weekly offs and everyone's requests, and on
 // the Policy tab the leave policy's values and the year's close (owner decisions 2026-12-16).
+import Link from "next/link";
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageHeader, PageMain, TabLinks } from "@/components/app/kit";
 import { LeavePolicyScreen, LeavePolicySettingsScreen } from "@/features/leave/screens";
 import { businessDate, pageSession } from "@/lib/page-access";
 import { LEAVE_POLICY_TABS } from "@/features/leave/leave-policy-tabs";
+import { Upload } from "lucide-react";
+import { buttonClass } from "@/components/app/classes";
 
 export const metadata: Metadata = { title: "Leave policy" };
 
@@ -19,20 +22,20 @@ export default async function LeavePolicyPage({ searchParams }: { searchParams: 
       <AppHeader title="Leave policy" />
       <PageMain>
         <PageHeader
+          actions={
+            allowed && can("leave.manage") ? (
+              <Link href="/hr/leave/import" className={buttonClass}>
+                <Upload aria-hidden="true" className="size-4" />
+                Import opening balances
+              </Link>
+            ) : undefined
+          }
           title="Leave policy"
           description="The company's leave types, weekly offs and leave policy, and everyone's requests. These are company settings, provisional until the CA or legal adviser confirms them."
+          tabs={allowed ? <TabLinks label="Leave policy sections" tabs={LEAVE_POLICY_TABS} current={tab} /> : undefined}
         />
         {allowed ? (
           <>
-            {/* Z-43d (IMP-355): opening balances from a CSV file, for those who adjust balances. */}
-            {can("leave.manage") && (
-              <p className="text-[13px]">
-                <a href="/hr/leave/import" className="text-ac-link hover:underline">
-                  Import opening balances
-                </a>
-              </p>
-            )}
-            <TabLinks label="Leave policy sections" tabs={LEAVE_POLICY_TABS} current={tab} />
             {tab === "policy" ? (
               <LeavePolicySettingsScreen
                 csrfToken={session.csrfToken}

@@ -103,3 +103,7 @@ func (e *Env) UploadFor(s Session, purpose, name, contentType string, body []byt
 	}
 	return t.File.ID
 }
+
+// PDFText is a PDF the API made with its drawn text written back as literal strings, "(Net pay) Tj":
+// the text is drawn as glyphs of the embedded Inter (UX-D-011), so the file itself holds glyph numbers.
+func PDFText(b []byte) string { return pdf.PlainText(b) }

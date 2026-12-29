@@ -10,6 +10,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -33,13 +34,18 @@ func readRecordSettings(ctx context.Context, tx db.Tx) (api.EmployeeRecordSettin
 	var from *time.Time
 	// The source and date are the latest version's (IMP-152), else the area's default; the company
 	// filter is explicit as well as row-level security's.
-	err := tx.QueryRow(ctx, `SELECT s.certification_reminder_days, s.travel_reminder_days, s.updated_at,
+	var items []string
+	err := tx.QueryRow(ctx, `SELECT s.certification_reminder_days, s.travel_reminder_days, s.profile_strength_items, s.updated_at,
 		coalesce((SELECT x.source FROM policy_setting_versions x WHERE x.tenant_id = s.tenant_id AND x.area = 'employee_records' ORDER BY x.version DESC LIMIT 1),
 			(SELECT p.default_source FROM app.policy_setting_areas p WHERE p.key = 'employee_records')),
 		(SELECT x.effective_from FROM policy_setting_versions x WHERE x.tenant_id = s.tenant_id AND x.area = 'employee_records' ORDER BY x.version DESC LIMIT 1)
-		FROM employee_record_settings s WHERE s.tenant_id = app.current_tenant_id()`).Scan(&s.CertificationReminderDays, &s.TravelReminderDays, &v, &s.Source, &from)
+		FROM employee_record_settings s WHERE s.tenant_id = app.current_tenant_id()`).Scan(&s.CertificationReminderDays, &s.TravelReminderDays, &items, &v, &s.Source, &from)
 	if err != nil {
 		return s, v, err
+	}
+	s.ProfileStrengthItems = make([]api.ProfileStrengthItem, len(items))
+	for i, k := range items {
+		s.ProfileStrengthItems[i] = api.ProfileStrengthItem(k)
 	}
 	if from != nil {
 		s.EffectiveFrom = &openapi_types.Date{Time: *from}
@@ -101,13 +107,33 @@ func (h *Handlers) UpdateEmployeeRecordSettings(ctx context.Context, req api.Upd
 		if err != nil {
 			return err
 		}
-		if current.CertificationReminderDays == days && current.TravelReminderDays == travel {
+		// D-80 (1): the Profile strength items, left out unchanged; each named once.
+		items := make([]string, len(current.ProfileStrengthItems))
+		for i, k := range current.ProfileStrengthItems {
+			items[i] = string(k)
+		}
+		if req.Body.ProfileStrengthItems != nil {
+			seen := map[api.ProfileStrengthItem]bool{}
+			items = items[:0:0]
+			for _, k := range *req.Body.ProfileStrengthItems {
+				if seen[k] {
+					return module.Invalid("/profileStrengthItems", "duplicate", "Name each item once.")
+				}
+				seen[k] = true
+				items = append(items, string(k))
+			}
+		}
+		same := len(items) == len(current.ProfileStrengthItems)
+		for i := 0; same && i < len(items); i++ {
+			same = items[i] == string(current.ProfileStrengthItems[i])
+		}
+		if current.CertificationReminderDays == days && current.TravelReminderDays == travel && same {
 			// Nothing changed: no new version, nothing to audit (IMP-152 records a version only on a change).
 			s, v, err = readRecordSettings(ctx, tx)
 			return err
 		}
-		tag, err := tx.Exec(ctx, `UPDATE employee_record_settings SET certification_reminder_days = $2, travel_reminder_days = $3
-			WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`, version, days, travel)
+		tag, err := tx.Exec(ctx, `UPDATE employee_record_settings SET certification_reminder_days = $2, travel_reminder_days = $3, profile_strength_items = $4
+			WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`, version, days, travel, items)
 		if err != nil {
 			return err
 		}
@@ -125,7 +151,7 @@ func (h *Handlers) UpdateEmployeeRecordSettings(ctx context.Context, req api.Upd
 		}
 		s.EffectiveFrom = &openapi_types.Date{Time: day}
 		return db.RecordAuditDetails(ctx, tx, b, "employee_records.settings_updated", "employee_record_settings", b.TenantID, httpx.RequestIDFrom(ctx),
-			map[string]string{"certificationReminderDays": strconv.Itoa(days), "travelReminderDays": strconv.Itoa(travel)})
+			map[string]string{"certificationReminderDays": strconv.Itoa(days), "travelReminderDays": strconv.Itoa(travel), "profileStrengthItems": strings.Join(items, ",")})
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err

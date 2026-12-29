@@ -40,7 +40,7 @@ describe("HR's cycle", () => {
     expect((within(region).getByRole("button", { name: "Remind appraisers" }) as HTMLButtonElement).disabled).toBe(true);
     expect(await axeViolations(container)).toEqual([]);
     await user.click(within(region).getByRole("button", { name: "Remind 3 waiting for a self-review" }));
-    expect(await screen.findByText("3 people are reminded.")).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Reminders sent" })).textContent).toContain("3 people are reminded.");
     expect(calls.find((c) => c.url === "/hr/appraisal-cycles/c1/remind")?.body).toEqual({ kind: "self_review" });
   });
 });

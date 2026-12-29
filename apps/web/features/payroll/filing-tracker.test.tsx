@@ -1,6 +1,6 @@
 // Payroll › Statutory filings, the filing tracker (Z-28e; KL-157, KL-156 F3; Statutory.dc.html): the
 // filings each approved payroll month brings, with the due dates of the statutory rule family
-// filing_due (D-10), in Due, Filed and All tabs with an Authority filter, the four KPIs, and "Mark
+// filing_due (D-10), in Due, Filed and All tabs with an Authority filter (the Filter menu), the four KPIs, and "Mark
 // filed" with the challan or receipt number (and a TDS deposit's BSR code for Form 130 Part B).
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -66,6 +66,29 @@ describe("filing tracker logic", () => {
 });
 
 describe("FilingTracker", () => {
+  it("draws the page's two columns with this month's challans from the same filings (UX-D-037)", async () => {
+    const { api, calls } = routedApi((c) => (c.url === "/payroll/filings" ? [200, list()] : [500]));
+    const { container } = render(<FilingTracker api={api} today="2026-12-02" canRecord side={<section aria-label="Form 130 card">Form 130</section>} />);
+    expect(screen.getByRole("region", { name: "Form 130 card" })).toBeTruthy();
+    const card = screen.getByRole("region", { name: "This month's challans" });
+    expect(within(card).getByRole("status", { name: "Loading challans" })).toBeTruthy();
+    const rows = await within(card).findByRole("list", { name: "Challans, November 2026" });
+    expect(within(rows).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "TDS deposit (salary)Income Tax · Due 7 Dec 2026₹21,046",
+      "PF (ECR and payment)EPFO · Due 15 Dec 2026₹4,368",
+      "ESI contributionESIC · Due 15 Dec 2026₹184",
+    ]);
+    expect(calls.filter((c) => c.url === "/payroll/filings")).toHaveLength(1);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("says when no month has challans yet", async () => {
+    const { api } = routedApi((c) => (c.url === "/payroll/filings" ? [200, { ...list(), filings: list().filings.filter((f) => f.kind === "tds_statement") }] : [500]));
+    render(<FilingTracker api={api} today="2026-12-02" canRecord side={<p>Side</p>} />);
+    const card = screen.getByRole("region", { name: "This month's challans" });
+    expect(await within(card).findByText("No challans yet. They appear when a payroll run of the tax year is approved.")).toBeTruthy();
+  });
+
   it("shows the KPIs and the filings due, filed or all, by authority", async () => {
     const { api, calls } = routedApi((c) => (c.url === "/payroll/filings" ? [200, list()] : [500]));
     const user = userEvent.setup();
@@ -86,9 +109,16 @@ describe("FilingTracker", () => {
     expect(within(screen.getByRole("table", { name: "Filings" })).getAllByRole("row")).toHaveLength(3);
     expect(screen.getByText("Filed 9 Nov 2026, late")).toBeTruthy();
     await user.click(screen.getByRole("tab", { name: /All/ }));
-    await user.selectOptions(screen.getByLabelText("Authority"), "EPFO");
+    // UX-D-036: the authority filter is the kit's Filter menu.
+    screen.getByRole("button", { name: "Filter" }).focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("menuitem", { name: /Authority/ });
+    await user.keyboard("{ArrowRight}");
+    await screen.findByRole("menuitemcheckbox", { name: /EPFO/ });
+    await user.keyboard("{Enter}{Escape}{Escape}");
+    expect(screen.getByRole("button", { name: "Filter, 1 applied" })).toBeTruthy();
     expect(within(screen.getByRole("table", { name: "Filings" })).getAllByRole("row")).toHaveLength(3);
-  });
+  }, 15000); // axe and the Filter menu: slow under a full run
 
   it("marks a TDS deposit filed with its challan and BSR code, checking them first", async () => {
     let put: Call | undefined;
@@ -114,7 +144,7 @@ describe("FilingTracker", () => {
     await user.click(within(dialog).getByRole("button", { name: "Mark filed" }));
     await waitFor(() => expect(put?.url).toBe("/payroll/filings/tds_deposit/2026-11"));
     expect(put?.body).toEqual({ filedOn: "2026-12-06", reference: "00031", bsrCode: "0510308", paid: "21046.00" });
-    expect((await screen.findByRole("status")).textContent).toContain("TDS deposit (salary) for November 2026 marked filed.");
+    expect((await screen.findByRole("status", { name: "Marked filed" })).textContent).toContain("TDS deposit (salary) for November 2026 marked filed.");
   });
 
   it("offers no marking without the permission", async () => {

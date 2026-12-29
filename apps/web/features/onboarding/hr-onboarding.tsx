@@ -12,15 +12,17 @@
 // KL-110). The design's 360ms tab loading (L2092) is not copied: nothing loads.
 import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { FileText, Laptop, Plus, Settings, TriangleAlert, UserRound } from "lucide-react";
+import { ChartLine, CircleCheck, Clock, FileText, Laptop, Plus, Settings, TriangleAlert, User } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { useFocusAfter } from "@/components/app/focus-after";
-import { buttonClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, primaryClass } from "@/components/app/kit";
+import { Busy, buttonClass, cardClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, primaryClass, TabCount, TabIcon, tabClass, tabStripClass } from "@/components/app/kit";
+import type { TabIconName } from "@/components/app/tab-icons";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { FlashMessage, ghostSmall, Problem, type Flash } from "@/features/announcements/announcement-parts";
-import { Kpi, Kpis } from "@/features/payroll/payroll-reports";
+import { ghostSmall } from "@/features/announcements/announcement-parts";
+import { toasts } from "@/components/app/toast";
+import { HkKpi, KpiStrip } from "@/features/helpdesk/helpdesk-parts";
 import { JoinerForm } from "./joiner-form";
 import { getOnboarding, getOverview, getSettings, remindJoiner, type Attention, type Card, type Overview } from "./onboarding-client";
 import { attentionRow, BAR_WORDS, COLUMNS, countdown, dateTile, longDay, monthName, nextWords, OWNER_FOR_JOINER, plural, READINESS, REMINDED, roleWords, shortDay } from "./onboarding-logic";
@@ -55,23 +57,20 @@ export function HrOnboarding({
   const [view, setView] = useState<View>("pipeline");
   const [opened, setOpened] = useState<Opened>(null);
   const [adding, setAdding] = useState(false);
-  const [flash, setFlash] = useState<Flash>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const tabsId = useId();
   const focusAfter = useFocusAfter();
 
-  const say = (f: Flash) => (setProblem(null), setFlash(f));
+  // Outcomes are toasts (D-68).
+  const say = (f: { title: string; detail: string }) => toasts.success({ title: f.title, description: f.detail });
   const open = (c: Card, list: readonly Card[], edit = false) => setOpened({ list, index: Math.max(0, list.findIndex((x) => x.id === c.id)), edit });
 
   async function remind(a: Attention) {
     setBusy(a.onboardingId);
-    setFlash(null);
-    setProblem(null);
     const r = await remindJoiner(api, a.onboardingId);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind !== "ok") return setProblem(sheetRefusal(r));
+    if (r.kind !== "ok") return void toasts.error({ title: "Couldn't record the reminder", description: sheetRefusal(r) });
     say({ title: `Reminder recorded for ${first(a.employee.displayName)}`, detail: REMINDED });
     reload();
   }
@@ -104,7 +103,10 @@ export function HrOnboarding({
 
   // The joiner's view only for managers: IT and payroll receive only their own items (IMP-128),
   // so a preview built from them would not be what the joiner sees.
-  const tabs: [View, string, number | undefined][] = [["pipeline", "HR pipeline", waiting], ...(manages ? [["preview", "New joiner's view", undefined] as [View, string, undefined]] : [])];
+  const tabs: [View, string, number | undefined, TabIconName][] = [
+    ["pipeline", "HR pipeline", waiting, "users"],
+    ...(manages ? [["preview", "New joiner's view", undefined, "user"] as [View, string, undefined, TabIconName]] : []),
+  ];
   function tabKeys(e: KeyboardEvent) {
     const i = tabs.findIndex(([t]) => t === view);
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? tabs.length - 1 : 0;
@@ -126,48 +128,46 @@ export function HrOnboarding({
             <>
               {canSettings && (
                 <Link href="/hr/onboarding/settings" className={cn(buttonClass, "h-8 px-3.5")}>
-                  <Settings aria-hidden="true" className="size-[15px]" />
+                  <Settings aria-hidden="true" className="size-4" />
                   Settings
                 </Link>
               )}
               {manages && (
                 <button type="button" className={cn(primaryClass, "h-8 px-3.5")} onClick={() => setAdding(true)}>
-                  <Plus aria-hidden="true" className="size-[15px]" />
+                  <Plus aria-hidden="true" className="size-4" />
                   Add new joiner
                 </button>
               )}
             </>
           )
         }
+        tabs={
+          <div role="tablist" aria-label="Sections" onKeyDown={tabKeys} className={tabStripClass}>
+            {tabs.map(([t, label, n, icon]) => (
+              <button
+                key={t}
+                id={`${tabsId}-${t}`}
+                type="button"
+                role="tab"
+                aria-selected={view === t}
+                aria-controls={`${tabsId}-pane`}
+                tabIndex={view === t ? 0 : -1}
+                onClick={() => setView(t)}
+                className={tabClass(view === t)}
+              >
+                <TabIcon icon={icon} />
+                {label}
+                {n !== undefined && (
+                  <>
+                    {" "}
+                    <TabCount n={n} />
+                  </>
+                )}
+              </button>
+            ))}
+          </div>
+        }
       />
-      <div role="tablist" aria-label="Sections" onKeyDown={tabKeys} className="flex gap-1 overflow-x-auto border-b border-ac-border">
-        {tabs.map(([t, label, n]) => (
-          <button
-            key={t}
-            id={`${tabsId}-${t}`}
-            type="button"
-            role="tab"
-            aria-selected={view === t}
-            aria-controls={`${tabsId}-pane`}
-            tabIndex={view === t ? 0 : -1}
-            onClick={() => setView(t)}
-            className={cn(
-              "-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-[13px] font-medium whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-              view === t ? "border-ac-primary text-ac-fg" : "border-transparent text-ac-muted hover:text-ac-fg",
-            )}
-          >
-            {label}
-            {n !== undefined && (
-              <>
-                {" "}
-                <span className="rounded-full bg-ac-surface-2 px-1.5 text-[11px] font-semibold text-ac-fg-2 tabular-nums">{n}</span>
-              </>
-            )}
-          </button>
-        ))}
-      </div>
-      {flash && <FlashMessage flash={flash} />}
-      {problem && <Problem>{problem}</Problem>}
       <div id={`${tabsId}-pane`} role="tabpanel" aria-labelledby={`${tabsId}-${view}`} className="flex min-w-0 flex-col gap-5">
         {body}
       </div>
@@ -194,7 +194,12 @@ export function HrOnboarding({
           id={current.id}
           manages={manages}
           startEditing={opened.edit}
-          position={{ index: opened.index, total: opened.list.length }}
+          position={{
+            index: opened.index,
+            total: opened.list.length,
+            prev: opened.list[opened.index - 1]?.employee.displayName,
+            next: opened.list[opened.index + 1]?.employee.displayName,
+          }}
           onMove={(by) => setOpened((o) => (o ? { ...o, edit: false, index: Math.min(o.list.length - 1, Math.max(0, o.index + by)) } : o))}
           onClose={() => setOpened(null)}
           onChanged={reload}
@@ -231,12 +236,23 @@ function Pipeline({
   const k = data.kpis;
   return (
     <>
-      <Kpis label="Onboarding at a glance">
-        <Kpi label={`Joining in ${monthName(data.today)}`} value={k.joiningThisMonth} detail={nextWords(k)} />
-        <Kpi label="Documents pending" value={k.documentsPending} detail={`Across ${plural(k.documentsPendingJoiners, "joiner")}`} />
-        <Kpi label="IT setups due" value={k.itSetupsDue} detail="Joiners with IT items pending" />
-        <Kpi label="Avg time to ready" value={k.averageDaysToReady === null ? "—" : plural(k.averageDaysToReady, "day")} detail="Offer accepted → all set" tone="success" />
-      </Kpis>
+      {/* The KPI card (`.pr-card.pr-stats` L1133, kpi() L2087-2089): icon chips in the design's
+          tones, ChartLine for a count, Clock for the warning and CircleCheck for the success. */}
+      <div className={cn(cardClass, "overflow-hidden [&>section]:border-t-0")}>
+        <KpiStrip label="Onboarding at a glance">
+          <HkKpi icon={ChartLine} tone="primary" label={`Joining in ${monthName(data.today)}`} value={k.joiningThisMonth} sub={nextWords(k)} />
+          <HkKpi icon={Clock} tone="warning" label="Documents pending" value={k.documentsPending} sub={`Across ${plural(k.documentsPendingJoiners, "joiner")}`} subTone="warning" />
+          <HkKpi icon={ChartLine} tone="primary" label="IT setups due" value={k.itSetupsDue} sub="Joiners with IT items pending" />
+          <HkKpi
+            icon={CircleCheck}
+            tone="success"
+            label="Avg time to ready"
+            value={k.averageDaysToReady === null ? "—" : plural(k.averageDaysToReady, "day")}
+            sub="Offer accepted → all set"
+            subTone="success"
+          />
+        </KpiStrip>
+      </div>
       <div className="grid items-start gap-5 min-[1101px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Panel
           title="Joining calendar"
@@ -324,7 +340,7 @@ function CalendarRow({ card: c, onOpen }: { card: Card; onOpen: () => void }) {
         >
           {c.employee.displayName}
         </button>
-        <span id={rest} className="block truncate text-[12px] text-ac-muted">
+        <span id={rest} className="block break-words text-[12px] text-ac-muted">
           {roleWords(c)}
         </span>
       </span>
@@ -342,7 +358,8 @@ function CalendarRow({ card: c, onOpen }: { card: Card; onOpen: () => void }) {
   );
 }
 
-const ATT_ICON = { alert: TriangleAlert, laptop: Laptop, user: UserRound, file: FileText };
+// "Needs your attention" icons (L2123): the buddy row uses `user`.
+const ATT_ICON = { alert: TriangleAlert, laptop: Laptop, user: User, file: FileText };
 
 function AttentionItem({ a, manages, busy, onAct }: { a: Attention; manages: boolean; busy: boolean; onAct: (action: "remind" | "assign" | "open") => void }) {
   const row = attentionRow(a, manages);
@@ -359,7 +376,9 @@ function AttentionItem({ a, manages, busy, onAct }: { a: Attention; manages: boo
         <small className="block text-[12px] break-words text-ac-muted">{row.detail}</small>
       </span>
       <button type="button" aria-label={aria} className={ghostSmall} disabled={busy} onClick={() => onAct(row.action)}>
-        {label}
+        <Busy busy={busy} label={`${label}: in progress`}>
+          {label}
+        </Busy>
       </button>
     </li>
   );
@@ -373,7 +392,7 @@ function BoardCard({ card: c, dot, onOpen }: { card: Card; dot: string; onOpen: 
   const rest = useId();
   const [, tone] = READINESS[c.readiness];
   return (
-    <li className="relative flex w-full flex-col gap-3 rounded-xl border border-ac-border bg-ac-card p-3 text-ac-fg shadow-xs transition-[border-color,transform] duration-150 hover:-translate-y-px hover:border-ac-border-strong has-[button:focus-visible]:ring-[3px] has-[button:focus-visible]:ring-ac-ring/50 motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+    <li className="relative flex w-full flex-col gap-3 rounded-xl border border-ac-border bg-ac-card p-3 text-ac-fg shadow-xs transition-[border-color,transform] duration-(--duration-fast) ac-lift hover:-translate-y-px hover:border-ac-border-strong has-[button:focus-visible]:ring-[3px] has-[button:focus-visible]:ring-ac-ring/50 motion-reduce:transition-none motion-reduce:hover:translate-y-0">
       <span className="flex items-center gap-2.5">
         <PersonAvatar name={c.employee.displayName} />
         <span className="min-w-0 flex-1">
@@ -385,7 +404,7 @@ function BoardCard({ card: c, dot, onOpen }: { card: Card; dot: string; onOpen: 
           >
             {c.employee.displayName}
           </button>
-          <span id={rest} className="block truncate text-[12px] text-ac-muted">
+          <span id={rest} className="block break-words text-[12px] text-ac-muted">
             {roleWords(c)}
           </span>
         </span>
@@ -403,7 +422,7 @@ function BoardCard({ card: c, dot, onOpen }: { card: Card; dot: string; onOpen: 
       </span>
       {c.blockerNote && (
         <span className="flex items-start gap-1.5 rounded-lg bg-ac-warning-soft px-[9px] py-[7px] text-[12px] leading-[1.35] font-medium break-words text-ac-warning">
-          <TriangleAlert aria-hidden="true" className="mt-px size-3 shrink-0" />
+          <TriangleAlert aria-hidden="true" className="mt-px size-3.5 shrink-0" />
           {c.blockerNote}
         </span>
       )}
@@ -431,7 +450,9 @@ function Preview({ api, people, organization, agenda }: { api: ApiClient; people
   const [state, reload] = useLoad(async () => (chosen ? getOnboarding(api, chosen.id) : ({ kind: "not_found" } as const)), [api, chosen?.id]);
   if (!chosen) return <EmptyState title="Nobody to preview">Add a joiner to see the checklist they get.</EmptyState>;
   let body: ReactNode;
-  if (state.kind === "loading") body = <LoadingRows rows={4} label="Loading the preview" />;
+  // The preview stays mounted when another joiner is picked, and a load keeps its last answer until
+  // the new one arrives. A record that is not the chosen joiner's is not shown under their name.
+  if (state.kind === "loading" || (state.kind === "ok" && state.data.id !== chosen.id)) body = <LoadingRows rows={4} label="Loading the preview" />;
   else if (state.kind !== "ok") body = <ErrorState message={`The preview could not be loaded. ${failMessage(state)}`} onRetry={reload} />;
   else {
     const x = state.data;

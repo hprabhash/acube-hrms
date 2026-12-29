@@ -2,6 +2,7 @@
 // The platform zone's own shell (16-06-c1; IMP-130): a platform-only navigation of exactly three
 // items (Overview, Companies, Audit log), the signed-in admin, and the session's security: limits,
 // recovery codes and sign-out. No company switcher, support view or tenant navigation (X-23).
+import { fullLoad } from "@/lib/full-load";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -109,12 +110,12 @@ function SessionDialog({ session, onClose }: { session: PlatformSession; onClose
     const r = await regenerateCodes(api);
     setBusy(null);
     if (r.kind === "ok") setCodes(r.codes);
-    else if (r.kind === "signed_out") window.location.assign("/platform/sign-in");
+    else if (r.kind === "signed_out") fullLoad("/platform/sign-in");
     else setProblem("New recovery codes couldn't be made. Your old codes still work.");
   }
   async function signOut() {
     setBusy("out");
-    if (await platformSignOut(api)) return window.location.assign("/platform/sign-in");
+    if (await platformSignOut(api)) return fullLoad("/platform/sign-in");
     setBusy(null);
     setProblem("Sign-out didn't complete. Try again.");
   }
@@ -154,14 +155,12 @@ function SessionDialog({ session, onClose }: { session: PlatformSession; onClose
         )}
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" className={buttonClass} onClick={regenerate} disabled={!!busy}>
-            <Busy busy={busy === "codes"} label="Making codes…">
-              <ShieldCheck aria-hidden="true" className="size-4" />
+            <Busy busy={busy === "codes"} label="Making codes…" icon={ShieldCheck}>
               Regenerate recovery codes
             </Busy>
           </button>
           <button type="button" className={dangerClass} onClick={signOut} disabled={!!busy}>
-            <Busy busy={busy === "out"} label="Signing out…">
-              <LogOut aria-hidden="true" className="size-4" />
+            <Busy busy={busy === "out"} label="Signing out…" icon={LogOut}>
               Sign out
             </Busy>
           </button>

@@ -8,13 +8,14 @@
 // under review) and Reject (from under review or needs info) with a reason; Undo a verified or
 // rejected proof; never one's own. Deviations recorded in IMP-138 as built (IMP-074 rule): no
 // "Send reminders" or "Push to payroll" (no API; verification marks a computed run stale), no
-// Sort, Group or card view, the section filter is a select, and the Document tab lists the files
-// to download instead of a preview.
-import { useEffect, useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ChevronDown, ChevronUp, CircleAlert, Download, Info, Mail, Search, Send, TriangleAlert } from "lucide-react";
+// Group or card view, the section filter is a select, and the Document tab lists the files to
+// download instead of a preview. Sort (UX-D-036) orders the proofs loaded; none keeps the API's order.
+import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Check, ChevronDown, ChevronUp, CircleAlert, Download, Info, Mail, Search, Send, TriangleAlert, Undo2 } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { buttonClass, cardClass, EmptyState, ErrorState, FormDialog, inputClass, LoadingRows, PageHeader, primaryClass, TextField } from "@/components/app/kit";
+import { Busy, buttonClass, cardClass, EmptyState, ErrorState, FormDialog, IconTip, inputClass, LoadingRows, PageHeader, primaryClass, TabIcon, tabClass, tabStripClass, TextField } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
+import { SortMenu, sortRows, type SortKey, type SortValue } from "@/components/app/sort-menu";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage, type Result } from "@/lib/api-result";
@@ -26,7 +27,7 @@ import { formatSize, type FileInfo } from "@/features/files/upload";
 import { taxYearName } from "./declaration";
 import { money, monthName, paise, rupees } from "./payroll-logic";
 import { Kpi, Kpis } from "./payroll-reports";
-import { day, dayOf, drawerClass, Messages, type Flash } from "./reimbursement-parts";
+import { day, dayOf, drawerClass, flashToast, problemToast, type Flash } from "./reimbursement-parts";
 import {
   askTaxProofInfo,
   pushTaxProofs,
@@ -71,16 +72,15 @@ function StatusBadge({ status }: { status: Row["status"] }) {
 
 export function TaxProofVerification({ api, canDecide, canPush = false, selfId, today, openUrl = (url) => window.location.assign(url) }: Props) {
   const [state, reload] = useLoad(() => taxProofQueue(api), [api]);
-  const [flash, setFlash] = useState<Flash>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState<"remind" | "push" | null>(null);
   const [opened, setOpened] = useState<{ ids: string[]; index: number } | null>(null);
   const [dialog, setDialog] = useState<{ kind: "lower" | "ask" | "reject"; row: Row } | null>(null);
 
-  const header = (year?: number, actions?: ReactNode) => (
+  const header = (year?: number, actions?: ReactNode, stats?: ReactNode) => (
     <PageHeader
       title="Proof verification"
       actions={actions}
+      stats={stats}
       description={
         year
           ? `Investment proofs for Tax Year ${taxYearName(year)}. Verify the amount each document supports; once proofs are due, TDS counts verified amounts only.`
@@ -116,31 +116,27 @@ export function TaxProofVerification({ api, canDecide, canPush = false, selfId, 
   function decided(f: Flash) {
     setOpened(null);
     setDialog(null);
-    setFlash(f);
+    flashToast(f);
     reload();
   }
 
   // Z-21g: the design's header actions (ProofVerification.dc.html L2253).
   async function remind() {
     setBusy("remind");
-    setFlash(null);
-    setProblem(null);
     const r = await sendTaxProofReminders(api, q.taxYear);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind !== "ok") return setProblem(reminderRefusal(r));
-    setFlash({ title: `Reminder sent to ${plural(r.data.recipients, "person", "people")}`, detail: q.proofsDue ? `Proofs are due by ${day(q.proofsDue)}.` : undefined });
+    if (r.kind !== "ok") return problemToast(reminderRefusal(r), "Couldn't send the reminders");
+    flashToast({ title: `Reminder sent to ${plural(r.data.recipients, "person", "people")}`, detail: q.proofsDue ? `Proofs are due by ${day(q.proofsDue)}.` : undefined });
     reload();
   }
   async function push() {
     setBusy("push");
-    setFlash(null);
-    setProblem(null);
     const r = await pushTaxProofs(api, q.taxYear);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind !== "ok") return setProblem(pushRefusal(r));
-    setFlash(
+    if (r.kind !== "ok") return problemToast(pushRefusal(r), "Couldn't push the proofs to payroll");
+    flashToast(
       r.data.runs.length === 0
         ? { title: "No computed run waits for these proofs", detail: "A run uses the verified amounts when it is computed." }
         : { title: "Verified amounts applied", detail: `${r.data.runs.map((x) => monthName(x.period)).join(", ")} TDS recalculated for ${plural(r.data.people, "person", "people")}.` },
@@ -156,13 +152,15 @@ export function TaxProofVerification({ api, canDecide, canPush = false, selfId, 
             : `${plural(q.outstanding, "person", "people")} with proofs outstanding`}
       </span>
       <button type="button" className={buttonClass} disabled={busy !== null || q.outstanding === 0} onClick={() => void remind()}>
-        <Mail aria-hidden="true" className="size-4" />
-        Send reminders
+        <Busy busy={busy === "remind"} label="Sending reminders" icon={Mail}>
+          Send reminders
+        </Busy>
       </button>
       {canPush && (
         <button type="button" className={primaryClass} disabled={busy !== null} onClick={() => void push()}>
-          <Send aria-hidden="true" className="size-4" />
-          Push to payroll
+          <Busy busy={busy === "push"} label="Pushing to payroll" icon={Send}>
+            Push to payroll
+          </Busy>
         </button>
       )}
     </>
@@ -170,17 +168,19 @@ export function TaxProofVerification({ api, canDecide, canPush = false, selfId, 
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      {header(q.taxYear, actions)}
-      {!openRow && <Messages flash={flash} problem={problem} />}
-      <Kpis label="Proofs at a glance">
-        {/* The design's "Awaiting review" counts the Under review status only (L2254); named after
-            that status, since the To review segment also holds Needs info (Codex, Medium). */}
-        <Kpi label="Under review" value={c.submitted} detail={q.oldestSubmittedAt ? `Oldest waiting ${plural(Math.max(0, daysBetween(q.oldestSubmittedAt.slice(0, 10), today)), "day")}` : "None waiting"} />
-        <Kpi label="Verified" value={c.verified} detail={`Of ${plural(c.all, "proof")}`} />
-        <Kpi label="Needs info / rejected" value={c.needsInfo + c.rejected} detail="The employee sees the reason" />
-        <Kpi label="Proofs due" value={q.proofsDue ? day(q.proofsDue) : "—"} detail={left === null ? "No date set" : left < 0 ? "Passed; verified amounts only" : left === 0 ? "Today" : `${plural(left, "day")} left`} />
-      </Kpis>
-      <ProofTable rows={q.data} onOpen={(r, shown) => (setFlash(null), setOpened({ ids: shown.map((x) => x.id), index: Math.max(0, shown.findIndex((x) => x.id === r.id)) }))} />
+      {header(
+        q.taxYear,
+        actions,
+        <Kpis label="Proofs at a glance" stats inHeader>
+          {/* The design's "Awaiting review" counts the Under review status only (L2254); named after
+              that status, since the To review segment also holds Needs info (Codex, Medium). */}
+          <Kpi label="Under review" value={c.submitted} tone={c.submitted > 0 ? "warning" : undefined} detail={q.oldestSubmittedAt ? `Oldest waiting ${plural(Math.max(0, daysBetween(q.oldestSubmittedAt.slice(0, 10), today)), "day")}` : "None waiting"} />
+          <Kpi label="Verified" value={c.verified} tone="success" detail={`Of ${plural(c.all, "proof")}`} />
+          <Kpi label="Needs info / rejected" value={c.needsInfo + c.rejected} detail="The employee sees the reason" />
+          <Kpi label="Proofs due" value={q.proofsDue ? day(q.proofsDue) : "—"} detail={left === null ? "No date set" : left < 0 ? "Passed; verified amounts only" : left === 0 ? "Today" : `${plural(left, "day")} left`} />
+        </Kpis>,
+      )}
+      <ProofTable rows={q.data} onOpen={(r, shown) => setOpened({ ids: shown.map((x) => x.id), index: Math.max(0, shown.findIndex((x) => x.id === r.id)) })} />
       {openRow && opened && (
         <ProofSheet
           key={openRow.id}
@@ -206,12 +206,36 @@ export function TaxProofVerification({ api, canDecide, canPush = false, selfId, 
 
 const th = "px-3 py-2 font-semibold";
 
+// UX-D-036: "Queue order" is the API's; the rest sort the proofs loaded.
+const PROOF_SORTS = [
+  { value: "queue", label: "Queue order" },
+  { value: "name", label: "Employee" },
+  { value: "section", label: "Section" },
+  { value: "declared", label: "Declared" },
+  { value: "claimed", label: "Proof" },
+  { value: "verified", label: "Verified" },
+  { value: "status", label: "Status" },
+];
+const amount = (v: string | null | undefined) => (v ? Number(v) : null);
+const PROOF_SORT_KEYS: Record<string, SortKey<Row>> = {
+  name: (r) => r.employee.name,
+  section: (r) => SECTION_WORDS[r.section].label,
+  declared: (r) => amount(r.declared),
+  claimed: (r) => amount(r.claimed),
+  verified: (r) => amount(r.verified),
+  status: (r) => r.status,
+};
+
 function ProofTable({ rows, onOpen }: { rows: readonly Row[]; onOpen: (r: Row, shown: readonly Row[]) => void }) {
   const id = useId();
   const [q, setQ] = useState("");
   const [seg, setSeg] = useState<Segment>("review");
   const [section, setSection] = useState<Section | "">("");
-  const shown = useMemo(() => rows.filter((r) => inSegment(r.status, seg) && (!section || r.section === section) && matches(r, q)), [rows, seg, section, q]);
+  const [sort, setSort] = useState<SortValue>({ by: "queue", dir: "asc" });
+  const shown = useMemo(
+    () => sortRows(rows.filter((r) => inSegment(r.status, seg) && (!section || r.section === section) && matches(r, q)), sort, PROOF_SORT_KEYS),
+    [rows, seg, section, q, sort],
+  );
   const count = (s: Segment) => rows.filter((r) => inSegment(r.status, s)).length;
 
   return (
@@ -244,6 +268,7 @@ function ProofTable({ rows, onOpen }: { rows: readonly Row[]; onOpen: (r: Row, s
             ))}
           </select>
         </span>
+        <SortMenu options={PROOF_SORTS} value={sort} onChange={setSort} />
         <RadioGroup aria-label="Status" className="ml-auto flex flex-wrap gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5 max-[720px]:ml-0">
           {SEGMENTS.map(([s, words]) => (
             <button
@@ -276,7 +301,6 @@ function ProofTable({ rows, onOpen }: { rows: readonly Row[]; onOpen: (r: Row, s
         </div>
       ) : (
         // A wide table's sideways scroll, reachable by keyboard (WCAG 2.1.1).
-        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
         <div role="region" aria-label="Proofs table" tabIndex={0} className="overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 focus-visible:ring-inset">
           <table aria-label="Proofs" className="w-full min-w-[1080px] border-collapse text-left text-[13px]">
             <thead>
@@ -441,8 +465,14 @@ function ProofSheet({
 
   function keys(e: KeyboardEvent) {
     if (!e.altKey) return;
-    if (e.key === "ArrowUp" && position.index > 0) (e.preventDefault(), onMove(-1));
-    if (e.key === "ArrowDown" && position.index < position.total - 1) (e.preventDefault(), onMove(1));
+    if (e.key === "ArrowUp" && position.index > 0) {
+      e.preventDefault();
+      onMove(-1);
+    }
+    if (e.key === "ArrowDown" && position.index < position.total - 1) {
+      e.preventDefault();
+      onMove(1);
+    }
   }
 
   async function act(name: string, run: () => Promise<Result<TaxProof>>, done: (p: TaxProof) => Flash) {
@@ -468,7 +498,9 @@ function ProofSheet({
   const actions = decides ? (
     status === "verified" || status === "rejected" ? (
       <button type="button" className={cn(buttonClass, "h-8")} disabled={busy !== null} onClick={() => void act("undo", () => undoTaxProof(api, row.id), () => ({ title: "Back to review", detail: `${row.employee.name} · ${label}` }))}>
-        {busy === "undo" ? "Undoing…" : "Undo"}
+        <Busy busy={busy === "undo"} label="Undoing the decision" icon={Undo2}>
+          Undo
+        </Busy>
       </button>
     ) : (
       <>
@@ -489,7 +521,9 @@ function ProofSheet({
           disabled={busy !== null}
           onClick={() => void act("verify", () => verifyTaxProof(api, row.id), (p) => ({ title: `Verified ${money(p.verified ?? cap)}`, detail: `${row.employee.name} · ${label}` }))}
         >
-          {busy === "verify" ? "Verifying…" : `Verify ${money(cap)}`}
+          <Busy busy={busy === "verify"} label="Verifying" icon={Check}>
+            {`Verify ${money(cap)}`}
+          </Busy>
         </button>
       </>
     )
@@ -512,13 +546,15 @@ function ProofSheet({
           </div>
         </div>
         {actions && <div className="flex flex-wrap gap-2 border-b border-ac-border px-5 py-3">{actions}</div>}
-        <div role="tablist" aria-label="Proof sections" className="flex gap-1 border-b border-ac-border px-5">
+        <div role="tablist" aria-label="Proof sections" className={cn(tabStripClass, "mx-0 px-5")}>
           {(
             [
-              ["proof", "Proof"],
-              ["docs", "Documents"],
+              ["proof", "Proof", "receipt"],
+              // UX-D-042: "Documents", not the design's "Document": a proof holds up to five files
+              // (TaxProof.files), so the tab lists them all (recorded deviation).
+              ["docs", "Documents", "folder"],
             ] as const
-          ).map(([t, words]) => (
+          ).map(([t, words, icon]) => (
             <button
               key={t}
               id={`proof-tab-${t}`}
@@ -536,11 +572,9 @@ function ProofSheet({
                   document.getElementById(`proof-tab-${next}`)?.focus();
                 }
               }}
-              className={cn(
-                "-mb-px border-b-2 px-3 py-2.5 text-[13px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-                tab === t ? "border-ac-primary text-ac-fg" : "border-transparent text-ac-muted hover:text-ac-fg",
-              )}
+              className={cn(tabClass(tab === t), "h-10")}
             >
+              <TabIcon icon={icon} />
               {words}
             </button>
           ))}
@@ -570,12 +604,16 @@ function ProofSheet({
         </div>
         <div className="flex items-center gap-2 border-t border-ac-border px-5 py-2.5 text-[12px] text-ac-muted">
           <span className="flex-1 tabular-nums">{`${position.index + 1} of ${position.total}`}</span>
-          <button type="button" className={cn(buttonClass, "h-7 px-2")} aria-label="Previous proof" disabled={position.index === 0} onClick={() => onMove(-1)}>
-            <ChevronUp aria-hidden="true" className="size-3.5" />
-          </button>
-          <button type="button" className={cn(buttonClass, "h-7 px-2")} aria-label="Next proof" disabled={position.index >= position.total - 1} onClick={() => onMove(1)}>
-            <ChevronDown aria-hidden="true" className="size-3.5" />
-          </button>
+          <IconTip tip="Previous proof">
+            <button type="button" className={cn(buttonClass, "h-7 px-2")} aria-label="Previous proof" disabled={position.index === 0} onClick={() => onMove(-1)}>
+              <ChevronUp aria-hidden="true" className="size-3.5" />
+            </button>
+          </IconTip>
+          <IconTip tip="Next proof">
+            <button type="button" className={cn(buttonClass, "h-7 px-2")} aria-label="Next proof" disabled={position.index >= position.total - 1} onClick={() => onMove(1)}>
+              <ChevronDown aria-hidden="true" className="size-3.5" />
+            </button>
+          </IconTip>
         </div>
       </DialogContent>
     </Dialog>
@@ -649,9 +687,13 @@ function ProofPane({ d }: { d: TaxProofDetail }) {
 function DocsPane({ d, busy, onDownload }: { d: TaxProofDetail; busy: string | null; onDownload: (f: FileInfo) => void }) {
   const chip = (f: FileInfo) => (
     <FileChip key={f.id} name={f.originalName} detail={`${formatSize(f.sizeBytes)} · ${dayOf(f.createdAt)}`}>
-      <button type="button" aria-label={`Download ${f.originalName}`} className={cn(buttonClass, "h-7 px-2")} disabled={busy !== null} onClick={() => onDownload(f)}>
-        <Download aria-hidden="true" className="size-3.5" />
-      </button>
+      <IconTip tip={`Download ${f.originalName}`}>
+        <button type="button" aria-label={`Download ${f.originalName}`} className={cn(buttonClass, "h-7 px-2")} disabled={busy !== null} onClick={() => onDownload(f)}>
+          <Busy busy={busy === `dl-${f.id}`} label="Downloading" icon={Download} iconClassName="size-3.5">
+            {null}
+          </Busy>
+        </button>
+      </IconTip>
     </FileChip>
   );
   return (

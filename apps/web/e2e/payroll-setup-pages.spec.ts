@@ -40,7 +40,7 @@ test("salary structures and employees' salaries", async ({ page }, info) => {
   await expectClean(page);
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
 
-  await main.getByRole("tab", { name: "Employees' salaries" }).click();
+  await main.getByRole("tab", { name: "Employees" }).click();
   await expect(main.getByRole("table", { name: "Employees' salaries" })).toContainText("No salary recorded");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-salaries.png`, fullPage: true });

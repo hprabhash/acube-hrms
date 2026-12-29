@@ -19,6 +19,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { NavIcon } from "./icons";
+import { Wordmark } from "./wordmark";
 import { initials } from "./account-menu";
 
 const covers = (pathname: string, href: string) =>
@@ -108,28 +109,30 @@ export function AppSidebar({
           href="/"
           className="flex items-center gap-2.5 rounded-md outline-offset-2"
         >
+          {/* eslint-disable-next-line @next/next/no-img-element -- a static SVG brand mark, which next/image does not optimise */}
           <img
             src="/brand/logo-mark-light.svg"
             alt="ACUBE home"
-            width={32}
-            height={32}
-            className="size-8 shrink-0 dark:hidden"
+            width={34}
+            height={34}
+            className="size-[34px] shrink-0 dark:hidden"
           />
+          {/* eslint-disable-next-line @next/next/no-img-element -- a static SVG brand mark, which next/image does not optimise */}
           <img
             src="/brand/logo-mark-dark.svg"
             alt="ACUBE home"
-            width={32}
-            height={32}
-            className="hidden size-8 shrink-0 dark:block"
+            width={34}
+            height={34}
+            className="hidden size-[34px] shrink-0 dark:block"
           />
+          {/* UX-A-010 (Main.dc.html L872-873): the brand wordmark, then "EMPLOYEE PORTAL" at
+              9.5px/600, .16em, --ac-muted, 4px apart. Both are part of the logotype, aria-hidden. */}
           <span
             aria-hidden="true"
-            className="flex flex-col leading-none group-data-[collapsible=icon]:hidden"
+            className="flex flex-col justify-center gap-1 leading-none group-data-[collapsible=icon]:hidden"
           >
-            <span className="text-[18px] font-bold tracking-wide text-ac-logo-ink dark:text-ac-fg">
-              ACUBE
-            </span>
-            <span className="mt-0.5 text-[10px] font-semibold tracking-[0.18em] text-ac-logo-sub dark:text-ac-muted">
+            <Wordmark className="block shrink-0" />
+            <span className="text-[9.5px] leading-none font-semibold tracking-[0.16em] text-ac-muted">
               EMPLOYEE PORTAL
             </span>
           </span>
@@ -140,10 +143,12 @@ export function AppSidebar({
           {menu.map((section) => (
             <SidebarGroup
               key={section.id}
-              className="py-1 group-data-[collapsible=icon]:py-[5.5px]"
+              className="py-1 group-data-[collapsible=icon]:py-0"
             >
-              <SidebarGroupLabel className="h-[22px] text-[11px] font-semibold uppercase tracking-[0.07em] text-ac-muted">
-                {section.label}
+              {/* UX-A-009 (Main.dc.html L65, L77-80): collapsed, the label gives way to an 11px
+                  band with a 1px divider (.grp::after); the text stays for the expanded state. */}
+              <SidebarGroupLabel className="acube-nav-group h-[22px] text-[11px] font-semibold uppercase tracking-[0.07em] text-ac-muted group-data-[collapsible=icon]:mt-0 group-data-[collapsible=icon]:h-[11px] group-data-[collapsible=icon]:opacity-100">
+                <span className="group-data-[collapsible=icon]:opacity-0">{section.label}</span>
               </SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>
@@ -156,7 +161,7 @@ export function AppSidebar({
                           asChild
                           isActive={active}
                           tooltip={item.label}
-                          className="acube-nav-item h-[38px] gap-2.5 rounded-[10px] text-[13px] font-medium"
+                          className="acube-nav-item h-[38px] gap-2.5 overflow-visible rounded-[10px] text-[13px] font-medium"
                         >
                           <Link
                             href={item.href}
@@ -164,14 +169,20 @@ export function AppSidebar({
                           >
                             <span className="acube-nav-tile">
                               <NavIcon name={item.icon} />
+                              {count > 0 && (
+                                // UX-A-009 (Main.dc.html .ndot): collapsed, the badge gives way to a 7px dot
+                                // at the tile's corner. Decorative: the count stays in the link's name.
+                                <span data-nav-dot="" aria-hidden="true" className="acube-nav-dot" />
+                              )}
                             </span>
-                            <span>{item.label}</span>
+                            <span className="min-w-0 truncate">{item.label}</span>
                             {count > 0 && (
                               <>
-                                {/* The count is in the link's name ("Announcements 2 unread"); the badge only shows it. */}
+                                {/* The count is in the link's name ("Announcements 2 unread"); the badge only shows it.
+                                    Candidate §22: a 14% primary tint, solid primary on the selected item. */}
                                 <span
                                   aria-hidden="true"
-                                  className="ml-auto inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-ac-primary px-1.5 text-[11px] font-semibold text-ac-primary-fg tabular-nums group-data-[collapsible=icon]:hidden"
+                                  className="acube-nav-badge ml-auto inline-flex h-[18px] min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums group-data-[collapsible=icon]:hidden"
                                 >
                                   {badge(count)}
                                 </span>

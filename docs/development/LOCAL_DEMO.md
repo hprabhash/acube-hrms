@@ -44,7 +44,7 @@ For manual acceptance testing, [the demo guide](../demo/DEMO_GUIDE.md) lists eve
 
 - **Organisation** (Asha A; the menu's Organisation and Settings items):
   - branches (Chennai head office, Coimbatore, Bengaluru, Pune), departments with sub-departments, and designations: add, edit, deactivate; a duplicate name or code is refused on its field;
-  - holiday calendars: the 2026 organisation-wide calendar is published (read-only); the 2027 draft takes new holidays and can be published. Start a branch calendar from the "Calendar" choice;
+  - holiday calendars: the 2026 and 2027 organisation-wide calendars are published (read-only); the 2028 draft takes new holidays and can be published. Start a branch calendar from the "Calendar" choice;
   - Settings: the security settings (password length, lockout, two-step, sessions) within the approved limits.
   - Integrations (IMP-151): what the portal connects to, in its true state. Google sign-in is "Not set up" until the operator sets it up. Email delivery shows the demo console and the last 7 days' counts. The bank advice file is available. The rest are "Not available", each with its reason. The Email templates tab is here too: "Send test" sends the saved template, with sample data, to your own email, which is the demo console here.
 - **Users & roles** (Asha A; Administration, then Users & roles):

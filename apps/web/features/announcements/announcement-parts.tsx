@@ -4,12 +4,12 @@
 // (L1045, STT L1962), the card's ghost button (L1049), the status segment in the kit's segment
 // pattern, and the confirmation message with an optional action (the design's toast with Undo,
 // L1326-1350, L1972), shown in place like the other module screens' messages.
-import { useId, type Ref } from "react";
-import { Megaphone } from "lucide-react";
+import { toasts } from "@/components/app/toast";
+import { CalendarDays, GraduationCap, Megaphone, PartyPopper, Receipt, Star, TreePalm, TriangleAlert, type LucideIcon } from "lucide-react";
 import { buttonClass } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
 import { cn } from "@/lib/utils";
-import type { PostStatus } from "./announcements-client";
+import type { Post, PostStatus } from "./announcements-client";
 
 /** The design's pill: 22px high, 11px radius, 11px/600 (L1045). */
 const pill = "inline-flex h-[22px] shrink-0 items-center gap-[5px] rounded-[11px] px-2 text-[11px] font-semibold whitespace-nowrap";
@@ -48,13 +48,28 @@ export function UnreadChip() {
 
 /** The 40px icon tile (L1043): surface-2 whatever the status. The API keeps no icon per post, so
  * every post has the design's megaphone for new posts (L1975). */
-export function PostIcon({ size = "md" }: { size?: "sm" | "md" }) {
+export type PostIconName = Post["icon"];
+
+/** The post icons HR chooses from (UX-E-214, D-79; Announcements.dc.html POSTS), in the form's order. */
+export const POST_ICONS: { id: PostIconName; label: string; icon: LucideIcon }[] = [
+  { id: "megaphone", label: "General notice", icon: Megaphone },
+  { id: "calendar", label: "Date or deadline", icon: CalendarDays },
+  { id: "palm", label: "Holiday", icon: TreePalm },
+  { id: "receipt", label: "Pay or tax", icon: Receipt },
+  { id: "star", label: "Appraisal", icon: Star },
+  { id: "alert", label: "Alert", icon: TriangleAlert },
+  { id: "graduation", label: "Training", icon: GraduationCap },
+  { id: "party", label: "Celebration", icon: PartyPopper },
+];
+
+export function PostIcon({ icon = "megaphone", size = "md" }: { icon?: PostIconName; size?: "sm" | "md" }) {
+  const Icon = POST_ICONS.find((i) => i.id === icon)?.icon ?? Megaphone;
   return (
     <span
       aria-hidden="true"
       className={cn("grid shrink-0 place-items-center bg-ac-surface-2 text-ac-fg-2", size === "md" ? "size-10 rounded-xl" : "size-8 rounded-lg")}
     >
-      <Megaphone className={size === "md" ? "size-[18px]" : "size-4"} strokeWidth={1.9} />
+      <Icon className={size === "md" ? "size-[18px]" : "size-4"} strokeWidth={1.9} />
     </span>
   );
 }
@@ -71,30 +86,10 @@ export const ghostSmall = cn(buttonClass, "h-7 border-ac-border-strong px-2.5 te
 
 export type Flash = { title: string; detail?: string; action?: { label: string; run: () => void } } | null;
 
-export function FlashMessage({ flash, actionRef }: { flash: NonNullable<Flash>; actionRef?: Ref<HTMLButtonElement> }) {
-  const id = useId();
-  return (
-    <div role="status" aria-labelledby={id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
-      <p className="min-w-0 flex-1 break-words">
-        <b id={id} className="font-semibold">
-          {flash.title}
-        </b>
-        {flash.detail && (
-          <>
-            <span aria-hidden="true" className="text-ac-fg-2">
-              {" · "}
-            </span>
-            <span className="text-ac-fg-2">{flash.detail}</span>
-          </>
-        )}
-      </p>
-      {flash.action && (
-        <button ref={actionRef} type="button" className={ghostSmall} onClick={flash.action.run}>
-          {flash.action.label}
-        </button>
-      )}
-    </div>
-  );
+/** Shows a Flash as a success toast (D-68); its action becomes the toast's action. */
+export function toastFlash(flash: Flash) {
+  if (!flash) return;
+  toasts.success({ title: flash.title, description: flash.detail, actions: flash.action ? [{ label: flash.action.label, onClick: flash.action.run }] : undefined });
 }
 
 export function Problem({ children }: { children: string }) {
@@ -102,6 +97,19 @@ export function Problem({ children }: { children: string }) {
     <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
       {children}
     </p>
+  );
+}
+
+// ---- The drawers' choice control (Main.dc.html .seg L199-203; UX-E-208) ----
+
+/** One joined control with dividers; the chosen option sits on the card with an inset ring. Used
+ * by the help desk's and the announcements' drawers. */
+export const segTrackClass =
+  "flex w-fit max-w-full flex-wrap overflow-hidden rounded-[8px] border border-ac-border-strong bg-ac-surface-2 divide-x divide-ac-border";
+export function segOptionClass(on: boolean) {
+  return cn(
+    "h-8 px-3 text-[12.5px] outline-none ac-hit transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 focus-visible:ring-inset",
+    on ? "bg-ac-card font-semibold text-ac-fg ring-1 ring-ac-primary ring-inset" : "text-ac-fg-2 hover:bg-ac-hover hover:text-ac-fg",
   );
 }
 

@@ -11,12 +11,13 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Banknote, Check, Landmark, RefreshCw } from "lucide-react";
+import { ArrowLeft, Banknote, Check, Download, RefreshCw } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { buttonClass, cardClass, EmptyState, ErrorState, FormDialog, inputClass, LoadingRows, primaryClass, SelectField, TextField } from "@/components/app/kit";
+import { Busy, buttonClass, cardClass, EmptyState, ErrorState, FormDialog, inputClass, LoadingRows, primaryClass, SelectField, TextField } from "@/components/app/kit";
 import { Label } from "@/components/ui/label";
 import { useFirstErrorFocus } from "@/components/app/first-error-focus";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { EMPLOYMENT_WORDS, formatDate, ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
@@ -531,8 +532,6 @@ export function SettlementPage({
 }) {
   const [state, reload] = useLoad(() => getSettlement(api, runId), [api, runId]);
   const [busy, setBusy] = useState<"approve" | "paid" | "bank" | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [modal, setModal] = useState<"approve" | "paid" | "compute" | null>(null);
 
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading the settlement" />;
@@ -555,35 +554,42 @@ export function SettlementPage({
 
   async function act(what: "approve" | "paid") {
     setBusy(what);
-    setProblem(null);
-    setNotice(null);
+    // One toast per action (D-68): loading, then the outcome in place.
+    const id = toasts.loading({ title: what === "approve" ? "Approving the settlement…" : "Marking the settlement paid…" }, `settlement-${what}`);
     const r = await (what === "approve" ? approveSettlement(api, runId) : markPaid(api, runId));
     setBusy(null);
     setModal(null);
-    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "signed_out") return (toasts.dismiss(id), goToSignIn());
     if (r.kind !== "ok") {
-      setProblem(settlementRefusal(r));
+      toasts.error({ title: what === "approve" ? "Couldn't approve the settlement" : "Couldn't mark the settlement paid", description: settlementRefusal(r) }, `settlement-${what}`);
       return reload();
     }
-    setNotice(what === "approve" ? "Approved and locked. Pay it with the next bank advice, then mark it paid." : "Marked paid. The exit is closed.");
+    toasts.success({
+      title: what === "approve" ? "Settlement approved" : "Settlement marked paid",
+      description: what === "approve" ? "Approved and locked. Pay it with the next bank advice, then mark it paid." : "Marked paid. The exit is closed.",
+    }, `settlement-${what}`);
     reload();
   }
 
   async function saveBankAdvice() {
     setBusy("bank");
-    setProblem(null);
-    setNotice(null);
     const r = await bankAdvice(api, runId);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
     const failed = "Bank advice wasn't generated. Nothing was exported and no file was sent to the bank.";
-    if (r.kind !== "ok") return setProblem(`${failed} ${settlementRefusal(r)}`);
+    if (r.kind !== "ok") return void toasts.error({ title: "Bank advice not generated", description: `${failed} ${settlementRefusal(r)}` }, "settlement-bank");
     // D-08: the API made the file, a private export file of the caller's, opened through a 5-minute link.
-    setNotice(`Bank advice saved as ${r.data.fileName}: ${money(r.data.total)}, batch ${r.data.reference}. Only you can download it; it is deleted after 24 hours.`);
+    toasts.success({
+      title: "Bank advice saved",
+      description: `Bank advice saved as ${r.data.fileName}: ${money(r.data.total)}, batch ${r.data.reference}. Only you can download it; it is deleted after 24 hours.`,
+    }, "settlement-bank");
     const l = await downloadLink(api, r.data.fileId);
     if (l.kind === "signed_out") return goToSignIn();
     if (l.kind === "ok" && isWebUrl(l.data.url)) return openUrl(l.data.url);
-    setProblem(`The bank advice file did not open. ${failMessage(l.kind === "ok" ? { kind: "error" } : l)} You can try Bank advice again: it repeats the same batch.`);
+    toasts.error({
+      title: "The file didn't open",
+      description: `The bank advice file did not open. ${failMessage(l.kind === "ok" ? { kind: "error" } : l)} You can try Bank advice again: it repeats the same batch.`,
+    });
   }
 
   const [exitWord] = statusWords(s.status);
@@ -622,12 +628,12 @@ export function SettlementPage({
                 type="button"
                 className={buttonClass}
                 disabled={busy !== null}
-                aria-busy={busy === "bank"}
                 aria-label="Bank advice (CSV download)"
                 onClick={() => void saveBankAdvice()}
               >
-                <Landmark aria-hidden="true" className="size-4" />
-                Bank advice
+                <Busy busy={busy === "bank"} label="Downloading" icon={Download}>
+                  Bank advice
+                </Busy>
               </button>
             )}
             {canManage && open && (
@@ -668,12 +674,6 @@ export function SettlementPage({
         )}
       </section>
 
-      {notice && (
-        <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
-          {notice}
-        </p>
-      )}
-      {problem && <ErrorState message={problem} />}
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className={cn(cardClass, "p-5")}>
@@ -740,8 +740,8 @@ export function SettlementPage({
           onClose={() => setModal(null)}
           onDone={(ok, why) => {
             setModal(null);
-            setNotice(ok ? "Computed again from today's records. Someone else approves it." : null);
-            setProblem(ok ? null : (why ?? null));
+            if (ok) toasts.success({ title: "Settlement computed", description: "Computed again from today's records. Someone else approves it." }, "settlement-compute");
+            else if (why) toasts.error({ title: "Couldn't compute the settlement", description: why }, "settlement-compute");
             reload();
           }}
         />

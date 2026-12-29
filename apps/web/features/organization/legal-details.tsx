@@ -10,6 +10,7 @@ import { createApiClient, type ApiClient } from "@acube/api-client";
 import { CircleAlert, Lock } from "lucide-react";
 import { Busy, ErrorState, LoadingRows, buttonClass, cardClass, inputClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
@@ -32,6 +33,7 @@ import {
   type LegalField,
   type LegalKey,
 } from "./legal-details-client";
+import { plainSource } from "@/lib/plain-source";
 
 type Text = Record<LegalKey, string>;
 
@@ -89,7 +91,6 @@ export function LegalDetailsForm({ api }: { api: ApiClient }) {
   const [branchErrors, setBranchErrors] = useState<Record<string, string | undefined>>({});
   const [errors, setErrors] = useState<Partial<Record<LegalKey, string>>>({});
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const saved = state.kind === "ok" ? state.data : null;
   const text = useMemo(() => draft ?? (saved ? asText(saved) : null), [draft, saved]);
@@ -115,7 +116,6 @@ export function LegalDetailsForm({ api }: { api: ApiClient }) {
 
   async function save() {
     if (!text) return;
-    setMessage(null);
     setProblem(null);
     const found: Partial<Record<LegalKey, string>> = {};
     for (const f of LEGAL_FIELDS) {
@@ -141,11 +141,13 @@ export function LegalDetailsForm({ api }: { api: ApiClient }) {
     if (r.kind === "ok") {
       setDraft(null);
       setBranchDraft(null);
-      setMessage(
-        r.data.detailsVersion === d.detailsVersion
+      const same = r.data.detailsVersion === d.detailsVersion;
+      toasts.success({
+        title: same ? "Nothing changed" : "Legal details saved",
+        description: same
           ? "Nothing changed."
           : `Saved as version ${r.data.detailsVersion}, from ${r.data.effectiveFrom ? dayLabel(r.data.effectiveFrom) : "today"}. Payslips of runs approved earlier keep the details they were issued with.`,
-      );
+      });
       return reload();
     }
     if (r.kind === "invalid") {
@@ -185,7 +187,7 @@ export function LegalDetailsForm({ api }: { api: ApiClient }) {
         </h2>
         <p className="text-[13px] text-ac-fg-2">Shown on payslips, letters and statutory outputs. A field left empty prints as &ldquo;Not set&rdquo;.</p>
         <p className="text-[12px] text-ac-muted">
-          Source: {d.source}. Version {d.detailsVersion} is in force{d.effectiveFrom ? ` from ${dayLabel(d.effectiveFrom)}` : " from the start"}. Formats are checked; the values are not
+          Source: {plainSource(d.source)}. Version {d.detailsVersion} is in force{d.effectiveFrom ? ` from ${dayLabel(d.effectiveFrom)}` : " from the start"}. Formats are checked; the values are not
           verified with any department.
         </p>
       </div>
@@ -196,17 +198,6 @@ export function LegalDetailsForm({ api }: { api: ApiClient }) {
         </p>
       )}
       {!d.canChange && !locked && <p className="text-[13px] text-ac-muted">Only an organisation administrator for all branches changes these.</p>}
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {problem}
-        </p>
-      )}
       <form
         noValidate
         className="grid gap-6"
@@ -270,6 +261,12 @@ export function LegalDetailsForm({ api }: { api: ApiClient }) {
               </div>
             ))}
           </fieldset>
+        )}
+        {problem && (
+          <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+            <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+            {problem}
+          </p>
         )}
         {editable && (
           <div className="flex flex-wrap gap-2">

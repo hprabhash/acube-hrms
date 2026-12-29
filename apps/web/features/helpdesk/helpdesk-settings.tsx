@@ -11,10 +11,13 @@ import { cardClass, ErrorState, inputClass, LoadingRows, PageHeader, primaryClas
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { FlashMessage, Problem, type Flash } from "@/features/announcements/announcement-parts";
+import { Problem } from "@/features/announcements/announcement-parts";
+import { toasts } from "@/components/app/toast";
 import { getHelpdeskSettings, saveHelpdeskSettings, type HelpdeskSettings } from "./helpdesk-client";
 import { targetWords } from "./helpdesk-logic";
 import { AreaLockNote, useAreaLock } from "@/features/policy-settings/area-lock";
+import { Busy } from "@/components/app/busy";
+import { plainSource } from "@/lib/plain-source";
 
 type Key = "urgent" | "high" | "normal" | "low" | "reopenDays" | "dueSoonPercent";
 type Values = Record<Key, string>;
@@ -70,8 +73,8 @@ export function HelpdeskSettingsView({ api, manages }: { api: ApiClient; manages
       <>
         <p role="note" className="rounded-[10px] bg-ac-info-soft px-3.5 py-3 text-[13px] text-ac-fg-2">
           <b className="font-semibold text-ac-fg">Source: </b>
-          <span>{s.source}</span>
-          {s.isDefault && <span>{". These are provisional defaults until the owner approves them."}</span>}
+          <span>{plainSource(s.source)}</span>
+          {s.isDefault && <span>{". These are provisional defaults until your company confirms them."}</span>}
         </p>
         <AreaLockNote lock={lock} />
         {manages && !lock ? (
@@ -124,7 +127,6 @@ function SettingsForm({ api, settings, onSaved }: { api: ApiClient; settings: He
   const [tried, setTried] = useState(false);
   const [server, setServer] = useState<Partial<Record<Key, string>>>({});
   const [busy, setBusy] = useState(false);
-  const [flash, setFlash] = useState<Flash>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const focusFirstError = useFirstErrorFocus(formRef);
@@ -137,7 +139,6 @@ function SettingsForm({ api, settings, onSaved }: { api: ApiClient; settings: He
     if (busy) return;
     setTried(true);
     setServer({});
-    setFlash(null);
     setProblem(null);
     if (Object.keys(errors).length) return focusFirstError();
     setBusy(true);
@@ -149,7 +150,8 @@ function SettingsForm({ api, settings, onSaved }: { api: ApiClient; settings: He
     });
     setBusy(false);
     if (r.kind === "ok") {
-      setFlash({ title: "Help desk settings saved", detail: "They apply to every ticket from now on." });
+      // The outcome is a toast (D-68); a refusal stays inline beside the form.
+      toasts.success({ title: "Help desk settings saved", description: "They apply to every ticket from now on." });
       return onSaved(r.data);
     }
     if (r.kind === "signed_out") return goToSignIn();
@@ -204,7 +206,6 @@ function SettingsForm({ api, settings, onSaved }: { api: ApiClient; settings: He
 
   return (
     <form ref={formRef} noValidate onSubmit={submit} className="grid gap-5">
-      {flash && <FlashMessage flash={flash} />}
       {problem && <Problem>{problem}</Problem>}
       <section aria-labelledby={`${base}-t`} className={cn(cardClass, "grid gap-4 px-5 py-4 shadow-xs")}>
         <div>
@@ -223,7 +224,9 @@ function SettingsForm({ api, settings, onSaved }: { api: ApiClient; settings: He
       </section>
       <div className="flex justify-end">
         <button type="submit" className={primaryClass} disabled={busy}>
-          {busy ? "Saving…" : "Save settings"}
+          <Busy busy={busy} label="Saving…">
+            Save settings
+          </Busy>
         </button>
       </div>
     </form>

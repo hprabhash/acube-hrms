@@ -6,7 +6,8 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { EmptyState, ErrorState, LoadingRows, buttonClass, cardClass } from "@/components/app/kit";
+import { Busy, EmptyState, ErrorState, LoadingRows, buttonClass, cardClass, IconTip } from "@/components/app/kit";
+import { toasts } from "@/components/app/toast";
 import { useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -28,14 +29,20 @@ export function TeamOvertime({ api, today }: { api: ApiClient; today: string }) 
   const [month, setMonth] = useState(current);
   const [state, reload] = useLoad(() => teamOvertime(api, month), [api, month]);
   const [approving, setApproving] = useState<OvertimeRow | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [withdrawing, setWithdrawing] = useState<string | null>(null);
   const name = monthName(month);
 
+  // A refusal is an error toast: a banner above the list would push the row just used away (UX-F-047).
   async function withdraw(r: OvertimeRow) {
-    setError(null);
+    setWithdrawing(r.employee.id);
     const res = await approveOvertime(api, r.employee.id, month, 0);
+    setWithdrawing(null);
     if (res.kind === "ok") reload();
-    else setError(res.kind === "conflict" ? "This month's payroll is approved: the approval can no longer change." : failMessage(res));
+    else
+      toasts.error({
+        title: "Couldn't withdraw the approval",
+        description: res.kind === "conflict" ? "This month's payroll is approved: the approval can no longer change." : failMessage(res),
+      });
   }
 
   return (
@@ -45,25 +52,24 @@ export function TeamOvertime({ api, today }: { api: ApiClient; today: string }) 
           {`Overtime, ${name}`}
         </h2>
         <div className="flex gap-2">
-          <button type="button" className={cn(buttonClass, "px-2")} aria-label="Previous overtime month" onClick={() => setMonth(shiftMonth(month, -1))}>
-            <ChevronLeft aria-hidden="true" className="size-4" />
-          </button>
-          <button
-            type="button"
-            className={cn(buttonClass, "px-2")}
-            aria-label="Next overtime month"
-            disabled={month >= current}
-            onClick={() => setMonth(shiftMonth(month, 1))}
-          >
-            <ChevronRight aria-hidden="true" className="size-4" />
-          </button>
+          <IconTip tip="Previous overtime month">
+            <button type="button" className={cn(buttonClass, "px-2")} aria-label="Previous overtime month" onClick={() => setMonth(shiftMonth(month, -1))}>
+              <ChevronLeft aria-hidden="true" className="size-4" />
+            </button>
+          </IconTip>
+          <IconTip tip="Next overtime month">
+            <button
+              type="button"
+              className={cn(buttonClass, "px-2")}
+              aria-label="Next overtime month"
+              disabled={month >= current}
+              onClick={() => setMonth(shiftMonth(month, 1))}
+            >
+              <ChevronRight aria-hidden="true" className="size-4" />
+            </button>
+          </IconTip>
         </div>
       </div>
-      {error && (
-        <p role="alert" className="border-b border-ac-border px-5 py-2 text-[13px] text-ac-danger">
-          {error}
-        </p>
-      )}
       {state.kind === "loading" ? (
         <LoadingRows rows={3} label="Loading team overtime" />
       ) : state.kind !== "ok" ? (
@@ -85,8 +91,10 @@ export function TeamOvertime({ api, today }: { api: ApiClient; today: string }) 
                     {r.approval ? "Change" : "Approve"}
                   </button>
                   {r.approval && (
-                    <button type="button" className={small} aria-label={`Withdraw the approval for ${r.employee.displayName}`} onClick={() => void withdraw(r)}>
-                      Withdraw
+                    <button type="button" className={small} aria-label={`Withdraw the approval for ${r.employee.displayName}`} disabled={withdrawing !== null} onClick={() => void withdraw(r)}>
+                      <Busy busy={withdrawing === r.employee.id} label="Withdrawing…">
+                        Withdraw
+                      </Busy>
                     </button>
                   )}
                 </div>

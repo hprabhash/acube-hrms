@@ -173,6 +173,18 @@ AssetDetail:
           description: The maintenance log (Z-37c, D-27 (7)), newest first.
           items:
             $ref: "#/AssetMaintenance"
+        holderExit:
+          description: >-
+            UX-E-110 (D-78 (5)): the holder's open exit, only for a caller who manages it (exits.manage
+            covering the holder, never their own); null otherwise. recovery is true when a recovery for
+            this device is in force on it.
+          oneOf:
+            - type: object
+              required: [id, recovery]
+              properties:
+                id: { type: string, format: uuid }
+                recovery: { type: boolean }
+            - type: "null"
 AssetPage:
   type: object
   required: [data, page]
@@ -311,8 +323,26 @@ Urgency:
   enum: [low, normal, high]
 AssetRequest:
   type: object
-  required: [id, employee, kind, asset, details, urgency, status, resolutionNote, createdAt, updatedAt]
+  required: [id, employee, kind, asset, details, urgency, status, resolutionNote, createdAt, updatedAt, closedAt, dueOn, loanerWanted, loaner]
   properties:
+    closedAt:
+      type: [string, "null"]
+      format: date-time
+      description: D-78 (9) - when it closed, recorded by the database; null until then.
+    dueOn:
+      type: [string, "null"]
+      format: date
+      description: >-
+        D-78 (9): the day the asset settings' SLA ends, counted in working days (the company's weekly offs
+        left out) from the day it was raised; null for a return, which has none.
+    loanerWanted:
+      type: boolean
+      description: D-80 (12) - the requester asked for a loaner while the device is repaired (repairs only).
+    loaner:
+      description: D-80 (12) - the loaner IT handed over, while it is out or once returned; null before.
+      oneOf:
+        - $ref: "#/AssetLoaner"
+        - type: "null"
     id:
       type: string
       format: uuid
@@ -355,9 +385,66 @@ AssetRequestWrite:
       maxLength: 1000
     urgency:
       $ref: "#/Urgency"
+    loanerWanted:
+      type: boolean
+      description: D-80 (12) - ask for a loaner while the device is repaired; repairs only (422 /loanerWanted otherwise).
+AssetLoaner:
+  type: object
+  required: [asset, returnBy, returnedOn, overdue]
+  properties:
+    asset:
+      $ref: "#/AssetRef"
+    returnBy:
+      type: string
+      format: date
+    returnedOn:
+      type: [string, "null"]
+      format: date
+    overdue:
+      type: boolean
+      description: Still out after its return-by date (the company's today).
+AssetLoanerHandover:
+  type: object
+  additionalProperties: false
+  required: [assetId, returnBy]
+  properties:
+    assetId:
+      type: string
+      format: uuid
+      description: A device in stock (409 not_in_stock).
+    returnBy:
+      type: string
+      format: date
+      description: Today or later (422 /returnBy).
+    condition:
+      $ref: "#/HandoverCondition"
+AssetRequestSla:
+  type: object
+  required: [repairDays, replacementDays]
+  description: D-78 (9) - the asset settings' SLAs in working days; new items share the replacement SLA, returns have none.
+  properties:
+    repairDays: { type: integer }
+    replacementDays: { type: integer }
+AssetRequestResolution:
+  type: object
+  required: [from, closed, averageDays, withinSlaPercent]
+  description: >-
+    D-78 (9): the requests closed in the last 90 days (from the company's today): how many, their
+    average days from raised to closed (one decimal), and the share closed by their SLA's last day.
+  properties:
+    from:
+      type: string
+      format: date
+    closed:
+      type: integer
+      minimum: 0
+    averageDays:
+      type: [number, "null"]
+    withinSlaPercent:
+      type: [integer, "null"]
 AssetRequestPage:
   type: object
-  required: [data, page]
+  required: [data, page, sla]
   properties:
     data:
       type: array
@@ -365,6 +452,102 @@ AssetRequestPage:
         $ref: "#/AssetRequest"
     page:
       $ref: "./common.yaml#/schemas/PageInfo"
+    statusCounts:
+      description: >-
+        Only on `GET /asset-requests`: the requests in the caller's reach by stage, whatever the
+        stage filter and the page.
+      $ref: "#/AssetRequestStatusCounts"
+    kindCounts:
+      description: >-
+        Only on `GET /asset-requests`: the requests the stage filter matches by kind, whatever
+        the page.
+      $ref: "#/AssetRequestKindCounts"
+    insights:
+      description: Only on `GET /asset-requests`, and only on the first page (no cursor).
+      $ref: "#/AssetRequestInsights"
+    sla:
+      $ref: "#/AssetRequestSla"
+AssetRequestWeek:
+  type: object
+  required: [from, count]
+  properties:
+    from:
+      type: string
+      format: date
+      description: The week's Monday.
+    count:
+      type: integer
+      minimum: 0
+AssetRequestInsights:
+  type: object
+  description: >-
+    D-77 (UX-E-119): the requests in the caller's reach, whatever the stage filter and the page,
+    raised in each of the last 8 weeks (Monday to Sunday in the company's time zone, this week
+    last) and raised this calendar quarter by kind; the loaners out and overdue (D-80 (12)); and how
+    long closed requests took against their SLA (D-78 (9)).
+  required: [weeks, quarterFrom, quarterKinds, loanersOut, loanersOverdue, resolution]
+  properties:
+    loanersOut:
+      type: integer
+      minimum: 0
+    loanersOverdue:
+      type: integer
+      minimum: 0
+    resolution:
+      $ref: "#/AssetRequestResolution"
+    weeks:
+      type: array
+      minItems: 8
+      maxItems: 8
+      items:
+        $ref: "#/AssetRequestWeek"
+    quarterFrom:
+      type: string
+      format: date
+      description: The first day of the company's current calendar quarter.
+    quarterKinds:
+      $ref: "#/AssetRequestKindCounts"
+AssetRequestStatusCounts:
+  type: object
+  required: [submitted, approved, rejected, with_vendor, ready, closed, cancelled]
+  properties:
+    submitted:
+      type: integer
+      minimum: 0
+    approved:
+      type: integer
+      minimum: 0
+    rejected:
+      type: integer
+      minimum: 0
+    with_vendor:
+      type: integer
+      minimum: 0
+    ready:
+      type: integer
+      minimum: 0
+    closed:
+      type: integer
+      minimum: 0
+    cancelled:
+      type: integer
+      minimum: 0
+AssetRequestKindCounts:
+  type: object
+  required: [new_item, repair, replacement, return]
+  properties:
+    new_item:
+      type: integer
+      minimum: 0
+    repair:
+      type: integer
+      minimum: 0
+    replacement:
+      type: integer
+      minimum: 0
+    return:
+      type: integer
+      minimum: 0
 AssetRequestAdvance:
   type: object
   additionalProperties: false
@@ -377,6 +560,48 @@ AssetRequestAdvance:
       type: [string, "null"]
       maxLength: 1000
       description: Shown to the requester. Required to reject.
+# UX-E-120 (D-79): the IT approvals' bulk decision on submitted requests.
+AssetRequestBulkAdvance:
+  type: object
+  additionalProperties: false
+  required: [status, requestIds]
+  properties:
+    status:
+      type: string
+      enum: [approved, rejected]
+    note:
+      type: [string, "null"]
+      maxLength: 1000
+      description: Shown to each requester. Required to reject.
+    requestIds:
+      type: array
+      minItems: 1
+      maxItems: 50
+      uniqueItems: true
+      items:
+        type: string
+        format: uuid
+AssetRequestBulkResult:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        type: object
+        required: [requestId, outcome, code, message]
+        properties:
+          requestId:
+            type: string
+            format: uuid
+          outcome:
+            type: string
+            enum: [advanced, refused]
+          code:
+            description: "Why a request was refused: bad_stage, not_found, forbidden, or another problem's code."
+            type: [string, "null"]
+          message:
+            type: [string, "null"]
 # Software licences (Z-37b; owner decision D-27 (6)): seats given to employees, an expiry date
 # and a warning to the asset managers of the licence's branch.
 Licence:
@@ -591,6 +816,69 @@ AssetDueList:
         $ref: "#/Asset"
     withinDays:
       type: integer
+# Figures beside the inventory: counts of what the caller's own lists return. Nothing stored.
+AssetSummary:
+  type: object
+  required: [total, byStatus, withinDays, warrantyEndingSoon, warrantyEnded, licences, byCategory, inStockByCategory]
+  properties:
+    total:
+      type: integer
+      minimum: 0
+      description: The devices `GET /assets` returns to the caller (with `branchId`, that branch's).
+    byStatus:
+      $ref: "#/AssetStatusCounts"
+    withinDays:
+      type: integer
+      description: The days asked, or the default.
+    warrantyEndingSoon:
+      type: integer
+      minimum: 0
+      description: Devices not retired whose warranty ends from today to today plus withinDays.
+    warrantyEnded:
+      type: integer
+      minimum: 0
+      description: Devices not retired whose warranty ended before today.
+    licences:
+      type: integer
+      minimum: 0
+      description: The licences `GET /licences` returns to the caller (with `branchId`, that branch's).
+    byCategory:
+      $ref: "#/AssetCategoryCounts"
+      description: "UX-E-109 (D-79): the devices by category, for the asset directory's category chips."
+    inStockByCategory:
+      $ref: "#/AssetCategoryCounts"
+      description: 'UX-E-109 (D-79): the devices in stock by category ("8 laptops ready").'
+AssetCategoryCounts:
+  type: object
+  required: [laptop, desktop, monitor, phone, tablet, accessory, other]
+  properties:
+    laptop: { type: integer, minimum: 0 }
+    desktop: { type: integer, minimum: 0 }
+    monitor: { type: integer, minimum: 0 }
+    phone: { type: integer, minimum: 0 }
+    tablet: { type: integer, minimum: 0 }
+    accessory: { type: integer, minimum: 0 }
+    other: { type: integer, minimum: 0 }
+AssetSort:
+  type: string
+  enum: [tag, name, category, status, holder, purchaseDate, warrantyEnd]
+  description: "UX-E-104 (D-79): what the asset list is ordered by; the tag by default."
+AssetStatusCounts:
+  type: object
+  required: [in_stock, assigned, in_repair, retired]
+  properties:
+    in_stock:
+      type: integer
+      minimum: 0
+    assigned:
+      type: integer
+      minimum: 0
+    in_repair:
+      type: integer
+      minimum: 0
+    retired:
+      type: integer
+      minimum: 0
 # The asset import (Z-37d; owner decisions D-27 (9) and D-37): a CSV file, checked row by row
 # before anything is saved; all rows are saved or none.
 AssetImport:

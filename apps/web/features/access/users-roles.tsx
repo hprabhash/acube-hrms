@@ -5,12 +5,13 @@
 // never optimistic. A grant may come back granted (201), as a request for a second approval
 // (202), or refused with its reason (403).
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Check, Info, Lock, TriangleAlert } from "lucide-react";
+import { Check, Info, Lock, Search, TriangleAlert, Plus, Save } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Label } from "@/components/ui/label";
 import {
   Busy,
   EmptyState,
+  NoMatch,
   ErrorState,
   FormDialog,
   LoadingRows,
@@ -23,6 +24,7 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad, type Loaded } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listBranches, type Branch } from "@/features/organization/org-client";
@@ -34,6 +36,7 @@ import {
   isPending,
   listPermissions,
   listRoles,
+  listRoleHolders,
   listUserRoles,
   listStatusChanges,
   listUsers,
@@ -117,7 +120,6 @@ function Note({ tone, title, children }: { tone: "info" | "warning" | "lock"; ti
 /** A wide table's sideways scroll, reachable by keyboard (WCAG 2.1.1). */
 function Scroll({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
     <div role="region" aria-label={label} tabIndex={0} className="overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
       {children}
     </div>
@@ -147,7 +149,18 @@ const pairsOf = (d: Draft) =>
 /** Roles & permissions (04-01). With access.roles.assign, a role's permission set can be edited
  * (IMP-218, RBAC-003): every catalogue code, use and may assign apart, saved against the version
  * shown; a gated change becomes a request for a second administrator. The database decides. */
-export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?: boolean }) {
+export function RolesPanel({
+  api,
+  canEdit = false,
+  canSeeHolders = false,
+  timeZone = "Asia/Kolkata",
+}: {
+  api: ApiClient;
+  canEdit?: boolean;
+  /** The caller holds users.view as well as access.roles.view: the role's holders are shown (D-77). */
+  canSeeHolders?: boolean;
+  timeZone?: string;
+}) {
   const [state, reload] = useLoad(async () => {
     const [roles, perms] = await Promise.all([listRoles(api), listPermissions(api)]);
     if (roles.kind !== "ok") return roles;
@@ -158,8 +171,8 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [message, setMessage] = useState("");
   const [dialog, setDialog] = useState<"create" | "details" | "retire" | null>(null);
+  const [find, setFind] = useState("");
 
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading roles" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
@@ -168,6 +181,8 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
   const roles = [...state.data.roles.filter((r) => r.status !== "retired"), ...state.data.roles.filter((r) => r.status === "retired")];
   if (roles.length === 0) return <EmptyState title="No roles yet" />;
   const role = roles.find((r) => r.id === selected) ?? roles[0]!;
+  const needle = find.trim().toLowerCase();
+  const shownRoles = needle ? roles.filter((r) => r.name.toLowerCase().includes(needle)) : roles;
   const active = role.status !== "retired";
   const catalogue = new Map(perms.map((p) => [p.code, p]));
   const use = new Set(role.permissions.map((p) => p.code));
@@ -195,16 +210,19 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
     if (!draft) return;
     setSaving(true);
     setProblem(null);
-    setMessage("");
     const r = await changeRolePermissions(api, role.id, role.version, pairsOf(draft));
     setSaving(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") {
       setDraft(null);
-      setMessage(
+      // Outcomes are toasts (D-68); a refused save stays beside the editor.
+      toasts.success(
         isPending(r.data)
-          ? `This change needs a second approval. A request was created under Security requests; ${role.name} stays as it is until it is approved.`
-          : `${role.name} saved. Holders get the new permissions at their next request.`,
+          ? {
+              title: "Sent for approval",
+              description: `This change needs a second approval. A request was created under Security requests; ${role.name} stays as it is until it is approved.`,
+            }
+          : { title: "Permissions saved", description: `${role.name} saved. Holders get the new permissions at their next request.` },
       );
       return reload();
     }
@@ -220,23 +238,33 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
   }
 
   return (
-    <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
-      <section aria-labelledby="roles-h" className={cn(cardClass, "min-w-0")}>
-        <div className="flex flex-wrap items-center gap-2 border-b border-ac-border px-5 py-4">
-          <div className="grid min-w-0 flex-1">
+    // The role library (Roles.dc.html L1094-1140; UX-B-034): 290px, sticky under the top bar on wide
+    // screens, with a search over the role names.
+    <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[290px_minmax(0,1fr)]">
+      <section aria-labelledby="roles-h" className={cn(cardClass, "min-w-0 lg:sticky lg:top-[84px]")}>
+        <div className="grid gap-3 border-b border-ac-border px-5 py-4">
+          <div className="grid min-w-0">
             <h2 id="roles-h" className="text-[15px] font-semibold text-ac-fg">
               Roles
             </h2>
             <p className="text-[13px] text-ac-muted">Pick a role to see its permissions</p>
           </div>
           {canEdit && (
-            <button type="button" className={primaryClass} onClick={() => setDialog("create")}>
+            <button type="button" className={cn(primaryClass, "w-full")} onClick={() => setDialog("create")}>
+              <Plus aria-hidden="true" className="size-4" />
               New custom role
             </button>
           )}
         </div>
+        <div className="border-b border-ac-border px-3 py-2.5">
+          <div className="relative">
+            <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ac-muted" />
+            <input type="search" aria-label="Search roles" placeholder="Search roles" value={find} maxLength={60} onChange={(e) => setFind(e.target.value)} className={cn(inputClass, "h-8 pl-8 text-[13px]")} />
+          </div>
+        </div>
+        {shownRoles.length === 0 && <p className="px-5 py-6 text-center text-[13px] text-ac-muted">No role matches</p>}
         <ul aria-label="Roles" className="divide-y divide-ac-border">
-          {roles.map((r) => (
+          {shownRoles.map((r) => (
             <li key={r.id}>
               <button
                 type="button"
@@ -271,11 +299,12 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
             setDraft(null);
             setProblem(null);
             setSelected(created.id);
-            setMessage(
-              pending
+            toasts.success({
+              title: "Role created",
+              description: pending
                 ? `${created.name} created. Its permissions from ${base} include sensitive ones, so they wait for a second administrator under Security requests.`
                 : `${created.name} created. Based on ${base}. Assign people from the list.`,
-            );
+            });
             reload();
           }}
         />
@@ -287,7 +316,7 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
           onClose={() => setDialog(null)}
           onSaved={(r) => {
             setDialog(null);
-            setMessage(`${r.name} saved.`);
+            toasts.success({ title: "Role details saved", description: `${r.name} saved.` });
             reload();
           }}
         />
@@ -301,7 +330,8 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
           onClose={() => setDialog(null)}
           onDone={() => {
             setDialog(null);
-            setMessage(`${role.name} retired.`);
+            // No Undo: a retired role can't be brought back.
+            toasts.success({ title: "Role retired", description: `${role.name} retired.` });
             reload();
           }}
         />
@@ -332,7 +362,6 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
               className={buttonClass}
               aria-label={`Edit permissions for ${role.name}`}
               onClick={() => {
-                setMessage("");
                 setProblem(null);
                 setDraft({ use: new Set(use), assign: new Set(assign) });
               }}
@@ -343,9 +372,6 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
           <p className="w-full text-[13px] text-ac-muted">Version {role.version}</p>
           {role.description && <p className="w-full text-[13px] break-words text-ac-fg-2">{role.description}</p>}
         </div>
-        <p role="status" className={cn("text-[13px] text-ac-fg", message && "mx-5 mt-4 rounded-lg bg-ac-success-soft px-4 py-3")}>
-          {message}
-        </p>
         {problem && (
           <p role="alert" className="mx-5 mt-4 rounded-lg bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
             {problem}
@@ -382,7 +408,7 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
             <tbody className="divide-y divide-ac-border">
               {codes.map((c) => (
                 <tr key={c}>
-                  <th scope="row" className={cn(tdClass, "font-mono text-[12px] font-normal break-all text-ac-fg")}>
+                  <th scope="row" className={cn(tdClass, "text-left font-mono text-[12px] font-normal break-words text-ac-fg")}>
                     {c}
                   </th>
                   <td className={cn(tdClass, "text-ac-fg")}>{catalogue.get(c)?.description ?? c}</td>
@@ -426,7 +452,7 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
             </button>
             {changes > 0 && (
               <button type="button" className={primaryClass} disabled={saving} onClick={() => void save()}>
-                <Busy busy={saving} label="Saving…">
+                <Busy icon={Save} busy={saving} label="Saving…">
                   Save changes
                 </Busy>
               </button>
@@ -438,7 +464,102 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
           </p>
         )}
       </section>
+      {canSeeHolders && <RoleHolderList key={role.id} api={api} role={role} timeZone={timeZone} />}
     </div>
+  );
+}
+
+/** People with this role (D-77, UX-B-034; design 04-04): read-only; a person's grants and account are changed in their access. */
+function RoleHolderList({ api, role, timeZone }: { api: ApiClient; role: Role; timeZone: string }) {
+  const [state, reload] = useLoad(() => listRoleHolders(api, role.id), [api, role.id]);
+  const [find, setFind] = useState("");
+  const needle = find.trim().toLowerCase();
+  const all = state.kind === "ok" ? state.data.data : [];
+  const shown = needle
+    ? all.filter((h) => [h.user.displayName, h.user.email, h.user.employee?.employeeCode ?? ""].some((v) => v.toLowerCase().includes(needle)))
+    : all;
+  const others = state.kind === "ok" ? state.data.others : 0;
+  return (
+    <section aria-labelledby="role-holders-h" className={cn(cardClass, "min-w-0 lg:col-start-2")}>
+      <div className="flex flex-wrap items-center gap-3 border-b border-ac-border px-5 py-4">
+        <h2 id="role-holders-h" className="text-[15px] font-semibold text-ac-fg">
+          People with this role
+        </h2>
+        {state.kind === "ok" && all.length > 0 && (
+          <label className="relative ml-auto w-full sm:w-[250px]">
+            <span className="sr-only">Search people with the {role.name} role</span>
+            <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ac-muted" />
+            <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search people" className={cn(inputClass, "pl-9")} />
+          </label>
+        )}
+      </div>
+      {state.kind === "loading" ? (
+        <div className="p-5">
+          <LoadingRows rows={3} label="Loading the people with this role" />
+        </div>
+      ) : state.kind !== "ok" ? (
+        <div className="p-5">
+          <ErrorState message={failMessage(state)} onRetry={reload} />
+        </div>
+      ) : all.length === 0 ? (
+        <p className="px-5 py-4 text-[13px] text-ac-muted">{others > 0 ? "No one you can see holds this role." : "Nobody holds this role yet."}</p>
+      ) : shown.length === 0 ? (
+        <NoMatch title="No one matches">Try another name, email or employee ID.</NoMatch>
+      ) : (
+        <Scroll label={`People with the ${role.name} role, scrollable`}>
+          <table className="w-full min-w-[780px] border-collapse text-[13px]">
+            <caption className="sr-only">People with the {role.name} role</caption>
+            <thead className="bg-ac-surface-2">
+              <tr>
+                <th scope="col" className={thClass}>Person</th>
+                <th scope="col" className={thClass}>Branches</th>
+                <th scope="col" className={thClass}>Last sign-in</th>
+                <th scope="col" className={thClass}>Two-step</th>
+                <th scope="col" className={thClass}>Account</th>
+                <th scope="col" className={thClass}>
+                  <span className="sr-only">View</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-ac-border">
+              {shown.map((h) => (
+                <tr key={h.userRoleId}>
+                  <th scope="row" className={cn(tdClass, "text-left font-normal")}>
+                    <span className="flex items-center gap-3">
+                      <Avatar name={h.user.displayName} />
+                      <span className="grid min-w-0">
+                        <span className="font-medium break-words text-ac-fg">{h.user.displayName}</span>
+                        <span className="text-[12px] break-words text-ac-muted">{h.user.employee ? `${h.user.employee.employeeCode} · ${h.user.email}` : h.user.email}</span>
+                      </span>
+                    </span>
+                  </th>
+                  <td className={cn(tdClass, "whitespace-nowrap text-ac-fg")}>
+                    {h.allBranches ? "All branches" : `${h.branchIds.length} ${h.branchIds.length === 1 ? "branch" : "branches"}`}
+                  </td>
+                  <td className={cn(tdClass, "whitespace-nowrap text-ac-fg-2")}>{h.lastSignInAt ? formatDateTime(h.lastSignInAt, timeZone) : "Never"}</td>
+                  <td className={tdClass}>
+                    <StatusPill status={h.user.twoStepEnabled ? "active" : "pending"} label={h.user.twoStepEnabled ? "On" : "Off"} />
+                  </td>
+                  <td className={tdClass}>
+                    <StatusPill status={h.user.status} />
+                  </td>
+                  <td className={cn(tdClass, "text-right")}>
+                    <a href={`/admin/users?tab=people&user=${h.user.id}`} className={buttonClass}>
+                      View <span className="sr-only">{h.user.displayName}</span>
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Scroll>
+      )}
+      {others > 0 && (
+        <p className="border-t border-ac-border px-5 py-3 text-[12px] text-ac-muted">
+          {others} more {others === 1 ? "person holds" : "people hold"} this role outside the branches you can see.
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -588,9 +709,7 @@ export function PeoplePanel({
             <ErrorState message={failMessage(page)} onRetry={reload} />
           </div>
         ) : rows.length === 0 ? (
-          <div className="p-5">
-            <EmptyState title="No one matches">Try another name or status.</EmptyState>
-          </div>
+          <NoMatch title="No one matches">Try another name or status.</NoMatch>
         ) : (
           <>
             <div className="overflow-x-auto">
@@ -622,7 +741,7 @@ export function PeoplePanel({
                           <Avatar name={a.displayName} />
                           <span className="grid min-w-0">
                             <span className="font-medium break-words text-ac-fg">{a.displayName}</span>
-                            <span className="text-[12px] break-all text-ac-muted">{a.email}</span>
+                            <span className="text-[12px] break-words text-ac-muted">{a.email}</span>
                           </span>
                         </span>
                       </th>
@@ -714,13 +833,12 @@ function PersonAccess({
   const [grants, reload] = useLoad(() => listUserRoles(api, account.id), [api, account.id]);
   const [dialog, setDialogState] = useState<Dialog>(null);
   const setDialog = (d: Dialog) => {
-    if (d) {
-      setMessage(null);
-      setActionFail(null);
-    }
+    if (d) setActionFail(null);
     setDialogState(d);
   };
-  const [message, setMessage] = useState<string | null>(null);
+  // Outcomes are toasts (D-68), with no Undo: grants notify or wait for approval, and sign-outs,
+  // forgotten browsers, recoveries and sign-in changes can't be taken back from a toast.
+  const say = (title: string, description: string) => toasts.success({ title, description });
   const [actionFail, setActionFail] = useState<string | null>(null);
   const branchName = useMemo(() => new Map((dir.branches ?? []).map((b) => [b.id, b.name])), [dir.branches]);
   const roleById = useMemo(() => new Map((dir.roles ?? []).map((r) => [r.id, r])), [dir.roles]);
@@ -738,16 +856,16 @@ function PersonAccess({
 
   return (
     <section aria-label={`${name}'s access`} className={cn(cardClass, "min-w-0")}>
-      <div className="grid gap-4 border-b border-ac-border px-5 py-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 border-b border-ac-border px-5 py-4">
         <div className="flex items-start gap-3">
           <Avatar name={name} />
-          <div className="grid min-w-0 gap-1">
+          <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] gap-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-[16px] font-semibold break-words text-ac-fg">{name}</h2>
               <StatusPill status={account.status} />
               <Tag>{account.twoStepEnabled ? "Two-step on" : "Two-step off"}</Tag>
             </div>
-            <p className="text-[13px] break-all text-ac-muted">{[account.employee?.employeeCode, account.email].filter(Boolean).join(" · ")}</p>
+            <p className="text-[13px] break-words text-ac-muted">{[account.employee?.employeeCode, account.email].filter(Boolean).join(" · ")}</p>
           </div>
         </div>
         {self ? (
@@ -758,6 +876,7 @@ function PersonAccess({
           <div className="flex flex-wrap gap-2">
             {dir.roles && (
               <button type="button" className={primaryClass} onClick={() => setDialog({ kind: "grant" })}>
+                <Plus aria-hidden="true" className="size-4" />
                 Grant role
               </button>
             )}
@@ -792,11 +911,6 @@ function PersonAccess({
               </>
             )}
           </div>
-        )}
-        {message && (
-          <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-            {message}
-          </p>
         )}
         {actionFail && (
           <p role="alert" className="rounded-lg bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
@@ -951,9 +1065,9 @@ function PersonAccess({
           allowAll={assignScope.all}
           sensitive={sensitive}
           onClose={() => setDialog(null)}
-          onDone={(text) => {
+          onDone={(title, text) => {
             setDialog(null);
-            setMessage(text);
+            say(title, text);
             reload();
           }}
         />
@@ -968,7 +1082,7 @@ function PersonAccess({
           onClose={() => setDialog(null)}
           onDone={() => {
             setDialog(null);
-            setMessage(`${dialog.grant.role.name} revoked.`);
+            say("Role revoked", `${dialog.grant.role.name} revoked.`);
             reload();
           }}
         />
@@ -982,7 +1096,7 @@ function PersonAccess({
           onClose={() => setDialog(null)}
           onDone={() => {
             setDialog(null);
-            setMessage(`${name} is signed out of every session.`);
+            say("Signed out everywhere", `${name} is signed out of every session.`);
           }}
         />
       )}
@@ -995,7 +1109,7 @@ function PersonAccess({
           onClose={() => setDialog(null)}
           onDone={() => {
             setDialog(null);
-            setMessage(`${name}'s trusted browsers were forgotten. Their next sign-in asks for two-step verification again.`);
+            say("Trusted browsers forgotten", `${name}'s trusted browsers were forgotten. Their next sign-in asks for two-step verification again.`);
           }}
         />
       )}
@@ -1004,10 +1118,10 @@ function PersonAccess({
           api={api}
           account={account}
           onClose={() => setDialog(null)}
-          onDone={(text, a) => {
+          onDone={(title, text, a) => {
             setDialog(null);
             if (a) onAccount(a);
-            setMessage(text);
+            say(title, text);
           }}
         />
       )}
@@ -1022,7 +1136,7 @@ function PersonAccess({
             reloadHistory();
             if (!a) return;
             onAccount(a);
-            setMessage(`${name}'s sign-in is disabled. Every session was signed out.`);
+            say("Sign-in disabled", `${name}'s sign-in is disabled. Every session was signed out.`);
           }}
         />
       )}
@@ -1035,9 +1149,9 @@ function PersonAccess({
           onDone={(a) => {
             setDialog(null);
             reloadHistory();
-            if (!a) return setMessage(`Re-enabling ${name} needs a second approval. A request was created under Security requests.`);
+            if (!a) return void say("Sent for approval", `Re-enabling ${name} needs a second approval. A request was created under Security requests.`);
             onAccount(a);
-            setMessage(`${name} can sign in again. Old sessions stay signed out.`);
+            say("Sign-in enabled", `${name} can sign in again. Old sessions stay signed out.`);
           }}
         />
       )}
@@ -1079,7 +1193,7 @@ function GrantDialog({
   allowAll: boolean;
   sensitive: ReadonlySet<string>;
   onClose: () => void;
-  onDone: (message: string) => void;
+  onDone: (title: string, message: string) => void;
 }) {
   const [roleId, setRoleId] = useState("");
   const [all, setAll] = useState(allowAll);
@@ -1101,8 +1215,8 @@ function GrantDialog({
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") return setProblem(grantProblem(r, name));
-    if (isPending(r.data)) return onDone(`Request sent for approval. ${role.name} for ${name} is waiting for a second administrator, under Security requests.`);
-    onDone(`${role.name} granted.`);
+    if (isPending(r.data)) return onDone("Sent for approval", `Request sent for approval. ${role.name} for ${name} is waiting for a second administrator, under Security requests.`);
+    onDone("Role granted", `${role.name} granted.`);
   }
 
   return (
@@ -1377,7 +1491,7 @@ function RecoverDialog({
   api: ApiClient;
   account: Account;
   onClose: () => void;
-  onDone: (text: string, account?: Account) => void;
+  onDone: (title: string, text: string, account?: Account) => void;
 }) {
   const [action, setAction] = useState<Recovery["action"] | null>(null);
   const [email, setEmail] = useState("");
@@ -1401,8 +1515,8 @@ function RecoverDialog({
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") {
-      if (isPending(r.data)) return onDone(`Recovering ${name}'s account needs a second approval. A request was created under Security requests.`);
-      return onDone(done[action], r.data);
+      if (isPending(r.data)) return onDone("Sent for approval", `Recovering ${name}'s account needs a second approval. A request was created under Security requests.`);
+      return onDone("Account recovered", done[action], r.data);
     }
     setProblem(
       r.kind === "forbidden"

@@ -15,6 +15,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/statutory"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/structure"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
 )
 
 func (h *Handlers) ListPayrollEmployees(ctx context.Context, _ api.ListPayrollEmployeesRequestObject) (api.ListPayrollEmployeesResponseObject, error) {
@@ -23,7 +24,10 @@ func (h *Handlers) ListPayrollEmployees(ctx context.Context, _ api.ListPayrollEm
 		if err := needAll(ctx, tx, codeSalaryView, codeSalaryManage); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT e.id, e.employee_code, `+personName+`, e.status, br.name, e.joining_date, e.exit_date,
+		// The structures are read once (MATERIALIZED), not once per employee: each read runs their
+		// row security again (performance follow-up 3).
+		rows, err := tx.Query(ctx, `WITH structures AS MATERIALIZED (SELECT tenant_id, id, name FROM salary_structures)
+			SELECT e.id, e.employee_code, `+personName+`, e.status, br.name, e.joining_date, e.exit_date,
 			s.id, s.effective_from, s.annual_ctc::text, s.structure_id, st.name
 			FROM employees e
 			LEFT JOIN LATERAL (SELECT bb.name FROM employee_positions p JOIN branches bb ON bb.tenant_id = p.tenant_id AND bb.id = p.branch_id
@@ -34,7 +38,7 @@ func (h *Handlers) ListPayrollEmployees(ctx context.Context, _ api.ListPayrollEm
 			             CASE WHEN x.effective_from <= current_date THEN x.effective_from END DESC,
 			             x.effective_from
 			    LIMIT 1) s ON true
-			LEFT JOIN salary_structures st ON st.tenant_id = s.tenant_id AND st.id = s.structure_id
+			LEFT JOIN structures st ON st.tenant_id = s.tenant_id AND st.id = s.structure_id
 			-- Only people whose joining HR has confirmed (IMP-121, BR-ONB-001), as in the runs.
 			WHERE NOT app.joiner_never_joined(e.id)
 			ORDER BY lower(`+personName+`), e.employee_code`)
@@ -81,7 +85,8 @@ func (h *Handlers) ListPayrollEmployees(ctx context.Context, _ api.ListPayrollEm
 		if err := rows.Err(); err != nil {
 			return err
 		}
-		return audit(ctx, tx, b, "employee_salary.viewed", "payroll_employees", "")
+		// D-80 (4): the people's salaries, a sensitive view of others.
+		return db.RecordSensitiveRead(ctx, tx, b, "employee_salary.viewed", "payroll_employees", "", httpx.RequestIDFrom(ctx), "salary", "", nil)
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
 		return pr, err

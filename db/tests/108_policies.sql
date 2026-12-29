@@ -91,7 +91,8 @@ SELECT pg_temp.assert_eq((SELECT count(*) FROM policy_settings WHERE tenant_id =
 SELECT pg_temp.assert_eq((SELECT count(*) FROM policy_setting_versions WHERE tenant_id = :A AND area = 'policies' AND version = 1 AND effective_from IS NULL
                             AND value ? 'acknowledgement_default' AND value ? 'policy_documents'), 1::bigint, 'a baseline version from the start');
 SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action) FROM app.application_audit_actions WHERE action LIKE 'policy.%'),
-  'policy.acknowledged,policy.created,policy.reminded,policy.settings_updated,policy.updated,policy.version_published', 'the API audits each change');
+  -- 00250 (D-66) adds policy.draft_discarded and policy.draft_saved.
+  'policy.acknowledged,policy.created,policy.draft_discarded,policy.draft_saved,policy.reminded,policy.settings_updated,policy.updated,policy.version_published', 'the API audits each change');
 SELECT pg_temp.assert_eq((SELECT string_agg(concat_ws(' ', notification_type, category, link_path, email::text), ',' ORDER BY notification_type)
                             FROM app.notification_types WHERE notification_type LIKE 'policy.%'),
   -- 00146 (Z-45, D-29 (5)) changed this rule: new versions and reminders are emailed too.

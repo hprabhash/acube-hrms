@@ -58,7 +58,7 @@ describe("Skills and certifications (Z-41c1)", () => {
     await userEvent.selectOptions(within(dialog).getByLabelText("Proficiency"), "1");
     await userEvent.click(within(dialog).getByRole("button", { name: "Add skill" }));
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Terraform", category: "cloud_devops", proficiency: 1, years: null });
-    expect((await screen.findByRole("status")).textContent).toBe("Terraform added.");
+    expect((await screen.findByRole("status", { name: "Skill added" })).textContent).toContain("Terraform added.");
   });
 
   it("says a skill is already listed", async () => {
@@ -81,7 +81,7 @@ describe("Skills and certifications (Z-41c1)", () => {
     expect(screen.queryByRole("button", { name: /^Change/ })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Endorse Go" }));
     expect(calls.some((c) => c.method === "PUT" && c.url === "/employees/e1/skills/skills/s2/endorsement")).toBe(true);
-    expect((await screen.findByRole("status")).textContent).toBe("Go endorsed.");
+    expect((await screen.findByRole("status", { name: "Skill endorsed" })).textContent).toContain("Go endorsed.");
   });
 
   it("lets HR verify a certification, and checks the dates of a new one", async () => {
@@ -108,6 +108,6 @@ describe("Skills and certifications (Z-41c1)", () => {
     const { api } = skillsApi({}, (c) => (c.method === "DELETE" ? [412, { code: "stale" }] : undefined));
     render(<SkillsPanel api={api} scope={{ kind: "me" }} />);
     await userEvent.click(await screen.findByRole("button", { name: "Remove Go" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("This changed meanwhile. The latest is shown; try again.");
+    expect((await screen.findByRole("alert", { name: "Couldn't make the change" })).textContent).toContain("This changed meanwhile. The latest is shown; try again.");
   });
 });

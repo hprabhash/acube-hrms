@@ -12,7 +12,7 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { Check } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { useFirstErrorFocus } from "@/components/app/first-error-focus";
-import { buttonClass, inputClass, primaryClass } from "@/components/app/kit";
+import { Busy, buttonClass, inputClass, primaryClass } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -197,11 +197,6 @@ export function JoinerForm({ api, onClose, onDone }: { api: ApiClient; onClose: 
         </div>
         <form ref={formRef} noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <div className="grid min-h-0 flex-1 content-start gap-x-3 gap-y-4 overflow-y-auto px-5 pt-[18px] pb-5 sm:grid-cols-2">
-            {problem && (
-              <div className="sm:col-span-2">
-                <Problem>{problem}</Problem>
-              </div>
-            )}
             {choices.kind !== "loading" && choices.kind !== "ok" && (
               <p className="text-[12px] text-ac-muted sm:col-span-2">The designations, departments and branches could not be read. Close the form and try again.</p>
             )}
@@ -249,13 +244,20 @@ export function JoinerForm({ api, onClose, onDone }: { api: ApiClient; onClose: 
               </p>
             </div>
           </div>
+          {/* The refusal sits by the buttons just pressed, not above the fields (UX-F-047). */}
+          {problem && (
+            <div className="px-5 pb-3">
+              <Problem>{problem}</Problem>
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-ac-border bg-ac-card/90 py-3 pr-4 pl-5">
             <button type="button" className={cn(buttonClass, "h-8")} disabled={busy} onClick={onClose}>
               Cancel
             </button>
             <button type="submit" className={cn(primaryClass, "h-8 px-3.5")} disabled={busy}>
-              <Check aria-hidden="true" className="size-3.5" strokeWidth={2.25} />
-              {busy ? "Adding…" : draft.sendWelcomeEmail ? "Add and request welcome email" : "Add joiner"}
+              <Busy busy={busy} label="Adding…" icon={Check} iconStroke={2.25}>
+                {draft.sendWelcomeEmail ? "Add and request welcome email" : "Add joiner"}
+              </Busy>
             </button>
           </div>
         </form>

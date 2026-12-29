@@ -23,7 +23,7 @@ test("a project reader opens the dashboard, changes week and goes to approvals",
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1, name: "Team timesheets" })).toBeVisible({ timeout: 15_000 });
   await expect(main.getByRole("region", { name: /^Figures for / })).toContainText("Assigned employees");
-  await expect(main.getByText(/Provisional default \(IMP-131, owner directive 2026-12-13\)/)).toBeVisible();
+  await expect(main.getByText(/Hours, bands and waits: Provisional default\./)).toBeVisible();
   const util = main.getByRole("heading", { level: 2, name: /^Weekly team utilisation · / });
   const before = await util.textContent();
   // The last complete week is the default, so this week is one step forward.

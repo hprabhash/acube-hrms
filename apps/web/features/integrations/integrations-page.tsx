@@ -7,17 +7,18 @@
 // that is not available names its reason and source in a neutral tone. The Google card carries the
 // company switch "Allow Google sign-in" once the operator has set Google up (IMP-148), and the
 // company's own Google domains (D-36b, owner 2026-12-20): personal Google accounts never sign in.
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import type { ApiClient } from "@acube/api-client";
-import { Busy, ErrorState, LoadingRows, TextField, buttonClass, cardClass } from "@/components/app/kit";
+import { Busy, ErrorState, LoadingRows, TextField, buttonClass, cardClass, IconTip } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { Switch } from "@/components/ui/switch";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
+import { toasts } from "@/components/app/toast";
 import { DOMAIN_MESSAGE, checkDomain, listIntegrations, setGoogleAllowed, setGoogleDomains, type Integration } from "./integrations-client";
-import { CATEGORY, INITIALS, cardOf } from "./integrations-logic";
+import { CATEGORY, INITIALS, TILE, cardOf } from "./integrations-logic";
+import { X } from "lucide-react";
 
 const TONE = {
   ok: "bg-ac-success-soft text-ac-success",
@@ -28,13 +29,15 @@ const TONE = {
 export function IntegrationsPage({ api }: { api: ApiClient }) {
   const [state, reload] = useLoad(() => listIntegrations(api), [api]);
   const [list, setList] = useState<Integration[] | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (state.kind === "ok") setList(Array.from(state.data.data));
-  }, [state]);
+  // Each answer replaces the list. Copied while rendering (the answer last copied is kept), so the
+  // cards are drawn with it at once.
+  const [from, setFrom] = useState<unknown>(null);
+  if (state.kind === "ok" && from !== state) {
+    setFrom(state);
+    setList(Array.from(state.data.data));
+  }
 
   if (state.kind === "loading" || (state.kind === "ok" && !list)) return <LoadingRows rows={4} label="Loading integrations" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
@@ -42,13 +45,11 @@ export function IntegrationsPage({ api }: { api: ApiClient }) {
 
   async function toggleGoogle(allowed: boolean) {
     setBusy(true);
-    setFlash(null);
-    setProblem(null);
     const r = await setGoogleAllowed(api, allowed);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") {
       setBusy(false);
-      setProblem(r.kind === "stale" ? "The settings changed meanwhile. Try again." : failMessage(r));
+      toasts.error({ title: "Couldn't change Google sign-in", description: r.kind === "stale" ? "The settings changed meanwhile. Try again." : failMessage(r) });
       return;
     }
     const confirmed = r.data.googleSignInAllowed;
@@ -58,18 +59,17 @@ export function IntegrationsPage({ api }: { api: ApiClient }) {
     if (next.kind === "ok") setList(Array.from(next.data.data));
     // The refresh failed: show the switch the server confirmed, never the old state (Codex, IMP-151).
     else setList((l) => l && l.map((i) => (i.key === "google_sign_in" && i.google ? withGoogle(i, confirmed) : i)));
-    setFlash(
+    // Outcomes are toasts (D-68), with no Undo: this switch decides who can sign in.
+    toasts.success(
       allowed
-        ? { title: "Google sign-in turned on", detail: "People with a linked Google account can sign in with it again." }
-        : { title: "Google sign-in turned off", detail: "Nobody in the company can sign in with Google until you turn it back on. Their links are kept." },
+        ? { title: "Google sign-in turned on", description: "People with a linked Google account can sign in with it again." }
+        : { title: "Google sign-in turned off", description: "Nobody in the company can sign in with Google until you turn it back on. Their links are kept." },
     );
   }
 
   /** Saves the company's Google domains; a refusal of the list comes back for the field. */
   async function saveDomains(domains: string[]): Promise<string | null> {
     setBusy(true);
-    setFlash(null);
-    setProblem(null);
     const r = await setGoogleDomains(api, domains);
     if (r.kind === "signed_out") {
       goToSignIn();
@@ -81,7 +81,7 @@ export function IntegrationsPage({ api }: { api: ApiClient }) {
         const code = r.fields.googleSignInDomains;
         return code === "not_allowed" ? DOMAIN_MESSAGE.not_allowed : DOMAIN_MESSAGE.invalid;
       }
-      setProblem(r.kind === "stale" ? "The settings changed meanwhile. Try again." : failMessage(r));
+      toasts.error({ title: "Couldn't save the domains", description: r.kind === "stale" ? "The settings changed meanwhile. Try again." : failMessage(r) });
       return null;
     }
     const confirmed = Array.from(r.data.googleSignInDomains);
@@ -93,14 +93,12 @@ export function IntegrationsPage({ api }: { api: ApiClient }) {
     }
     if (next.kind === "ok") setList(Array.from(next.data.data));
     else setList((l) => l && l.map((i) => (i.key === "google_sign_in" && i.google ? { ...i, google: { ...i.google, domains: confirmed } } : i)));
-    setFlash({ title: "Google domains saved", detail: "Only Google accounts managed by your company at these domains can sign in." });
+    toasts.success({ title: "Google domains saved", description: "Only Google accounts managed by your company at these domains can sign in." });
     return null;
   }
 
   return (
     <div className="grid gap-4">
-      {flash && <FlashMessage flash={flash} />}
-      {problem && <ErrorState message={problem} />}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(330px,100%),1fr))] gap-4">
         {list.map((i) => (
           <IntegrationCard key={i.key} integration={i} busy={busy} onGoogle={(v) => void toggleGoogle(v)} onDomains={saveDomains} />
@@ -133,16 +131,13 @@ function IntegrationCard({
 }) {
   const id = useId();
   const c = cardOf(i);
-  const available = i.status === "available";
   return (
-    <article aria-labelledby={`${id}-name`} className={cn(cardClass, "flex flex-col gap-3 p-4 shadow-xs")}>
+    <article aria-labelledby={`${id}-name`} className={cn(cardClass, "flex flex-col gap-3 rounded-xl p-4 transition-[border-color,box-shadow] duration-(--duration-fast) hover:border-ac-border-strong hover:shadow-[0_8px_20px_-14px_rgba(16,36,62,.3)]")}>
       <div className="flex items-center gap-3">
         <span
           aria-hidden="true"
-          className={cn(
-            "grid size-10 shrink-0 place-items-center rounded-[11px] text-[12px] font-extrabold",
-            available ? "bg-ac-primary text-white" : "bg-ac-hover text-ac-fg-2",
-          )}
+          style={{ background: TILE[i.key] }}
+          className="grid size-10 shrink-0 place-items-center rounded-[11px] text-[12px] font-extrabold text-white"
         >
           {INITIALS[i.key]}
         </span>
@@ -222,15 +217,17 @@ function GoogleDomains({ domains, busy, onSave }: { domains: string[]; busy: boo
           {domains.map((d) => (
             <li key={d} className="inline-flex items-center gap-1 rounded-full bg-ac-hover py-0.5 pr-1 pl-2.5 text-[12px] text-ac-fg">
               {d}
-              <button
-                type="button"
-                aria-label={`Remove ${d}`}
-                disabled={busy}
-                onClick={() => void onSave(domains.filter((x) => x !== d))}
-                className="grid size-6 place-items-center rounded-full text-ac-muted hover:bg-ac-border hover:text-ac-fg focus-visible:outline-2 focus-visible:outline-ac-focus"
-              >
-                <span aria-hidden="true">×</span>
-              </button>
+              <IconTip tip={`Remove ${d}`}>
+                <button
+                  type="button"
+                  aria-label={`Remove ${d}`}
+                  disabled={busy}
+                  onClick={() => void onSave(domains.filter((x) => x !== d))}
+                  className="grid size-6 place-items-center rounded-full text-ac-muted hover:bg-ac-border hover:text-ac-fg focus-visible:outline-2 focus-visible:outline-ac-focus"
+                >
+                  <X aria-hidden="true" className="size-3.5" />
+                </button>
+              </IconTip>
             </li>
           ))}
         </ul>

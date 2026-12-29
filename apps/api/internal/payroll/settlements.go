@@ -222,6 +222,10 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 	if err != nil {
 		return nil, err
 	}
+	assetRecoveries, err := settlementAssetRecoveries(ctx, tx, w.exit)
+	if err != nil {
+		return nil, err
+	}
 	if err := settlementYTD(ctx, tx, run, w.period, e); err != nil {
 		return nil, err
 	}
@@ -430,7 +434,7 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 		Payroll: ps, Salary: e.Salary, LOPTenths: e.LOPTenths, LOPDays: e.LOPDays, Arrears: e.Arrears, LeaveAdjust: e.LeaveAdjust, Born: e.Born, Female: e.Female,
 		PTClass: e.PTClass, PTHalfGross: e.YTD.HalfGross, EPSNotMember: e.EPSNotMember, PFOption: e.PFOption, EPSDeferred: e.EPSDeferred, PFCharged: pfCharged,
 		Notice: notice, RecoveryConsent: consent, EarnedLeave: w.earnedLeave, LeaveNote: leaveNote,
-		SixDayWeek: len(offs) <= 1, Claims: claims, Loans: loans, WorkingDay: working,
+		SixDayWeek: len(offs) <= 1, Claims: claims, Loans: loans, AssetRecoveries: assetRecoveries, WorkingDay: working,
 		PrevEarnings: prevEarnings, PrevDaysWorked: prevWorked, SickLeave: sickDue, YearEndLeave: yearEnd,
 		FixedTerm: w.employment == string(api.FixedTerm), FifthYearDaysWorked: daysWorked, Forfeiture: forfeiture, PayDate: payDate,
 		ExitRule: exitRule, Retrenchment: in.retrenchment, Misconduct: in.misconduct, PersonsEmployed: persons,
@@ -516,7 +520,8 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 			}
 		case settlement.Deduction, settlement.Recovery:
 			l.Items = append(l.Items, payrun.Item{Code: x.Code, Name: x.Label, Kind: payrun.Deduction, Amount: x.Amount})
-			if x.Ref != "" {
+			// Only loan and advance lines name a loan; an asset recovery's Ref is its own (UX-E-110).
+			if x.Ref != "" && (x.Code == payrun.LoanCode || x.Code == payrun.AdvanceCode) {
 				l.Loans = append(l.Loans, payrun.LoanRecovery{ID: x.Ref, Amount: x.Amount})
 			}
 		}
@@ -546,6 +551,32 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 //
 // Z-25d: with each loan's balance at the month's start and its perquisite terms, for the part month's
 // perquisite, and the share of the month to the last working day.
+// settlementAssetRecoveries are HR's recoveries in force for devices not returned (UX-E-110; D-78
+// (5)), as entered, oldest first.
+func settlementAssetRecoveries(ctx context.Context, tx db.Tx, exit openapi_types.UUID) ([]settlement.AssetRecovery, error) {
+	rows, err := tx.Query(ctx, `SELECT id::text, asset_label, amount::text, note FROM exit_asset_recoveries
+		WHERE exit_case_id = $1 AND status = 'active' ORDER BY added_at, id`, exit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []settlement.AssetRecovery
+	for rows.Next() {
+		var a settlement.AssetRecovery
+		var amount string
+		if err := rows.Scan(&a.ID, &a.Asset, &amount, &a.Note); err != nil {
+			return nil, err
+		}
+		p, err := paise(amount)
+		if err != nil {
+			return nil, err
+		}
+		a.Amount = p
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
 func settlementLoans(ctx context.Context, tx db.Tx, run, employee openapi_types.UUID, lwd time.Time) ([]settlement.Loan, []loanplan.Balance, *big.Rat, error) {
 	days := time.Date(lwd.Year(), lwd.Month()+1, 0, 0, 0, 0, 0, time.UTC).Day()
 	share := big.NewRat(int64(lwd.Day()), int64(days))

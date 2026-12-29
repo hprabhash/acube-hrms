@@ -2,8 +2,11 @@
 // recovered on. Exit managers read them; only those whose grant covers every branch get the form
 // (the API checks again).
 import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";
+import { buttonClass } from "@/components/app/classes";
 import { ExitSettingsScreen } from "@/features/exits/screens";
 import { holdsForAllBranches } from "@/lib/grant-scope";
 import { pageSession } from "@/lib/page-access";
@@ -16,11 +19,6 @@ export default async function ExitSettingsPage() {
     <>
       <AppHeader title="Exit settings" />
       <PageMain>
-        <p className="text-[13px]">
-          <a href="/hr/exits" className="text-ac-link hover:underline">
-            ← Exits & settlement
-          </a>
-        </p>
         {can("exits.manage") ? (
           <ExitSettingsScreen
             csrfToken={session.csrfToken}
@@ -28,7 +26,15 @@ export default async function ExitSettingsPage() {
           />
         ) : (
           <>
-            <PageHeader title="Exit settings" />
+            <PageHeader
+              title="Exit settings"
+              actions={
+                <Link href="/hr/exits" className={buttonClass}>
+                  <ArrowLeft aria-hidden="true" className="size-4" />
+                  Back to exits
+                </Link>
+              }
+            />
             <NoAccess what="exit settings" />
           </>
         )}

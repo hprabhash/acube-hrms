@@ -7,12 +7,15 @@
 // so "Reject" asks for one, which the design does not. IMP-167: the record sheet lists the bills uploaded
 // with a claim (IMP-166), each downloadable through a short-lived link.
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ChevronDown, ChevronUp, CircleAlert, Download, Receipt, Search, TriangleAlert, X } from "lucide-react";
+import { ChevronDown, ChevronUp, CircleAlert, Download, Receipt, Search, Trash2, TriangleAlert } from "lucide-react";
+import type { TabIconName } from "@/components/app/tab-icons";
 import type { ApiClient, Schemas } from "@acube/api-client";
-import { buttonClass, cardClass, dangerClass, FormDialog, inputClass, TextField } from "@/components/app/kit";
+import { buttonClass, cardClass, dangerClass, FormDialog, IconTip, inputClass, TabCount, TabIcon, tabClass, tabStripClass, TextField } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
+import { SortMenu, sortRows, type SortKey, type SortValue } from "@/components/app/sort-menu";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { goToSignIn } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { downloadLink } from "@/features/files/documents-client";
@@ -20,6 +23,7 @@ import { FileChip, isWebUrl } from "@/features/files/file-parts";
 import { formatSize } from "@/features/files/upload";
 import type { Claim } from "./payroll-client";
 import { money, monthName, paise, shortMonth } from "./payroll-logic";
+import { Busy } from "@/components/app/busy";
 
 export type Person = Schemas["RunPeople"];
 export type ClaimRow = { claim: Claim; employee?: Person };
@@ -78,6 +82,22 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n ==
 
 /** A claim's shown status: Paid is a verified claim whose payroll run is paid (IMP-112). */
 export type Shown = Claim["status"] | "paid";
+const CLAIM_SORTS = [
+  { value: "list", label: "List order" },
+  { value: "employee", label: "Employee" },
+  { value: "type", label: "Claim type" },
+  { value: "date", label: "Date" },
+  { value: "amount", label: "Amount" },
+  { value: "status", label: "Status" },
+];
+const CLAIM_SORT_KEYS: Record<string, SortKey<ClaimRow>> = {
+  employee: (r) => r.employee?.name,
+  type: (r) => r.claim.type.name,
+  date: (r) => r.claim.expenseDate,
+  amount: (r) => Number(r.claim.value),
+  status: (r) => shownStatus(r.claim),
+};
+
 export const shownStatus = (c: Claim): Shown => (c.status === "verified" && c.paidPeriod ? "paid" : c.status);
 
 // The design's tones (ST, L2292); Withdrawn is a project addition, neutral.
@@ -128,27 +148,19 @@ export function claimRefusal(f: Fail): string {
 
 export type Flash = { title: string; detail?: string } | null;
 
-export function Messages({ flash, problem }: { flash: Flash; problem: string | null }) {
-  return (
-    <>
-      {flash && (
-        <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
-          <b className="font-semibold">{flash.title}</b>
-          {flash.detail && <span className="text-ac-fg-2"> · {flash.detail}</span>}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
-          {problem}
-        </p>
-      )}
-    </>
-  );
+// Outcomes are toasts (D-68): the flash's title names what happened and its detail says more; a
+// refused action is an error toast. Errors that block a form stay inline beside the form.
+export function flashToast(f: Flash) {
+  if (f) toasts.success({ title: f.title, description: f.detail });
+}
+
+export function problemToast(problem: string, title = "That didn't go through") {
+  toasts.error({ title, description: problem });
 }
 
 // ---- Header tabs (L1045-1048) ----
 
-export function SectionTabs<T extends string>({ tabs, value, onChange }: { tabs: [T, string][]; value: T; onChange: (t: T) => void }) {
+export function SectionTabs<T extends string>({ tabs, value, onChange }: { tabs: [T, string, TabIconName, number?][]; value: T; onChange: (t: T) => void }) {
   function keys(e: KeyboardEvent) {
     const i = tabs.findIndex(([id]) => id === value);
     const next = e.key === "ArrowRight" ? tabs[(i + 1) % tabs.length] : e.key === "ArrowLeft" ? tabs[(i + tabs.length - 1) % tabs.length] : e.key === "Home" ? tabs[0] : e.key === "End" ? tabs.at(-1) : undefined;
@@ -159,8 +171,8 @@ export function SectionTabs<T extends string>({ tabs, value, onChange }: { tabs:
     }
   }
   return (
-    <div role="tablist" aria-label="Sections" onKeyDown={keys} className="flex gap-1 overflow-x-auto border-b border-ac-border">
-      {tabs.map(([id, label]) => (
+    <div role="tablist" aria-label="Sections" onKeyDown={keys} className={tabStripClass}>
+      {tabs.map(([id, label, icon, count]) => (
         <button
           key={id}
           id={`claims-tab-${id}`}
@@ -170,12 +182,11 @@ export function SectionTabs<T extends string>({ tabs, value, onChange }: { tabs:
           aria-controls={`claims-pane-${id}`}
           tabIndex={value === id ? 0 : -1}
           onClick={() => onChange(id)}
-          className={cn(
-            "-mb-px shrink-0 border-b-2 px-3 py-2.5 text-[13px] font-medium whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-            value === id ? "border-ac-primary text-ac-fg" : "border-transparent text-ac-muted hover:text-ac-fg",
-          )}
+          className={tabClass(value === id)}
         >
+          <TabIcon icon={icon} />
           {label}
+          {count !== undefined && <TabCount n={count} />}
         </button>
       ))}
     </div>
@@ -240,7 +251,10 @@ export function ClaimsTable({
 }) {
   const [q, setQ] = useState("");
   const [seg, setSeg] = useState<Segment>("all");
-  const shown = useMemo(() => rows.filter((r) => inSegment(r.claim, seg) && matches(r, q)), [rows, seg, q]);
+  // UX-D-036: Sort over the claims loaded; "List order" keeps the API's.
+  const [sort, setSort] = useState<SortValue>({ by: "list", dir: "asc" });
+  const sorts = withEmployee ? CLAIM_SORTS : CLAIM_SORTS.filter((o) => o.value !== "employee");
+  const shown = useMemo(() => sortRows(rows.filter((r) => inSegment(r.claim, seg) && matches(r, q)), sort, CLAIM_SORT_KEYS), [rows, seg, q, sort]);
   const count = (s: Segment) => rows.filter((r) => inSegment(r.claim, s)).length;
   return (
     <section aria-labelledby={`${id}-h`} className={cn(cardClass, "overflow-hidden shadow-xs")}>
@@ -252,6 +266,7 @@ export function ClaimsTable({
           <Search aria-hidden="true" className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ac-muted" />
           <input type="search" aria-label="Search claims" placeholder="Search claims" value={q} onChange={(e) => setQ(e.target.value)} className={cn(inputClass, "h-8 w-[250px] pl-8 text-[13px] max-[720px]:w-full")} />
         </span>
+        <SortMenu options={sorts} value={sort} onChange={setSort} />
         {withSegment && (
           <RadioGroup aria-label="Status" className="ml-auto flex flex-wrap gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5 max-[720px]:ml-0">
             {SEGMENTS.map(([s, words]) => (
@@ -462,8 +477,14 @@ export function ClaimSheet({
   const c = row.claim;
   function keys(e: KeyboardEvent) {
     if (!e.altKey) return;
-    if (e.key === "ArrowUp" && position.index > 0) (e.preventDefault(), onMove(-1));
-    if (e.key === "ArrowDown" && position.index < position.total - 1) (e.preventDefault(), onMove(1));
+    if (e.key === "ArrowUp" && position.index > 0) {
+      e.preventDefault();
+      onMove(-1);
+    }
+    if (e.key === "ArrowDown" && position.index < position.total - 1) {
+      e.preventDefault();
+      onMove(1);
+    }
   }
   const paidIn = c.paidPeriod ? `${shortMonth(c.paidPeriod)} payroll` : "—";
   const [fetching, setFetching] = useState<string | null>(null);
@@ -569,20 +590,26 @@ export function ClaimSheet({
               {bills.map((f) => (
                 <FileChip key={f.id} name={f.originalName} detail={formatSize(f.sizeBytes)}>
                   {api && (
-                    <button type="button" aria-label={`Download ${f.originalName}`} className={cn(buttonClass, "h-7 px-2")} disabled={fetching !== null} onClick={() => void download(f.id)}>
-                      <Download aria-hidden="true" className="size-3.5" />
-                    </button>
+                    <IconTip tip={`Download ${f.originalName}`}>
+                      <button type="button" aria-label={`Download ${f.originalName}`} className={cn(buttonClass, "h-7 px-2")} disabled={fetching !== null} onClick={() => void download(f.id)}>
+                        <Busy busy={fetching === f.id} label="Downloading" icon={Download} iconClassName="size-3.5">
+                          {null}
+                        </Busy>
+                      </button>
+                    </IconTip>
                   )}
                   {removable && (
-                    <button
-                      type="button"
-                      aria-label={`Remove ${f.originalName}`}
-                      className={cn(buttonClass, "h-7 px-2")}
-                      disabled={removing}
-                      onClick={() => setAsking({ id: f.id, name: f.originalName })}
-                    >
-                      <X aria-hidden="true" className="size-3.5" />
-                    </button>
+                    <IconTip tip={`Remove ${f.originalName}`}>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${f.originalName}`}
+                        className={cn(buttonClass, "h-7 px-2")}
+                        disabled={removing}
+                        onClick={() => setAsking({ id: f.id, name: f.originalName })}
+                      >
+                        <Trash2 aria-hidden="true" className="size-3.5" />
+                      </button>
+                    </IconTip>
                   )}
                 </FileChip>
               ))}
@@ -591,7 +618,9 @@ export function ClaimSheet({
                   <p className="text-ac-fg-2">{`Remove ${asking.name} from this claim? It can't be added back; to add bills, withdraw the claim and claim again.`}</p>
                   <div className="flex gap-2">
                     <button type="button" className={cn(dangerClass, "h-8")} disabled={removing} onClick={() => void remove()}>
-                      {removing ? "Removing…" : "Remove bill"}
+                      <Busy busy={removing} label="Removing the bill" icon={Trash2}>
+                        Remove bill
+                      </Busy>
                     </button>
                     <button type="button" className={cn(buttonClass, "h-8")} disabled={removing} onClick={() => setAsking(null)}>
                       Keep it
@@ -617,12 +646,16 @@ export function ClaimSheet({
           <span className="flex-1 tabular-nums">
             {position.index + 1} of {position.total}
           </span>
-          <button type="button" className={cn(buttonClass, "h-7 px-2")} aria-label="Previous claim" disabled={position.index === 0} onClick={() => onMove(-1)}>
-            <ChevronUp aria-hidden="true" className="size-3.5" />
-          </button>
-          <button type="button" className={cn(buttonClass, "h-7 px-2")} aria-label="Next claim" disabled={position.index >= position.total - 1} onClick={() => onMove(1)}>
-            <ChevronDown aria-hidden="true" className="size-3.5" />
-          </button>
+          <IconTip tip="Previous claim">
+            <button type="button" className={cn(buttonClass, "h-7 px-2")} aria-label="Previous claim" disabled={position.index === 0} onClick={() => onMove(-1)}>
+              <ChevronUp aria-hidden="true" className="size-3.5" />
+            </button>
+          </IconTip>
+          <IconTip tip="Next claim">
+            <button type="button" className={cn(buttonClass, "h-7 px-2")} aria-label="Next claim" disabled={position.index >= position.total - 1} onClick={() => onMove(1)}>
+              <ChevronDown aria-hidden="true" className="size-3.5" />
+            </button>
+          </IconTip>
         </div>
       </DialogContent>
     </Dialog>

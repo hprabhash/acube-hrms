@@ -22,6 +22,7 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts, type ToastContent } from "@/components/app/toast";
 import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
@@ -43,7 +44,9 @@ import {
   familyState,
   familyTitle,
   isLocked,
+  ruleBody,
   ruleRows,
+  stateRows,
   statusLine,
   tagWords,
   validateRule,
@@ -53,6 +56,7 @@ import {
   type RuleSource,
   type RuleVersion,
 } from "./statutory-rules-spec";
+import { plainSource } from "@/lib/plain-source";
 
 type Family = { family: string; locked: boolean; versions: RuleVersion[] };
 
@@ -67,6 +71,8 @@ const TABS: [Tab, string][] = [
   ["bonus", "Bonus"],
   ["tax", "Income tax"],
   ["no_pan", "Tax without a PAN"],
+  // UX-D-038 (D-80 (10)): the filing tracker's and compliance calendar's due dates.
+  ["filing_due", "Due dates"],
   ["formats", "File formats"],
 ];
 
@@ -226,6 +232,32 @@ function RuleFields({
           }
           case "bands":
             return <BandsField key={key} field={f} value={v as Obj[] | undefined} path={here} errors={errors} onChange={onChange} disabled={disabled} />;
+          case "monthDays":
+            return (
+              <fieldset key={key} className="grid gap-2">
+                <legend className="mb-1 text-[13px] text-ac-fg">{f.label}</legend>
+                {f.hint && <p className="text-[12px] text-ac-muted">{f.hint}</p>}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {f.labels.map((label, i) => (
+                    <TextField
+                      key={label}
+                      label={`${label} (MM-DD)`}
+                      inputMode="numeric"
+                      value={String(((v ?? []) as string[])[i] ?? "")}
+                      error={errors[`${key}.${i}`]}
+                      disabled={disabled}
+                      onChange={(e) => {
+                        const next = [...((v ?? []) as string[])];
+                        next[i] = e.target.value.trim();
+                        onChange(here, next);
+                      }}
+                    />
+                  ))}
+                </div>
+              </fieldset>
+            );
+          case "stateDays":
+            return <StateDaysField key={key} field={f} value={v} path={here} errors={errors} onChange={onChange} disabled={disabled} />;
           case "group":
             return (
               <fieldset key={key} className="grid gap-3 rounded-lg border border-ac-border px-4 py-3">
@@ -236,6 +268,67 @@ function RuleFields({
         }
       })}
     </>
+  );
+}
+
+/** UX-D-038: days per state code (LWF, professional tax), as rows the person adds and removes. */
+function StateDaysField({
+  field: f,
+  value,
+  path,
+  errors,
+  onChange,
+  disabled,
+}: {
+  field: Extract<Field, { kind: "stateDays" }>;
+  value: unknown;
+  path: string[];
+  errors: Record<string, string>;
+  onChange: (path: (string | number)[], v: unknown) => void;
+  disabled: boolean;
+}) {
+  const key = path.join(".");
+  const rows = stateRows(value).map(([code, days]) => ({ code, days }));
+  const set = (next: { code: string; days: unknown }[]) => onChange(path, next);
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-1 text-[13px] text-ac-fg">{f.label}</legend>
+      {rows.length === 0 && <p className="text-[12px] text-ac-muted">{f.none}</p>}
+      {rows.map((r, i) => (
+        <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-2">
+          <TextField
+            label={`State code ${i + 1}`}
+            value={r.code}
+            spellCheck={false}
+            error={errors[`${key}.${i}.code`]}
+            disabled={disabled}
+            onChange={(e) => set(rows.map((x, j) => (j === i ? { ...x, code: e.target.value.trim().toUpperCase() } : x)))}
+          />
+          <TextField
+            label={`Days ${i + 1}`}
+            inputMode="numeric"
+            value={String(r.days ?? "")}
+            error={errors[`${key}.${i}.days`]}
+            disabled={disabled}
+            onChange={(e) => {
+              const t = e.target.value.trim();
+              set(rows.map((x, j) => (j === i ? { ...x, days: /^\d{1,3}$/.test(t) ? Number(t) : t } : x)));
+            }}
+          />
+          <button
+            type="button"
+            className={cn(buttonClass, "mt-6")}
+            disabled={disabled}
+            onClick={() => set(rows.filter((_, j) => j !== i))}
+          >
+            Remove<span className="sr-only"> state {i + 1}</span>
+          </button>
+        </div>
+      ))}
+      <button type="button" className={cn(buttonClass, "w-fit")} disabled={disabled} onClick={() => set([...rows, { code: "", days: "" }])}>
+        Add a state
+      </button>
+    </fieldset>
   );
 }
 
@@ -339,7 +432,7 @@ function NewVersionDialog({
     setBusy(true);
     const r = await addStatutoryRuleVersion(api, family, {
       effectiveFrom,
-      rule: rule as never,
+      rule: ruleBody(family, rule) as never,
       source: { ref: ref.trim(), tag, alternative: tag === "C" ? alternative.trim() : null },
       reason: reason.trim(),
     });
@@ -479,7 +572,7 @@ function FormatsCard({
   api: ApiClient;
   formats: readonly StatutoryFormat[];
   canConfirm: boolean;
-  onChanged: (message?: string) => void;
+  onChanged: (message?: ToastContent) => void;
 }) {
   const [open, setOpen] = useState<StatutoryFormat | null>(null);
   const headingId = useId();
@@ -515,7 +608,7 @@ function FormatsCard({
           onClose={() => setOpen(null)}
           onDone={() => {
             setOpen(null);
-            onChanged(`Format confirmed: ${open.name}.`);
+            onChanged({ title: "Format confirmed", description: `Format confirmed: ${open.name}.` });
           }}
         />
       )}
@@ -542,7 +635,7 @@ function FamilyCard({
   closedThrough: string | null;
   canEdit: boolean;
   canConfirm: boolean;
-  onChanged: (message?: string) => void;
+  onChanged: (message?: ToastContent) => void;
   states: Family[];
   onState: (family: string) => void;
 }) {
@@ -606,7 +699,7 @@ function FamilyCard({
           ))}
           <div className="col-span-full border-b border-ac-border px-5 py-3">
             <dt className="text-[12px] text-ac-muted">Source</dt>
-            <dd className="mt-0.5 text-[13px] text-ac-fg">{shown.source.ref}</dd>
+            <dd className="mt-0.5 text-[13px] text-ac-fg">{plainSource(shown.source.ref)}</dd>
           </div>
           <div className="border-b border-ac-border px-5 py-3">
             <dt className="text-[12px] text-ac-muted">Reliability</dt>
@@ -670,7 +763,7 @@ function FamilyCard({
           onClose={() => setDialog(null)}
           onSaved={() => {
             setDialog(null);
-            onChanged("Version saved. It applies from its date; closed payroll months keep the rules they used.");
+            onChanged({ title: "Version saved", description: "Version saved. It applies from its date; closed payroll months keep the rules they used." });
           }}
         />
       )}
@@ -694,7 +787,6 @@ export function StatutoryRules({ api, today }: { api: ApiClient; today: string }
   const [state, reload] = useLoad(() => listStatutoryRules(api), [api]);
   const [tab, setTab] = useState<Tab>("pf");
   const [stateOf, setStateOf] = useState<Partial<Record<Tab, string>>>({});
-  const [message, setMessage] = useState<string | null>(null);
   const panelId = useId();
   const tabId = useId();
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading the statutory rules" />;
@@ -724,11 +816,6 @@ export function StatutoryRules({ api, today }: { api: ApiClient; today: string }
           starts after the last closed payroll month{state.data.closedThrough ? ` (${dayText(state.data.closedThrough)})` : ""}.
         </span>
       </p>
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
       <div role="tablist" aria-label="Statutory component" className="flex flex-wrap gap-1 self-start rounded-lg border border-ac-border bg-ac-surface-2 p-0.5">
         {tabs.map(([k, label], i) => (
           <button
@@ -757,7 +844,7 @@ export function StatutoryRules({ api, today }: { api: ApiClient; today: string }
             formats={state.data.formats}
             canConfirm={state.data.canConfirm}
             onChanged={(m) => {
-              setMessage(m ?? null);
+              if (m) toasts.success(m);
               reload();
             }}
           />
@@ -774,7 +861,7 @@ export function StatutoryRules({ api, today }: { api: ApiClient; today: string }
             states={ofKind}
             onState={(fam) => setStateOf((s) => ({ ...s, [current]: fam }))}
             onChanged={(m) => {
-              setMessage(m ?? null);
+              if (m) toasts.success(m);
               reload();
             }}
           />

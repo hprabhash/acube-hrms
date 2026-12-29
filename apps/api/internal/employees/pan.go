@@ -158,8 +158,8 @@ func (h *Handlers) RevealEmployeePan(ctx context.Context, req api.RevealEmployee
 			return err
 		}
 		pan = string(opened)
-		return db.RecordAuditDetails(ctx, tx, b, "employee.pan_revealed", "employee", req.EmployeeId.String(),
-			httpx.RequestIDFrom(ctx), map[string]string{"reason": reason})
+		return db.RecordSensitiveRead(ctx, tx, b, "employee.pan_revealed", "employee", req.EmployeeId.String(),
+			httpx.RequestIDFrom(ctx), "pan", req.EmployeeId.String(), map[string]string{"reason": reason})
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err

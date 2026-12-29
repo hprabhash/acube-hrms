@@ -8,6 +8,7 @@ import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { Busy, EmptyState, ErrorState, FormDialog, LoadingRows, buttonClass, cardClass, inputClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { Avatar, ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
@@ -30,7 +31,6 @@ export function AttendanceFlags({ api }: { api: ApiClient }) {
   const [state, reload] = useLoad(() => listFlags(api, status ? { status } : {}), [api, status]);
   const [more, setMore] = useState<{ status: string; data: AttendanceFlag[]; next: string | null; busy: boolean } | null>(null);
   const [deciding, setDeciding] = useState<AttendanceFlag | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const extra = more?.status === status ? more : null;
   const rows = state.kind === "ok" ? [...state.data.data, ...(extra?.data ?? [])] : [];
   const next = extra ? extra.next : state.kind === "ok" ? (state.data.page.nextCursor ?? null) : null;
@@ -76,10 +76,7 @@ export function AttendanceFlags({ api }: { api: ApiClient }) {
               key={f.label}
               type="button"
               aria-pressed={status === f.id}
-              onClick={() => {
-                setMessage(null);
-                setStatus(f.id);
-              }}
+              onClick={() => setStatus(f.id)}
               className={cn("rounded-md px-2.5 py-1 text-[12px] font-medium", status === f.id ? "bg-ac-primary-soft text-ac-fg" : "text-ac-muted hover:text-ac-fg")}
             >
               {f.label}
@@ -87,19 +84,12 @@ export function AttendanceFlags({ api }: { api: ApiClient }) {
           ))}
         </div>
       </div>
-      {message && (
-        <p role="status" className="mx-5 mb-3 rounded-lg bg-ac-success-soft px-4 py-2 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
       {state.kind === "loading" ? (
         <LoadingRows rows={4} label="Loading flags" />
       ) : state.kind !== "ok" ? (
         <ErrorState message={failMessage(state)} onRetry={reload} />
       ) : rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No flags">{status === "open" ? "No day is waiting for HR." : "No flags have this status in the last two months."}</EmptyState>
-        </div>
+        <EmptyState inCard title="No flags">{status === "open" ? "No day is waiting for HR." : "No flags have this status in the last two months."}</EmptyState>
       ) : (
         <ScrollRegion label="Flags for HR, scrollable">
           <table aria-label="Flags for HR" className="w-full min-w-[760px] border-t border-ac-border text-[13px]">
@@ -162,10 +152,7 @@ export function AttendanceFlags({ api }: { api: ApiClient }) {
                         type="button"
                         className={cn(buttonClass, "h-8 px-3 text-[12px]")}
                         aria-label={`${f.status === "open" ? "Decide" : "Change decision"} on ${who(f)}`}
-                        onClick={() => {
-                          setMessage(null);
-                          setDeciding(f);
-                        }}
+                        onClick={() => setDeciding(f)}
                       >
                         {f.status === "open" ? "Decide" : "Change decision"}
                       </button>
@@ -194,7 +181,12 @@ export function AttendanceFlags({ api }: { api: ApiClient }) {
           onOutdated={refresh}
           onDone={(f) => {
             setDeciding(null);
-            setMessage(`${who(f)}: ${f.status === "confirmed_lop" ? "confirmed as loss of pay" : "dismissed"}.`);
+            // The outcome is a toast (D-68). No Undo: a decision carries a reason; changing it is
+            // another decision with its own.
+            toasts.success({
+              title: f.status === "confirmed_lop" ? "Loss of pay confirmed" : "Flag dismissed",
+              description: `${who(f)}: ${f.status === "confirmed_lop" ? "confirmed as loss of pay" : "dismissed"}.`,
+            });
             refresh();
           }}
         />

@@ -196,3 +196,27 @@ export function notificationRefusal(f: Fail): string {
   if (f.kind === "forbidden") return "Notification settings need the organisation settings permission for all branches.";
   return failMessage(f);
 }
+
+/** The design's subject icons (Notifications.dc.html items), chosen from the screen a notification
+ * opens; null keeps the category's icon (UX-A-041). Whole path segments only. */
+export type SubjectIcon = "sheet" | "cal" | "clock" | "laptop" | "book" | "rupee" | "approve" | "shield" | "star" | "user";
+const SUBJECTS: [string[], SubjectIcon][] = [
+  [["/team/approvals", "/admin/approvals"], "approve"],
+  [["/timesheets", "/team/timesheets"], "sheet"],
+  [["/leave", "/team/leave", "/hr/leave", "/holidays"], "cal"],
+  [["/attendance", "/team/attendance"], "clock"],
+  [["/me/assets", "/assets"], "laptop"],
+  [["/policies", "/hr/policies"], "book"],
+  [["/me/payroll", "/payroll", "/loans", "/reimbursements"], "rupee"],
+  [["/me/profile/security", "/audit"], "shield"],
+  [["/appraisals", "/hr/appraisals"], "star"],
+  [["/onboarding", "/hr/exits", "/me/profile"], "user"],
+];
+export function subjectIcon(linkPath: string | null): SubjectIcon | null {
+  if (!linkPath) return null;
+  const path = linkPath.split(/[?#]/)[0]!;
+  for (const [prefixes, icon] of SUBJECTS) {
+    if (prefixes.some((p) => path === p || path.startsWith(`${p}/`))) return icon;
+  }
+  return null;
+}

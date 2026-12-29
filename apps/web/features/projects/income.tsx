@@ -106,7 +106,9 @@ export function ProjectIncome({ api, projectId, today }: { api: ApiClient; proje
         ) : state.kind !== "ok" ? (
           <ErrorState message={state.kind === "forbidden" ? "Income needs billing access for all branches." : failMessage(state)} onRetry={reload} />
         ) : state.data.rows.length === 0 ? (
-          <EmptyState title={`No income in ${fy.label}`}>Approved hours on billable assignments with a rate earn income.</EmptyState>
+          <div className="-mx-5 -mt-[21px] -mb-5">
+            <EmptyState inCard title={`No income in ${fy.label}`}>Approved hours on billable assignments with a rate earn income.</EmptyState>
+          </div>
         ) : (
           <>
             <IncomeTable label="Income by month" first="Month" groups={groupIncome(state.data.rows, "month")} />

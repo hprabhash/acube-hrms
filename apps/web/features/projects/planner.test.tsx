@@ -109,9 +109,32 @@ describe("ResourcePlanner", () => {
     expect(within(rows[1]!).getByText("30% · Bench")).toBeTruthy();
     expect(within(rows[2]!).getByText("Associate Engineer · Joins 7 Dec")).toBeTruthy();
     expect(within(rows[0]!).getByRole("button", { name: "Adjust Arjun Mehta" })).toBeTruthy();
-    expect(screen.getByText(/Provisional default \(design Resources\.dc\.html, illustrative\)/)).toBeTruthy();
+    expect(screen.getByText(/The target and limits are provisional until your company sets them/)).toBeTruthy();
     expect(calls[0]!.search).toBe("");
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("offers Request a person for managed projects and shows the open demand (UX-C-043, UX-C-044)", async () => {
+    const { api } = fake(PLANNER, (c) =>
+      c.url === "/pm/dashboard"
+        ? [200, { projects: [{ id: "p1", code: "POS", name: "POS Modernisation", managedByMe: true }, { id: "p2", code: "X", name: "Other", managedByMe: false }] }]
+        : c.url === "/staffing-requests"
+          ? [200, { data: [{ id: "s1", status: "open" }, { id: "s2", status: "fulfilled" }, { id: "s3", status: "open" }] }]
+          : undefined,
+    );
+    render(<ResourcePlanner api={api} today={TODAY} canEdit canRequest />);
+    await screen.findByRole("heading", { level: 1, name: "Resource planner" });
+    expect(await screen.findByRole("button", { name: "Request a person" })).toBeTruthy();
+    const kpis = screen.getByRole("region", { name: "Figures for December 2026" });
+    expect((await within(kpis).findByText("Open demand")).nextSibling?.textContent).toBe("2");
+  });
+
+  it("offers no Request a person without managed projects", async () => {
+    const { api } = fake(PLANNER, (c) => (c.url === "/pm/dashboard" ? [403, { status: 403 }] : undefined));
+    render(<ResourcePlanner api={api} today={TODAY} canEdit={false} canRequest />);
+    await screen.findByRole("heading", { level: 1, name: "Resource planner" });
+    expect(screen.queryByRole("button", { name: "Request a person" })).toBeNull();
+    expect(screen.getByText("People")).toBeTruthy();
   });
 
   it("moves between months within twelve either way", async () => {
@@ -248,5 +271,18 @@ describe("ResourcePlanner", () => {
     await userEvent.click(within(sheet).getByRole("button", { name: "Try again" }));
     expect(await within(sheet).findByRole("option", { name: "POS Modernisation" })).toBeTruthy();
     expect((within(sheet).getByRole("button", { name: "Add assignment" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+// IMP-427: everyone who plans sees the thresholds are provisional in plain words; the setting's source stays
+// on the project settings page.
+describe("ResourcePlanner's note", () => {
+  it("says the thresholds are provisional without naming a design file", async () => {
+    const first = render(<ResourcePlanner api={fake().api} today={TODAY} canEdit={false} />);
+    expect(await screen.findByText(/^The target and limits are provisional until your company sets them/)).toBeTruthy();
+    expect(screen.queryByText(/dc\.html/)).toBeNull();
+    first.unmount();
+    render(<ResourcePlanner api={fake({ ...PLANNER, settings: { ...SETTINGS, isDefault: false, source: "Company setting" } }).api} today={TODAY} canEdit={false} />);
+    expect(await screen.findByText(/^Planned from assignments/)).toBeTruthy();
   });
 });

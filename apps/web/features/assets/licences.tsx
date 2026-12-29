@@ -4,9 +4,10 @@
 // viewers read and IT writes in the branches their grant covers. IT managing the licence's branch is
 // warned once a set number of days before it expires (the assets settings, 30 by default). An
 // employee sees the software they have a seat of on My assets. The API checks again.
+import Link from "next/link";
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { AppWindow, ArrowLeft, PencilLine, Plus } from "lucide-react";
+import { AppWindow, ArrowLeft, Pencil, Plus, UserRoundPlus } from "lucide-react";
 import {
   EmptyState,
   ErrorState,
@@ -22,6 +23,7 @@ import {
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
+import { toasts } from "@/components/app/toast";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { PersonPicker } from "@/features/employees/person-picker";
 import { listBranches } from "@/features/organization/org-client";
@@ -56,17 +58,6 @@ function ExpiryPill({ state }: { state: "expired" | "soon" | null }) {
   if (state === "expired") return <StatusPill status="rejected" label="Expired" />;
   if (state === "soon") return <StatusPill status="pending" label="Expires soon" />;
   return null;
-}
-
-function Notice({ text }: { text: string }) {
-  return (
-    <p
-      role="status"
-      className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg"
-    >
-      {text}
-    </p>
-  );
 }
 
 // ---- The list ----
@@ -113,13 +104,11 @@ export function LicenceList({
       ) : state.kind !== "ok" ? (
         <ErrorState message={failMessage(state)} onRetry={reload} />
       ) : rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No software licences yet">
+        <EmptyState inCard title="No software licences yet">
             {canManage
               ? "Add a licence with how many seats it has, then give the seats to people."
               : "IT has not added any software licences yet."}
           </EmptyState>
-        </div>
       ) : (
         <ScrollRegion label="Software licences, scrollable">
           <table
@@ -341,7 +330,6 @@ export function LicencePage({
 }) {
   const [state, reload] = useLoad(() => getLicence(api, licenceId), [api, licenceId]);
   const [dialog, setDialog] = useState<"edit" | "give" | { release: string } | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   if (state.kind === "loading")
     return <LoadingRows rows={4} label="Loading the licence" />;
   if (state.kind !== "ok")
@@ -352,9 +340,10 @@ export function LicencePage({
       />
     );
   const l = state.data;
-  const done = (text: string) => {
+  // Outcomes are toasts (D-68).
+  const done = (title: string, text: string) => {
     setDialog(null);
-    setMessage(text);
+    toasts.success({ title, description: text });
     reload();
   };
   const releasing =
@@ -363,14 +352,13 @@ export function LicencePage({
       : undefined;
   return (
     <div className="grid gap-6">
-      <a
+      <Link
         href="/assets/licences"
         className="flex w-fit items-center gap-1 text-[13px] text-ac-link hover:underline"
       >
         <ArrowLeft aria-hidden="true" className="size-4" />
         All licences
-      </a>
-      {message && <Notice text={message} />}
+      </Link>
       <section aria-labelledby="licence-h" className={cn(cardClass, "grid gap-4 p-5")}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
@@ -389,10 +377,11 @@ export function LicencePage({
           {canManage && (
             <div className="flex flex-wrap gap-2">
               <button type="button" className={buttonClass} onClick={() => setDialog("edit")}>
-                <PencilLine aria-hidden="true" className="size-4" />
+                <Pencil aria-hidden="true" className="size-4" />
                 Edit
               </button>
               <button type="button" className={primaryClass} onClick={() => setDialog("give")}>
+                <UserRoundPlus aria-hidden="true" className="size-4" />
                 Give a seat
               </button>
             </div>
@@ -429,11 +418,9 @@ export function LicencePage({
           Seats
         </h2>
         {l.seatList.length === 0 ? (
-          <div className="border-t border-ac-border">
-            <EmptyState title="No seats given yet">
+          <EmptyState inCard title="No seats given yet">
               {canManage ? "Give a seat to the first person." : "IT has not given any seats yet."}
             </EmptyState>
-          </div>
         ) : (
           <ScrollRegion label="Seats, scrollable">
             <table aria-label="Seats" className="w-full min-w-[560px] border-t border-ac-border text-[13px]">
@@ -485,7 +472,7 @@ export function LicencePage({
           api={api}
           licence={l}
           onClose={() => setDialog(null)}
-          onDone={(n) => done(`Saved ${n.name}.`)}
+          onDone={(n) => done("Licence saved", `Saved ${n.name}.`)}
         />
       )}
       {dialog === "give" && (
@@ -494,7 +481,7 @@ export function LicencePage({
           licence={l}
           today={today}
           onClose={() => setDialog(null)}
-          onDone={(who) => done(`Gave ${who} a seat of ${l.name}.`)}
+          onDone={(who) => done("Seat given", `Gave ${who} a seat of ${l.name}.`)}
         />
       )}
       {releasing && (
@@ -505,7 +492,7 @@ export function LicencePage({
           today={today}
           onClose={() => setDialog(null)}
           onDone={() =>
-            done(`Released ${releasing.employee.displayName}'s seat. It is free for someone else.`)
+            done("Seat released", `Released ${releasing.employee.displayName}'s seat. It is free for someone else.`)
           }
         />
       )}

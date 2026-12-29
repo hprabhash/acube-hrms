@@ -25,10 +25,15 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage"
 )
 
 // Handlers serves the asset operations.
-type Handlers struct{ module.Base }
+type Handlers struct {
+	module.Base
+	// Store keeps the requests export (owner decisions D-75, D-08).
+	Store storage.Storage
+}
 
 type problem struct{ module.Problem }
 
@@ -144,7 +149,8 @@ const assetFrom = ` FROM assets a
 	LEFT JOIN employees e ON e.tenant_id = c.tenant_id AND e.id = c.employee_id
 	LEFT JOIN branches br ON br.tenant_id = a.tenant_id AND br.id = a.branch_id`
 
-func scanAsset(row pgx.Row) (api.Asset, error) {
+// scanAsset reads assetCols, then any extra columns into extra.
+func scanAsset(row pgx.Row, extra ...any) (api.Asset, error) {
 	var a api.Asset
 	var cat, status string
 	var pd, we *time.Time
@@ -153,8 +159,8 @@ func scanAsset(row pgx.Row) (api.Asset, error) {
 	var bid *openapi_types.UUID
 	var bname *string
 	var refresh *time.Time
-	if err := row.Scan(&a.Id, &a.Tag, &cat, &a.Name, &a.SerialNumber, &pd, &a.PurchaseValue, &a.Vendor, &we, &status, &a.Notes, &a.UpdatedAt, &hid, &hcode, &hname,
-		&bid, &bname, &refresh); err != nil {
+	if err := row.Scan(append([]any{&a.Id, &a.Tag, &cat, &a.Name, &a.SerialNumber, &pd, &a.PurchaseValue, &a.Vendor, &we, &status, &a.Notes, &a.UpdatedAt, &hid, &hcode, &hname,
+		&bid, &bname, &refresh}, extra...)...); err != nil {
 		return a, err
 	}
 	a.RefreshOn = dateOf(refresh)
@@ -237,6 +243,20 @@ func dateOf(t *time.Time) *openapi_types.Date {
 type cursor struct {
 	K string `json:"k"`
 	I string `json:"i"`
+	// UX-E-104: a sorted list's place: the order, the value (S) and whether it had none (N).
+	B string `json:"b,omitempty"`
+	S string `json:"s,omitempty"`
+	N bool   `json:"n,omitempty"`
+}
+
+// assetSorts are the list's orders (UX-E-104, D-79), each a text key; dates as ISO text sort as dates.
+var assetSorts = map[api.AssetSort]string{
+	api.AssetSortName:         `lower(a.name)`,
+	api.AssetSortCategory:     `a.category`,
+	api.AssetSortStatus:       `a.status`,
+	api.AssetSortHolder:       `lower(` + displayName + `)`,
+	api.AssetSortPurchaseDate: `to_char(a.purchase_date, 'YYYY-MM-DD')`,
+	api.AssetSortWarrantyEnd:  `to_char(a.warranty_end, 'YYYY-MM-DD')`,
 }
 
 func decodeCursor(s *string) (*cursor, error) {
@@ -296,28 +316,73 @@ func (h *Handlers) ListAssets(ctx context.Context, req api.ListAssetsRequestObje
 		if err != nil {
 			return err
 		}
+		// UX-E-104 (D-79): another order, by a text key with the devices without one last, then the
+		// tag; the tag descending when the order is.
+		if p.Sort != nil && !p.Sort.Valid() {
+			return module.Invalid("/sort", "invalid", "Sort by tag, name, category, status, holder, purchaseDate or warrantyEnd.")
+		}
+		if p.Dir != nil && !p.Dir.Valid() {
+			return module.Invalid("/dir", "invalid", "Give asc or desc.")
+		}
+		desc := p.Dir != nil && *p.Dir == "desc"
+		by, key := api.AssetSortTag, ""
+		if p.Sort != nil && *p.Sort != api.AssetSortTag {
+			by, key = *p.Sort, assetSorts[*p.Sort]
+		}
+		order := ` ORDER BY a.tag, a.id`
+		if desc {
+			order = ` ORDER BY a.tag DESC, a.id DESC`
+		}
+		if key != "" {
+			order = fmt.Sprintf(` ORDER BY (%s) IS NULL, %s%s, a.tag, a.id`, key, key, map[bool]string{true: " DESC", false: ""}[desc])
+		}
 		if c != nil {
+			if c.B != "" && c.B != string(by) || c.B == "" && key != "" {
+				return module.Invalid("/cursor", "invalid", "The page cursor is for another order.")
+			}
 			args = append(args, c.K, c.I)
-			where = append(where, fmt.Sprintf("(a.tag, a.id) > ($%d, $%d::uuid)", len(args)-1, len(args)))
+			t, i := len(args)-1, len(args)
+			switch {
+			case key == "" && desc:
+				where = append(where, fmt.Sprintf("(a.tag, a.id) < ($%d, $%d::uuid)", t, i))
+			case key == "":
+				where = append(where, fmt.Sprintf("(a.tag, a.id) > ($%d, $%d::uuid)", t, i))
+			case c.N:
+				// The page ended among the devices without the value: those after it by tag.
+				where = append(where, fmt.Sprintf("((%s) IS NULL AND (a.tag, a.id) > ($%d, $%d::uuid))", key, t, i))
+			default:
+				args = append(args, c.S)
+				v, cmp := len(args), map[bool]string{true: "<", false: ">"}[desc]
+				where = append(where, fmt.Sprintf("((%s) IS NULL OR %s %s $%d OR (%s = $%d AND (a.tag, a.id) > ($%d, $%d::uuid)))", key, key, cmp, v, key, v, t, i))
+			}
 		}
 		limit := limitOf(p.Limit)
 		args = append(args, limit+1)
-		q := `SELECT ` + assetCols + assetFrom
+		q := `SELECT ` + assetCols
+		if key != "" {
+			q += `, ` + key
+		} else {
+			q += `, NULL::text`
+		}
+		q += assetFrom
 		if len(where) > 0 {
 			q += ` WHERE ` + strings.Join(where, " AND ")
 		}
-		q += fmt.Sprintf(` ORDER BY a.tag, a.id LIMIT $%d`, len(args))
+		q += fmt.Sprintf(order+` LIMIT $%d`, len(args))
 		rows, err := tx.Query(ctx, q, args...)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
+		var keys []*string
 		for rows.Next() {
-			a, err := scanAsset(rows)
+			var k *string
+			a, err := scanAsset(rows, &k)
 			if err != nil {
 				return err
 			}
 			out.Data = append(out.Data, a)
+			keys = append(keys, k)
 		}
 		if err := rows.Err(); err != nil {
 			return err
@@ -326,7 +391,16 @@ func (h *Handlers) ListAssets(ctx context.Context, req api.ListAssetsRequestObje
 		if len(out.Data) > limit {
 			last := out.Data[limit-1]
 			out.Data = out.Data[:limit]
-			out.Page.NextCursor = encodeCursor(last.Tag, last.Id.String())
+			if key == "" {
+				out.Page.NextCursor = encodeCursor(last.Tag, last.Id.String())
+			} else {
+				next := cursor{K: last.Tag, I: last.Id.String(), B: string(by), N: keys[limit-1] == nil}
+				if keys[limit-1] != nil {
+					next.S = *keys[limit-1]
+				}
+				b, _ := json.Marshal(next)
+				out.Page.NextCursor = module.Ptr(base64.RawURLEncoding.EncodeToString(b))
+			}
 		}
 		return nil
 	})
@@ -346,13 +420,39 @@ func (h *Handlers) GetAsset(ctx context.Context, req api.GetAssetRequestObject) 
 			return err
 		}
 		var err error
-		out, err = readDetail(ctx, tx, req.AssetId)
+		if out, err = readDetail(ctx, tx, req.AssetId); err != nil || out.Holder == nil {
+			return err
+		}
+		out.HolderExit, err = holderExit(ctx, tx, req.AssetId, out.Holder.Id)
 		return err
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
 		return pr, err
 	}
 	return api.GetAsset200JSONResponse{Body: out}, nil
+}
+
+// holderExit is the holder's open exit (UX-E-110; D-78 (5)), only for a caller who manages it
+// (exits.manage covering the holder, never their own), with whether a recovery for this device is in
+// force on it; nil otherwise. The asset page links to it to initiate recovery.
+func holderExit(ctx context.Context, tx db.Tx, asset, holder openapi_types.UUID) (*struct {
+	Id       openapi_types.UUID `json:"id"`
+	Recovery bool               `json:"recovery"`
+}, error) {
+	out := &struct {
+		Id       openapi_types.UUID `json:"id"`
+		Recovery bool               `json:"recovery"`
+	}{}
+	err := tx.QueryRow(ctx, `SELECT c.id, EXISTS (SELECT 1 FROM exit_asset_recoveries x JOIN asset_custody k ON k.tenant_id = x.tenant_id AND k.id = x.custody_id
+			WHERE x.exit_case_id = c.id AND x.status = 'active' AND k.asset_id = $1)
+		FROM exit_cases c
+		WHERE c.employee_id = $2 AND c.status IN ('submitted', 'accepted', 'confirmed', 'clearing', 'settling')
+		  AND app.bound_user_covers_employee('exits.manage', c.employee_id) AND NOT app.bound_user_is_employee(c.employee_id)
+		ORDER BY c.created_at DESC LIMIT 1`, asset, holder).Scan(&out.Id, &out.Recovery)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	return out, err
 }
 
 var tagPattern = regexp.MustCompile(`^[A-Z0-9][A-Z0-9-]{1,19}$`)
@@ -888,19 +988,40 @@ func (h *Handlers) AcknowledgeMyAsset(ctx context.Context, req api.AcknowledgeMy
 
 // ---- Requests ----
 
+// D-78 (9), D-80 (12): when it closed, its last SLA day, the loaner asked for and the one handed
+// over (its custody's due date the return-by date; overdue when still out after it).
 const requestCols = `r.id, e.id, e.employee_code, ` + displayName + `, r.kind, a.id, a.tag, a.name, a.category, r.details, r.urgency, r.status,
-	r.resolution_note, r.created_at, r.updated_at FROM asset_requests r
+	r.resolution_note, r.created_at, r.updated_at, r.closed_at, app.asset_request_due(r.kind, r.created_at), r.loaner_wanted,
+	la.id, la.tag, la.name, la.category, lc.due_on, lc.returned_on,
+	coalesce(lc.returned_on IS NULL AND lc.due_on < (now() AT TIME ZONE (SELECT t.timezone FROM tenants t WHERE t.id = r.tenant_id))::date, false)
+	FROM asset_requests r
 	JOIN employees e ON e.tenant_id = r.tenant_id AND e.id = r.employee_id
-	LEFT JOIN assets a ON a.tenant_id = r.tenant_id AND a.id = r.asset_id`
+	LEFT JOIN assets a ON a.tenant_id = r.tenant_id AND a.id = r.asset_id
+	LEFT JOIN asset_custody lc ON lc.tenant_id = r.tenant_id AND lc.id = r.loaner_custody_id
+	LEFT JOIN assets la ON la.tenant_id = lc.tenant_id AND la.id = lc.asset_id`
 
 func scanRequest(row pgx.Row) (api.AssetRequest, error) {
 	var r api.AssetRequest
 	var kind, urgency, status string
 	var aid *openapi_types.UUID
 	var tag, name, cat *string
+	var due, lDue, lBack *time.Time
+	var lid *openapi_types.UUID
+	var lTag, lName, lCat *string
+	var overdue bool
 	if err := row.Scan(&r.Id, &r.Employee.Id, &r.Employee.EmployeeCode, &r.Employee.DisplayName, &kind, &aid, &tag, &name, &cat, &r.Details, &urgency, &status,
-		&r.ResolutionNote, &r.CreatedAt, &r.UpdatedAt); err != nil {
+		&r.ResolutionNote, &r.CreatedAt, &r.UpdatedAt, &r.ClosedAt, &due, &r.LoanerWanted, &lid, &lTag, &lName, &lCat, &lDue, &lBack, &overdue); err != nil {
 		return r, err
+	}
+	if due != nil {
+		r.DueOn = &openapi_types.Date{Time: *due}
+	}
+	if lid != nil && lTag != nil && lDue != nil {
+		r.Loaner = &api.AssetLoaner{Asset: api.AssetRef{Id: *lid, Tag: *lTag, Name: *lName, Category: api.AssetCategory(*lCat)},
+			ReturnBy: openapi_types.Date{Time: *lDue}, Overdue: overdue}
+		if lBack != nil {
+			r.Loaner.ReturnedOn = &openapi_types.Date{Time: *lBack}
+		}
 	}
 	r.Kind, r.Urgency, r.Status = api.AssetRequestKind(kind), api.Urgency(urgency), api.AssetRequestStatus(status)
 	if aid != nil && tag != nil {
@@ -968,7 +1089,10 @@ func (h *Handlers) ListMyAssetRequests(ctx context.Context, req api.ListMyAssetR
 		if err != nil {
 			return err
 		}
-		out, err = pageRequests(ctx, tx, []string{"r.employee_id = $1"}, []any{me}, req.Params.Cursor, req.Params.Limit)
+		if out, err = pageRequests(ctx, tx, []string{"r.employee_id = $1"}, []any{me}, req.Params.Cursor, req.Params.Limit); err != nil {
+			return err
+		}
+		out.Sla, err = requestSla(ctx, tx)
 		return err
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
@@ -1014,9 +1138,14 @@ func (h *Handlers) CreateAssetRequest(ctx context.Context, req api.CreateAssetRe
 			}
 			asset = in.AssetId
 		}
+		// D-80 (12): a loaner is asked for with a repair only.
+		loaner := in.LoanerWanted != nil && *in.LoanerWanted
+		if loaner && in.Kind != api.AssetRequestKindRepair {
+			return module.Invalid("/loanerWanted", "repairs_only", "A loaner comes with a repair only.")
+		}
 		var id openapi_types.UUID
-		if err := tx.QueryRow(ctx, `INSERT INTO asset_requests (tenant_id, employee_id, kind, asset_id, details, urgency) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-			b.TenantID, me, string(in.Kind), asset, details, string(urgency)).Scan(&id); err != nil {
+		if err := tx.QueryRow(ctx, `INSERT INTO asset_requests (tenant_id, employee_id, kind, asset_id, details, urgency, loaner_wanted) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+			b.TenantID, me, string(in.Kind), asset, details, string(urgency), loaner).Scan(&id); err != nil {
 			return err
 		}
 		if out, err = readRequest(ctx, tx, id); err != nil {
@@ -1072,18 +1201,133 @@ func (h *Handlers) ListAssetRequests(ctx context.Context, req api.ListAssetReque
 		}
 		where := []string{`(app.bound_user_covers_employee('assets.view', r.employee_id) OR app.bound_user_covers_employee('assets.manage', r.employee_id))`}
 		var args []any
+		// The stages asked for: status, statuses, or both as one set (none: every stage).
+		stages := []string{}
 		if p.Status != nil {
-			args = append(args, string(*p.Status))
-			where = append(where, fmt.Sprintf("r.status = $%d", len(args)))
+			stages = append(stages, string(*p.Status))
+		}
+		if p.Statuses != nil {
+			for _, s := range *p.Statuses {
+				if !s.Valid() {
+					return module.Invalid("/statuses", "invalid", "Choose stages from the list.")
+				}
+				stages = append(stages, string(s))
+			}
+		}
+		if len(stages) > 0 {
+			args = append(args, stages)
+			where = append(where, fmt.Sprintf("r.status = ANY ($%d::text[])", len(args)))
 		}
 		var err error
-		out, err = pageRequests(ctx, tx, where, args, p.Cursor, p.Limit)
+		if out, err = pageRequests(ctx, tx, where, args, p.Cursor, p.Limit); err != nil {
+			return err
+		}
+		if out.Sla, err = requestSla(ctx, tx); err != nil {
+			return err
+		}
+		out.StatusCounts, out.KindCounts, err = requestCounts(ctx, tx, stages)
+		if err != nil {
+			return err
+		}
+		// The insights do not depend on the filter or the page: the first page carries them.
+		if p.Cursor == nil {
+			out.Insights, err = requestInsights(ctx, tx)
+		}
 		return err
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
 		return pr, err
 	}
 	return api.ListAssetRequests200JSONResponse{Body: out}, nil
+}
+
+// requestSla is the company's request SLAs in working days (D-78 (9)).
+func requestSla(ctx context.Context, tx db.Tx) (api.AssetRequestSla, error) {
+	var s api.AssetRequestSla
+	err := tx.QueryRow(ctx, `SELECT repair_days, replacement_days FROM app.asset_request_slas()`).Scan(&s.RepairDays, &s.ReplacementDays)
+	return s, err
+}
+
+// HandOverAssetLoaner is D-80 (12): IT hands an in-stock device to the requester of an open repair
+// that asked for a loaner, as their custody due back on the return-by date, and links it once.
+func (h *Handlers) HandOverAssetLoaner(ctx context.Context, req api.HandOverAssetLoanerRequestObject) (api.HandOverAssetLoanerResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("assets: no body")
+	}
+	in := *req.Body
+	var out api.AssetRequest
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := needAssetManage(ctx, tx); err != nil {
+			return err
+		}
+		var status string
+		var emp openapi_types.UUID
+		var wanted, given, mine, manages bool
+		err := tx.QueryRow(ctx, `SELECT status, employee_id, loaner_wanted, loaner_custody_id IS NOT NULL, app.bound_user_is_employee(employee_id),
+			app.bound_user_covers_employee('assets.manage', employee_id) FROM asset_requests WHERE id = $1 FOR UPDATE`, req.RequestId).
+			Scan(&status, &emp, &wanted, &given, &mine, &manages)
+		if errors.Is(err, pgx.ErrNoRows) || mine {
+			return module.NotFound()
+		}
+		if err != nil {
+			return err
+		}
+		if !manages {
+			return module.Refuse(httpx.Forbidden())
+		}
+		switch {
+		case !wanted:
+			return module.Conflict("no_loaner_asked", "This request did not ask for a loaner.")
+		case given:
+			return module.Conflict("loaner_given", "A loaner has already been handed over for this request.")
+		case status != "submitted" && status != "approved" && status != "with_vendor" && status != "ready":
+			return module.Conflict("not_open", "The request is no longer open.")
+		}
+		today, err := assetToday(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if in.ReturnBy.Before(today) {
+			return module.Invalid("/returnBy", "past", "The return-by date is today or later.")
+		}
+		if err := reachAsset(ctx, tx, in.AssetId, true); err != nil {
+			return err
+		}
+		st, err := lockAsset(ctx, tx, in.AssetId)
+		if err != nil {
+			return err
+		}
+		if st != "in_stock" {
+			return module.Conflict("not_in_stock", "Only a device in stock can be handed over.")
+		}
+		cond := api.HandoverConditionGood
+		if in.Condition != nil {
+			cond = *in.Condition
+		}
+		on := openapi_types.Date{Time: today}
+		cid, err := handOver(ctx, tx, b, in.AssetId, emp, on, string(cond), &in.ReturnBy)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE asset_requests SET loaner_custody_id = $2 WHERE id = $1`, req.RequestId, cid); err != nil {
+			return err
+		}
+		if out, err = readRequest(ctx, tx, req.RequestId); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "asset_request.loaner_given", "asset_request", req.RequestId.String())
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.HandOverAssetLoaner200JSONResponse{Body: out}, nil
+}
+
+// assetToday is the company's today.
+func assetToday(ctx context.Context, tx db.Tx) (time.Time, error) {
+	var d time.Time
+	err := tx.QueryRow(ctx, `SELECT (now() AT TIME ZONE t.timezone)::date FROM tenants t WHERE t.id = app.current_tenant_id()`).Scan(&d)
+	return d, err
 }
 
 // next lists the stages a request may move to from each stage (IMP-069; X-27 open).
@@ -1104,49 +1348,116 @@ func (h *Handlers) AdvanceAssetRequest(ctx context.Context, req api.AdvanceAsset
 		if err := needAssetManage(ctx, tx); err != nil {
 			return err
 		}
-		var status string
-		var mine, manages bool
-		err := tx.QueryRow(ctx, `SELECT status, app.bound_user_is_employee(employee_id), app.bound_user_covers_employee('assets.manage', employee_id)
-			FROM asset_requests WHERE id = $1 FOR UPDATE`, req.RequestId).Scan(&status, &mine, &manages)
-		if errors.Is(err, pgx.ErrNoRows) || mine {
-			return module.NotFound()
-		}
-		if err != nil {
-			return err
-		}
-		if !manages {
-			return module.Refuse(httpx.Forbidden())
-		}
-		to := string(in.Status)
-		ok := false
-		for _, s := range next[status] {
-			ok = ok || s == to
-		}
-		if !ok {
-			return module.Conflict("bad_stage", fmt.Sprintf("A request that is %s can't move to %s.", strings.ReplaceAll(status, "_", " "), strings.ReplaceAll(to, "_", " ")))
-		}
-		note := trimmed(in.Note)
-		if to == "rejected" && note == nil {
-			return module.Invalid("/note", "required", "Say why the request is rejected.")
-		}
-		// Without a new note the requester keeps the last one IT gave (CL-S13-1 #1).
-		if _, err := tx.Exec(ctx, `UPDATE asset_requests SET status = $2, resolution_note = COALESCE($3, resolution_note) WHERE id = $1`, req.RequestId, to, note); err != nil {
-			return err
-		}
-		var requester string
-		if err := tx.QueryRow(ctx, `SELECT employee_id::text FROM asset_requests WHERE id = $1`, req.RequestId).Scan(&requester); err != nil {
-			return err
-		}
-		if err := module.Notify(ctx, tx, module.Notice{Type: "asset.request_updated", Employees: []string{requester}, Email: true}); err != nil {
-			return err
-		}
-		if out, err = readRequest(ctx, tx, req.RequestId); err != nil {
-			return err
-		}
-		return audit(ctx, tx, b, "asset_request.advanced", "asset_request", req.RequestId.String())
+		var err error
+		out, err = advanceRequest(ctx, tx, b, req.RequestId, string(in.Status), trimmed(in.Note))
+		return err
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
 		return pr, err
 	}
 	return api.AdvanceAssetRequest200JSONResponse{Body: out}, nil
+}
+
+// advanceRequest moves one request to the stage `to`, as advanceAssetRequest describes: the
+// caller must cover its requester and not be them, the move must be allowed from where it is,
+// and a rejection needs the note. The requester is told; the move is audited.
+func advanceRequest(ctx context.Context, tx db.Tx, b db.Binding, id openapi_types.UUID, to string, note *string) (api.AssetRequest, error) {
+	var out api.AssetRequest
+	var status string
+	var mine, manages bool
+	err := tx.QueryRow(ctx, `SELECT status, app.bound_user_is_employee(employee_id), app.bound_user_covers_employee('assets.manage', employee_id)
+		FROM asset_requests WHERE id = $1 FOR UPDATE`, id).Scan(&status, &mine, &manages)
+	if errors.Is(err, pgx.ErrNoRows) || mine {
+		return out, module.NotFound()
+	}
+	if err != nil {
+		return out, err
+	}
+	if !manages {
+		return out, module.Refuse(httpx.Forbidden())
+	}
+	ok := false
+	for _, s := range next[status] {
+		ok = ok || s == to
+	}
+	if !ok {
+		return out, module.Conflict("bad_stage", fmt.Sprintf("A request that is %s can't move to %s.", strings.ReplaceAll(status, "_", " "), strings.ReplaceAll(to, "_", " ")))
+	}
+	if to == "rejected" && note == nil {
+		return out, module.Invalid("/note", "required", "Say why the request is rejected.")
+	}
+	// Without a new note the requester keeps the last one IT gave (CL-S13-1 #1).
+	if _, err := tx.Exec(ctx, `UPDATE asset_requests SET status = $2, resolution_note = COALESCE($3, resolution_note) WHERE id = $1`, id, to, note); err != nil {
+		return out, err
+	}
+	var requester string
+	if err := tx.QueryRow(ctx, `SELECT employee_id::text FROM asset_requests WHERE id = $1`, id).Scan(&requester); err != nil {
+		return out, err
+	}
+	if err := module.Notify(ctx, tx, module.Notice{Type: "asset.request_updated", Employees: []string{requester}, Email: true}); err != nil {
+		return out, err
+	}
+	if out, err = readRequest(ctx, tx, id); err != nil {
+		return out, err
+	}
+	return out, audit(ctx, tx, b, "asset_request.advanced", "asset_request", id.String())
+}
+
+// AdvanceAssetRequestsInBulk (UX-E-120; D-79): approves, or rejects with one note, up to 50
+// submitted requests, each in its own transaction as one advance; a refusal never stops the rest.
+func (h *Handlers) AdvanceAssetRequestsInBulk(ctx context.Context, req api.AdvanceAssetRequestsInBulkRequestObject) (api.AdvanceAssetRequestsInBulkResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("assets: no body")
+	}
+	in := *req.Body
+	to := string(in.Status)
+	note := trimmed(in.Note)
+	// The whole call is refused up front: a caller without assets.manage, an empty or long list,
+	// a stage other than approve or reject, or a rejection without its note.
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		if err := needAssetManage(ctx, tx); err != nil {
+			return err
+		}
+		switch {
+		case to != "approved" && to != "rejected":
+			return module.Invalid("/status", "invalid", "Requests are approved or rejected in bulk.")
+		case len(in.RequestIds) == 0 || len(in.RequestIds) > 50:
+			return module.Invalid("/requestIds", "invalid", "Choose between 1 and 50 requests.")
+		case to == "rejected" && note == nil:
+			return module.Invalid("/note", "required", "Say why the requests are rejected.")
+		}
+		return nil
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	var out api.AssetRequestBulkResult
+	out.Data = make([]struct {
+		Code      *string                               `json:"code"`
+		Message   *string                               `json:"message"`
+		Outcome   api.AssetRequestBulkResultDataOutcome `json:"outcome"`
+		RequestId openapi_types.UUID                    `json:"requestId"`
+	}, len(in.RequestIds))
+	for i, id := range in.RequestIds {
+		o := &out.Data[i]
+		o.RequestId, o.Outcome = id, api.AssetRequestBulkResultDataOutcomeAdvanced
+		err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+			_, err := advanceRequest(ctx, tx, b, id, to, note)
+			return err
+		})
+		if err == nil {
+			continue
+		}
+		p, ok, err := module.Respond(ctx, err)
+		if !ok {
+			// Requests before this one are moved and stay so; the caller sees the failure and reloads.
+			return nil, err
+		}
+		msg := p.P.Title
+		if len(p.P.Errors) > 0 {
+			msg = p.P.Errors[0].Message
+		}
+		o.Outcome, o.Code, o.Message = api.AssetRequestBulkResultDataOutcomeRefused, module.Ptr(p.P.Code), module.Ptr(msg)
+	}
+	return api.AdvanceAssetRequestsInBulk200JSONResponse{Body: out}, nil
 }

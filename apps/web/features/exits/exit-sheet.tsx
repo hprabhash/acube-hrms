@@ -19,20 +19,24 @@ import {
 import {
   Ban,
   Check,
-  ChevronDown,
-  ChevronUp,
   Flag,
+  Pencil,
   RotateCcw,
-  SquarePen,
 } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { useFocusAfter } from "@/components/app/focus-after";
+import { toasts } from "@/components/app/toast";
 import {
+  Busy,
   buttonClass,
   ErrorState,
   LoadingRows,
   primaryClass,
+  TabIcon,
+  tabClass,
+  tabStripClass,
 } from "@/components/app/kit";
+import type { TabIconName } from "@/components/app/tab-icons";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import {
   Dialog,
@@ -43,7 +47,7 @@ import {
 import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import {
-  FlashMessage,
+  toastFlash,
   Problem,
   type Flash,
 } from "@/features/announcements/announcement-parts";
@@ -71,12 +75,14 @@ import {
   noticeCell,
   rehireWords,
   roleLine,
+  statusWords,
   TEAM_WORDS,
   TEAMS,
   TYPE_WORDS,
 } from "./exits-logic";
-import { StatusChip } from "./exits-parts";
+import { SheetBadge, SheetChip, SheetNav, type SheetPosition } from "@/features/onboarding/onboarding-parts";
 import { FullFinalTab } from "./exit-settlement";
+import { AssetRecoveriesSection } from "./exit-asset-recoveries";
 
 type Tab = "clearance" | "interview" | "settlement" | "details";
 type Modal =
@@ -103,18 +109,19 @@ function Mark({ state }: { state: ClearanceItem["state"] }) {
     <span
       aria-hidden="true"
       className={cn(
-        "grid size-6 shrink-0 place-items-center rounded-full",
+        // The step circle (L1542): 18px, a 1.5px ring in the step's colour, dashed while pending.
+        "mt-px grid size-[18px] shrink-0 place-items-center rounded-full border-[1.5px]",
         state === "cleared"
-          ? "bg-ac-success-soft text-ac-success"
+          ? "border-ac-success text-ac-success"
           : state === "flagged"
-            ? "bg-ac-warning-soft text-ac-warning"
-            : "border border-dashed border-ac-border-strong",
+            ? "border-ac-warning text-ac-warning"
+            : "border-dashed border-ac-border-strong",
       )}
     >
       {state === "cleared" ? (
-        <Check className="size-3.5" strokeWidth={2.5} />
+        <Check className="size-2.5" strokeWidth={3.2} />
       ) : state === "flagged" ? (
-        <Flag className="size-3" strokeWidth={2.5} />
+        <Flag className="size-2.5" strokeWidth={3.2} />
       ) : null}
     </span>
   );
@@ -137,22 +144,25 @@ export function ExitSheet({
   timeZone: string;
   /** The caller holds exits.manage: the interview tab (the API still checks the branch). */
   manages: boolean;
-  position: { index: number; total: number };
+  position: SheetPosition;
   onMove: (by: -1 | 1) => void;
   onClose: () => void;
   onChanged: () => void;
 }) {
   const [state, reload] = useLoad(() => getExit(api, id), [api, id]);
   const [fresh, setFresh] = useState<{ of: unknown; data: Exit } | null>(null);
-  const x =
+  const loaded =
     fresh && fresh.of === state
       ? fresh.data
       : state.kind === "ok"
         ? state.data
         : null;
+  // The sheet stays mounted on Previous and Next, and a load keeps its last answer until the new
+  // one arrives. A record that is not this id's is not shown, so no action of the exit just left
+  // can be taken on the one being opened (review finding, 2026-12-25).
+  const x = loaded && loaded.id === id ? loaded : null;
   const [tab, setTab] = useState<Tab>("clearance");
   const [busy, setBusy] = useState<string | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [modal, setModal] = useState<Modal>(null);
   const tabsId = useId();
@@ -160,11 +170,14 @@ export function ExitSheet({
   const titleRef = useRef<HTMLHeadingElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  // Moving to another exit starts on its clearance, with nothing said yet. Reset while rendering
+  // (the id last shown is kept), so the new exit is never drawn under the old tab.
+  const [shownId, setShownId] = useState(id);
+  if (shownId !== id) {
+    setShownId(id);
     setTab("clearance");
-    setFlash(null);
     setProblem(null);
-  }, [id]);
+  }
 
   // An action can remove its own button, so focus is placed again once the answer is drawn: the
   // same control if it is still there, else the first action, else the title.
@@ -175,10 +188,24 @@ export function ExitSheet({
       titleRef.current,
     ]);
 
+  // The exit now open, for an action's answer that arrives after Previous or Next.
+  const openId = useRef(id);
+  useEffect(() => {
+    openId.current = id;
+  }, [id]);
+
   function done(next: Exit, said: Flash, key: string) {
+    // The sheet moved to another exit while the action ran: the answer is said and the list is
+    // read again, but the exit now open keeps its own load and focus. Reading again from here
+    // would read the exit just left, and the sheet would wait on it for good.
+    if (next.id !== openId.current) {
+      toastFlash(said);
+      onChanged();
+      return;
+    }
     setFresh({ of: state, data: next });
     setProblem(null);
-    setFlash(said);
+    toastFlash(said);
     setModal(null);
     refocus(key);
     reload();
@@ -188,14 +215,14 @@ export function ExitSheet({
   async function clear(item: ClearanceItem, to: "cleared" | "pending") {
     const key = `${to}-${item.team}`;
     setBusy(key);
-    setFlash(null);
     setProblem(null);
     const r = await changeClearance(api, id, item.team, to, null);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") {
       refocus(key);
-      return setProblem(exitRefusal(r));
+      // An error toast: an alert at the top of the pane would push the row just used down (UX-F-047).
+      return void toasts.error({ title: `Couldn't change ${TEAM_WORDS[item.team]}`, description: exitRefusal(r) });
     }
     done(
       r.data,
@@ -208,21 +235,25 @@ export function ExitSheet({
 
   function keys(e: KeyboardEvent) {
     if (!e.altKey) return;
-    if (e.key === "ArrowUp" && position.index > 0)
-      (e.preventDefault(), onMove(-1));
-    if (e.key === "ArrowDown" && position.index < position.total - 1)
-      (e.preventDefault(), onMove(1));
+    if (e.key === "ArrowUp" && position.index > 0) {
+      e.preventDefault();
+      onMove(-1);
+    }
+    if (e.key === "ArrowDown" && position.index < position.total - 1) {
+      e.preventDefault();
+      onMove(1);
+    }
   }
 
-  const tabs: [Tab, string][] = [
-    ["clearance", "Clearance"],
+  const tabs: [Tab, string, TabIconName][] = [
+    ["clearance", "Clearance", "checksq"],
     ...(manages
       ? [
-          ["interview", "Exit interview"] as [Tab, string],
-          ["settlement", "Full & final"] as [Tab, string],
+          ["interview", "Exit interview", "chat"] as [Tab, string, TabIconName],
+          ["settlement", "Full & final", "wallet"] as [Tab, string, TabIconName],
         ]
       : []),
-    ["details", "Details"],
+    ["details", "Details", "info"],
   ];
   function tabKeys(e: KeyboardEvent) {
     const i = tabs.findIndex(([t]) => t === tab);
@@ -246,7 +277,7 @@ export function ExitSheet({
   let body: ReactNode;
   if (!x) {
     body =
-      state.kind === "loading" ? (
+      state.kind === "loading" || state.kind === "ok" ? (
         <LoadingRows rows={4} label="Loading the exit" />
       ) : (
         <ErrorState
@@ -264,7 +295,8 @@ export function ExitSheet({
             finance, the manager and HR clear in parallel.
           </p>
         ) : (
-          <ol aria-label="Clearance" className="grid gap-1">
+          // The steps in one bordered container with row dividers (L1540-1550).
+          <ol aria-label="Clearance" className="overflow-hidden rounded-[14px] border border-ac-border">
             {TEAMS.map(([team, label, sub]) => {
               const it = x.clearance.find((i) => i.team === team);
               if (!it) return null;
@@ -273,11 +305,11 @@ export function ExitSheet({
                 <li
                   key={team}
                   className={cn(
-                    "grid gap-2 rounded-lg px-2.5 py-2",
+                    "grid gap-2 border-t border-ac-border px-3.5 py-[11px] first:border-t-0",
                     it.state === "pending" && it.canChange && "bg-ac-surface-2",
                   )}
                 >
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-2.5">
                     <Mark state={it.state} />
                     <div className="grid min-w-0 flex-1 gap-0.5">
                       <div className="flex flex-wrap items-center gap-2">
@@ -312,7 +344,7 @@ export function ExitSheet({
                     </div>
                   </div>
                   {it.canChange && (
-                    <div className="flex flex-wrap gap-2 pl-9">
+                    <div className="flex flex-wrap gap-2 pl-7">
                       {it.state !== "cleared" && (
                         <button
                           type="button"
@@ -321,8 +353,9 @@ export function ExitSheet({
                           className={cn(primaryClass, "h-7 px-2.5 text-[12px]")}
                           onClick={() => void clear(it, "cleared")}
                         >
-                          <Check aria-hidden="true" className="size-3.5" />
-                          {`Mark ${label} cleared`}
+                          <Busy busy={busy === `cleared-${team}`} label="Marking cleared…" icon={Check} iconClassName="size-3.5">
+                            {`Mark ${label} cleared`}
+                          </Busy>
                         </button>
                       )}
                       <button
@@ -343,8 +376,9 @@ export function ExitSheet({
                           className={cn(buttonClass, "h-7 px-2.5 text-[12px]")}
                           onClick={() => void clear(it, "pending")}
                         >
-                          <RotateCcw aria-hidden="true" className="size-3.5" />
-                          {`Undo ${label}`}
+                          <Busy busy={busy === `pending-${team}`} label="Undoing…" icon={RotateCcw} iconClassName="size-3.5">
+                            {`Undo ${label}`}
+                          </Busy>
                         </button>
                       )}
                     </div>
@@ -357,6 +391,8 @@ export function ExitSheet({
         {c && (
           <p className="rounded-lg bg-ac-surface-2 px-3 py-2 text-[12.5px] text-ac-fg-2">{`Still with them: ${plural(c.assetsHeld, "device")}, ${plural(c.loansOpen, "loan or advance", "loans or advances")}, ${plural(c.claimsOpen, "claim")}`}</p>
         )}
+        {/* UX-E-110 (D-78 (5)): HR's recoveries for devices not returned. */}
+        {manages && c && <AssetRecoveriesSection api={api} exitId={x.id} />}
         <p className="text-[12px] text-ac-muted">
           Clearance never holds the final settlement: anything flagged becomes a
           recovery line or a note on it.
@@ -386,7 +422,7 @@ export function ExitSheet({
               className={cn(buttonClass, "h-7 px-2.5 text-[12px]")}
               onClick={() => setModal({ kind: "interview" })}
             >
-              <SquarePen aria-hidden="true" className="size-3.5" />
+              <Pencil aria-hidden="true" className="size-3.5" />
               {iv ? "Change interview" : "Record interview"}
             </button>
           ) : null}
@@ -516,7 +552,10 @@ export function ExitSheet({
           className={cn(drawerClass, "sm:max-w-[480px]")}
         >
           <div ref={bodyRef} className="flex min-h-0 flex-1 flex-col">
-            <div className="flex items-start gap-3 border-b border-ac-border px-5 pt-4 pr-12 pb-3">
+            {/* One head block (L1498-1518): the person, the actions and the tabs with no rules
+                between them; the tab strip's bottom border is the only divider. */}
+            <div className="flex-none pt-3.5 pr-3.5 pl-4">
+            <div className="flex items-start gap-2.5 pr-9">
               <Avatar name={x?.employee.displayName ?? "?"} size={36} />
               <div className="grid min-w-0 flex-1 gap-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -527,17 +566,21 @@ export function ExitSheet({
                   >
                     {x?.employee.displayName ?? "Exit"}
                   </DialogTitle>
-                  {x && <StatusChip status={x.status} />}
+                  {x && <SheetBadge tone={statusWords(x.status)[1]}>{statusWords(x.status)[0]}</SheetBadge>}
                 </div>
                 <DialogDescription asChild>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <div className="flex flex-wrap items-center gap-[5px] text-[12px] text-ac-muted">
                     {x ? (
                       <>
                         <span>{`${roleLine(x) || "No branch or designation"} • ${TYPE_WORDS[x.separationType]}`}</span>
-                        <span className="inline-flex h-[22px] items-center rounded-full bg-ac-surface-2 px-2 text-[11.5px] font-semibold text-ac-fg-2 tabular-nums">{`LWD ${dayWords(x.finalLastWorkingDay ?? x.requestedLastWorkingDay)}`}</span>
+                        <SheetChip>{`LWD ${dayWords(x.finalLastWorkingDay ?? x.requestedLastWorkingDay)}`}</SheetChip>
                       </>
                     ) : (
-                      <span>Loading</span>
+                      // A line of the final shape while the record loads (UX-F-044).
+                      <>
+                        <span className="sr-only">Loading</span>
+                        <span aria-hidden="true" className="ac-shimmer inline-block h-3 w-44 rounded" />
+                      </>
                     )}
                   </div>
                 </DialogDescription>
@@ -547,7 +590,7 @@ export function ExitSheet({
               <div
                 role="group"
                 aria-label="Actions"
-                className="flex flex-wrap gap-2 border-b border-ac-border px-5 py-3"
+                className="mt-3 flex flex-wrap gap-1.5"
               >
                 {actions}
               </div>
@@ -556,9 +599,9 @@ export function ExitSheet({
               role="tablist"
               aria-label="Exit"
               onKeyDown={tabKeys}
-              className="flex gap-1 overflow-x-auto border-b border-ac-border px-3"
+              className={cn(tabStripClass, "mt-3 -mr-3.5 -ml-4 px-2.5")}
             >
-              {tabs.map(([t, label]) => (
+              {tabs.map(([t, label, icon]) => (
                 <button
                   key={t}
                   id={`${tabsId}-tab-${t}`}
@@ -568,16 +611,13 @@ export function ExitSheet({
                   aria-controls={`${tabsId}-pane`}
                   tabIndex={tab === t ? 0 : -1}
                   onClick={() => setTab(t)}
-                  className={cn(
-                    "-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-[13px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-                    tab === t
-                      ? "border-ac-primary text-ac-fg"
-                      : "border-transparent text-ac-muted hover:text-ac-fg",
-                  )}
+                  className={cn(tabClass(tab === t), "h-9")}
                 >
+                  <TabIcon icon={icon} />
                   {label}
                 </button>
               ))}
+            </div>
             </div>
             <div
               id={`${tabsId}-pane`}
@@ -586,33 +626,10 @@ export function ExitSheet({
               tabIndex={0}
               className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-5 py-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 focus-visible:ring-inset"
             >
-              {flash && <FlashMessage flash={flash} />}
               {problem && <Problem>{problem}</Problem>}
               {body}
             </div>
-            <div className="flex items-center gap-2 border-t border-ac-border px-5 py-2.5 text-[12px] text-ac-muted">
-              <span className="flex-1 tabular-nums">
-                {position.index + 1} of {position.total}
-              </span>
-              <button
-                type="button"
-                className={cn(buttonClass, "h-7 px-2")}
-                aria-label="Previous exit"
-                disabled={position.index === 0}
-                onClick={() => onMove(-1)}
-              >
-                <ChevronUp aria-hidden="true" className="size-3.5" />
-              </button>
-              <button
-                type="button"
-                className={cn(buttonClass, "h-7 px-2")}
-                aria-label="Next exit"
-                disabled={position.index >= position.total - 1}
-                onClick={() => onMove(1)}
-              >
-                <ChevronDown aria-hidden="true" className="size-3.5" />
-              </button>
-            </div>
+            <SheetNav position={position} onMove={onMove} />
           </div>
         </DialogContent>
       </Dialog>

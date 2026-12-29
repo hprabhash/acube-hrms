@@ -4,27 +4,31 @@
 // BR-PLAT-001), the add-company drawer (02-08-c1 fields plus the contract's address name), and
 // the company sheet with Overview and Settings (no billing, X-24; no branding, X-25; no "View
 // data", X-23), and the trial and seats set by hand (Z-50a, D-33). Suspend and reactivate ask for a reason and wait for the server (§0.5).
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { fullLoad } from "@/lib/full-load";
+import { useCallback, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { Building2, CircleAlert, LayoutGrid, Plus, Rows3, Search, ShieldOff, ShieldCheck, Send } from "lucide-react";
+import { Building2, CircleAlert, LayoutGrid, MailWarning, Plus, Rows3, Search, ShieldOff, ShieldCheck, Send } from "lucide-react";
 import { RadioGroup } from "@/components/app/radio-group";
-import { buttonClass, Busy, cardClass, dangerClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, PageMain, primaryClass, SelectField, TabLinks, TextField } from "@/components/app/kit";
+import { buttonClass, Busy, cardClass, dangerClass, EmptyState, ErrorState, NoMatch, inputClass, LoadingRows, PageHeader, PageMain, primaryClass, SelectField, TabIcon, tabClass, TabLinks, tabStripClass, TextField, IconTip } from "@/components/app/kit";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
+import { toasts, type ToastContent } from "@/components/app/toast";
 import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import {
   changeStatus,
   createCompany,
   disableIpAllowlist,
+  getDemoData,
   getLimits,
   getOverview,
   listAllCompanies,
+  loadDemoData,
   reissueInvitation,
   setLimits,
   type CompanyHealth,
   type CreateResult,
+  type DemoDataResult,
   type Load,
   type NetworkOffResult,
   type ReissueResult,
@@ -34,6 +38,7 @@ import {
 import { filterCompanies, prefixFromName, slugFromName, TIME_ZONES, validateCompany, type CompanyErrors, type CompanyForm, type StatusFilter } from "./platform-logic";
 import { dateOnly, dateTime, HealthPill, SignedOutState, usePlatformApi, usePlatformLoad } from "./platform-parts";
 import { TrialSeats, type LimitsActions } from "./platform-limits";
+import { DemoDataPanel } from "./platform-demo-data";
 import { NetworkRecovery } from "./platform-network";
 import { SecondAdminRequestsView, SuspensionRequestsView } from "./platform-requests";
 
@@ -43,9 +48,12 @@ export interface CompaniesActions extends LimitsActions {
   reissue(id: string): Promise<ReissueResult>;
   // D-52 part 2 (IMP-394).
   disableNetwork(id: string, reason: string): Promise<NetworkOffResult>;
+  // D-86 (IMP-415).
+  getDemoData(id: string): Promise<DemoDataResult>;
+  loadDemoData(id: string, password: string): Promise<DemoDataResult>;
 }
 
-const EMPTY: CompanyForm = { name: "", legalName: "", slug: "", employeeIdPrefix: "", timezone: "Asia/Kolkata", adminName: "", adminEmail: "" };
+const EMPTY: CompanyForm = { name: "", legalName: "", slug: "", employeeIdPrefix: "", timezone: "Asia/Kolkata", adminName: "", adminEmail: "", demo: false };
 
 function initials(name: string) {
   return name
@@ -83,7 +91,12 @@ export function CompaniesView({
   openId?: string | null;
 }) {
   const [companies, setCompanies] = useState(initial);
-  useEffect(() => setCompanies(initial), [initial]);
+  // A list read again replaces the one shown; compared while rendering, not in an effect.
+  const [given, setGiven] = useState(initial);
+  if (given !== initial) {
+    setGiven(initial);
+    setCompanies(initial);
+  }
   // A company created here has its first administrator invited, not yet accepted (the overview's
   // figures were read before it existed).
   const [created, setCreated] = useState<readonly CompanyHealth[]>([]);
@@ -93,7 +106,6 @@ export function CompaniesView({
   const [view, setView] = useState<"table" | "cards">("table");
   const [adding, setAdding] = useState(!!openAdd);
   const [open, setOpen] = useState<string | null>(openId && initial.some((c) => c.id === openId) ? openId : null);
-  const [flash, setFlash] = useState<Flash>(null);
   const shown = filterCompanies(companies, status, query);
   const count = (s: StatusFilter) => filterCompanies(companies, s, "").length;
   const current = companies.find((c) => c.id === open) ?? null;
@@ -104,33 +116,40 @@ export function CompaniesView({
 
   return (
     <>
-      <div className={cn(cardClass, "grid gap-4 p-5")}>
-        <PageHeader
-          title="Companies"
-          description="Companies on the platform. The platform never opens a company's data; billing and branding are not part of it."
-          actions={
-            <button type="button" className={primaryClass} onClick={() => setAdding(true)}>
-              <Plus aria-hidden="true" className="size-4" />
-              Add company
-            </button>
-          }
-        />
-        <dl className="grid grid-cols-3 gap-3 max-md:grid-cols-1">
-          {[
-            ["Companies", companies.length, `${count("active")} active`],
-            ["Suspended", count("suspended"), "Sign-in blocked, data kept"],
-            ["First admin pending", companies.filter((c) => healthFor(c, health).firstAdminPending).length, "Invited, not yet accepted"],
-          ].map(([label, value, sub]) => (
-            <div key={label as string} className="grid gap-0.5 rounded-lg border border-ac-border p-3">
-              <dt className="text-[12px] font-medium text-ac-muted">{label}</dt>
-              <dd className="text-[22px] leading-7 font-bold text-ac-fg tabular-nums">{value}</dd>
-              <dd className="text-[12px] text-ac-muted">{sub}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-
-      {flash && <FlashMessage flash={flash} />}
+      <PageHeader
+        title="Companies"
+        description="Companies on the platform. The platform never opens a company's data; billing and branding are not part of it."
+        actions={
+          <button type="button" className={primaryClass} onClick={() => setAdding(true)}>
+            <Plus aria-hidden="true" className="size-4" />
+            Add company
+          </button>
+        }
+        // The stats inside the header card, each with a tinted 34px icon tile and the value and its
+        // sub on one baseline (Companies.dc.html L1086-1097; UX-B-045).
+        stats={
+          <dl className="grid grid-cols-3 border-t border-ac-border max-md:grid-cols-1">
+            {(
+              [
+                ["Companies", companies.length, `${count("active")} active`, Building2, "bg-ac-primary-soft text-ac-primary-soft-fg"],
+                ["Suspended", count("suspended"), "Sign-in blocked, data kept", ShieldOff, "bg-ac-warning-soft text-ac-warning"],
+                ["First admin pending", companies.filter((c) => healthFor(c, health).firstAdminPending).length, "Invited, not yet accepted", MailWarning, "bg-ac-surface-2 text-ac-fg-2"],
+              ] as const
+            ).map(([label, value, sub, Icon, tone]) => (
+              <div key={label} className="grid grid-cols-[34px_minmax(0,1fr)] items-center gap-x-3 border-ac-border px-5 py-3.5 not-last:border-r max-md:not-last:border-r-0 max-md:not-last:border-b">
+                <dt className="col-start-2 text-[12px] font-medium text-ac-muted">{label}</dt>
+                <dd className="col-start-2 flex flex-wrap items-baseline gap-x-2">
+                  <span className="text-[22px] leading-7 font-bold text-ac-fg tabular-nums">{value}</span>
+                  <span className="text-[12px] text-ac-muted">{sub}</span>
+                </dd>
+                <dd aria-hidden="true" className={cn("col-start-1 row-span-2 row-start-1 grid size-[34px] place-items-center rounded-[9px]", tone)}>
+                  <Icon className="size-4" />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        }
+      />
 
       <section aria-label="Company list" className={cn(cardClass, "grid gap-3 p-4")}>
         <div className="flex flex-wrap items-center gap-2">
@@ -138,7 +157,8 @@ export function CompaniesView({
             <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ac-muted" />
             <input type="search" aria-label="Search companies" placeholder="Search companies" value={query} onChange={(e) => setQuery(e.target.value)} className={cn(inputClass, "pl-9")} />
           </div>
-          <RadioGroup aria-label="Status" className="flex rounded-lg border border-ac-border p-0.5">
+          {/* The tseg segment: a surface-2 track with a raised card pill (Companies.dc.html; UX-B-046). */}
+          <RadioGroup aria-label="Status" className="flex gap-0.5 rounded-lg bg-ac-surface-2 p-[3px]">
             {(["all", "active", "suspended"] as const).map((s) => (
               <button
                 key={s}
@@ -146,7 +166,7 @@ export function CompaniesView({
                 role="radio"
                 aria-checked={status === s}
                 onClick={() => setStatus(s)}
-                className={cn("inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50", status === s ? "bg-ac-hover font-semibold text-ac-fg" : "text-ac-muted hover:text-ac-fg")}
+                className={cn("inline-flex h-[26px] items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium outline-none ac-hit transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50", status === s ? "bg-ac-card font-semibold text-ac-fg shadow-(--ac-shadow)" : "text-ac-muted hover:text-ac-fg")}
               >
                 {s === "all" ? "All" : s === "active" ? "Active" : "Suspended"}
                 <span className="text-[12px] text-ac-muted">{count(s)}</span>
@@ -160,28 +180,31 @@ export function CompaniesView({
                 ["cards", "Cards", LayoutGrid],
               ] as const
             ).map(([v, label, Icon]) => (
-              <button
-                key={v}
-                type="button"
-                role="radio"
-                aria-checked={view === v}
-                aria-label={label}
-                onClick={() => setView(v)}
-                className={cn("grid size-8 place-items-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50", view === v ? "bg-ac-hover text-ac-fg" : "text-ac-muted hover:text-ac-fg")}
-              >
-                <Icon aria-hidden="true" className="size-4" />
-              </button>
+              <IconTip key={v} tip={label}>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={view === v}
+                  aria-label={label}
+                  onClick={() => setView(v)}
+                  className={cn("grid size-8 place-items-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50", view === v ? "bg-ac-hover text-ac-fg" : "text-ac-muted hover:text-ac-fg")}
+                >
+                  <Icon aria-hidden="true" className="size-4" />
+                </button>
+              </IconTip>
             ))}
           </RadioGroup>
         </div>
 
         {shown.length === 0 ? (
           companies.length === 0 ? (
-            <EmptyState title="No companies yet" action={<button type="button" className={primaryClass} onClick={() => setAdding(true)}>Add company</button>}>
+            <EmptyState title="No companies yet" action={<button type="button" className={primaryClass} onClick={() => setAdding(true)}><Plus aria-hidden="true" className="size-4" />Add company</button>}>
               Add the first company: it starts empty, with default settings, and its first administrator is invited.
             </EmptyState>
           ) : (
-            <EmptyState title="Nothing matches">Try a different filter or search.</EmptyState>
+            <NoMatch title="Nothing matches">
+              Try a different filter or search.
+            </NoMatch>
           )
         ) : view === "table" ? (
           <div role="region" aria-label="Companies, scrollable" tabIndex={0} className="relative overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
@@ -203,7 +226,10 @@ export function CompaniesView({
                       <span className="flex items-center gap-2.5">
                         <Tile name={c.name} small />
                         <span className="grid min-w-0">
-                          <span className="break-words">{c.name}</span>
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            <span className="break-words">{c.name}</span>
+                            {c.demo && <DemoPill />}
+                          </span>
                           <span className="text-[12px] font-normal text-ac-muted">{c.slug}</span>
                         </span>
                       </span>
@@ -215,7 +241,7 @@ export function CompaniesView({
                       <HealthPill company={healthFor(c, health)} />
                     </td>
                     <td className="px-3 py-2.5 text-right">
-                      <button type="button" className={buttonClass} aria-label={`Open ${c.name}`} onClick={() => setOpen(c.id)}>
+                      <button type="button" className={cn(buttonClass, "h-7 border-transparent bg-transparent px-2.5 text-[12px]")} aria-label={`Open ${c.name}`} onClick={() => setOpen(c.id)}>
                         Open
                       </button>
                     </td>
@@ -231,7 +257,10 @@ export function CompaniesView({
                 <div className="flex items-start gap-2.5">
                   <Tile name={c.name} />
                   <div className="grid min-w-0 flex-1">
-                    <span className="font-semibold break-words text-ac-fg">{c.name}</span>
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-semibold break-words text-ac-fg">{c.name}</span>
+                      {c.demo && <DemoPill />}
+                    </span>
                     <span className="text-[12px] text-ac-muted">{c.slug}</span>
                   </div>
                   <HealthPill company={healthFor(c, health)} />
@@ -253,7 +282,7 @@ export function CompaniesView({
             ))}
           </ul>
         )}
-        <p className="text-[12px] text-ac-muted">
+        <p className="-mx-4 -mb-4 border-t border-ac-border px-4 py-2.5 text-[12px] text-ac-muted">
           Showing {shown.length} of {companies.length}
         </p>
       </section>
@@ -266,7 +295,9 @@ export function CompaniesView({
             replace(t);
             setCreated((c) => [...c, { id: t.id, name: t.name, status: t.status, createdAt: t.createdAt, suspendedAt: t.suspendedAt, employees: 0, activeUsers: 0, lastSignInOn: null, openRequests: 0, firstAdminPending: true, reissueAvailableAt: null }]);
             setAdding(false);
-            setFlash({ title: `${t.name} created`, detail: "The first administrator's invitation is emailed." });
+            // Outcomes are toasts (D-68), with no Undo: creating, suspending and reactivating email or
+            // block people, so they aren't taken back from a toast.
+            toasts.success({ title: `${t.name} created`, description: "The first administrator's invitation is emailed." });
           }}
         />
       )}
@@ -279,7 +310,7 @@ export function CompaniesView({
           onChanged={(t, said) => {
             replace(t);
             setOpen(null);
-            setFlash(said);
+            toasts.success(said);
           }}
         />
       )}
@@ -289,6 +320,7 @@ export function CompaniesView({
 
 function AddCompany({ create, onClose, onCreated }: { create: CompaniesActions["create"]; onClose: () => void; onCreated: (t: Tenant) => void }) {
   const [f, setF] = useState<CompanyForm>(EMPTY);
+  const demoHint = useId();
   const [touched, setTouched] = useState({ slug: false, prefix: false });
   const [errors, setErrors] = useState<CompanyErrors>({});
   const [problem, setProblem] = useState<string | null>(null);
@@ -325,7 +357,7 @@ function AddCompany({ create, onClose, onCreated }: { create: CompaniesActions["
       case "refused":
         return setProblem("The company could not be created. Check the first administrator's email and try again.");
       case "signed_out":
-        return window.location.assign("/platform/sign-in");
+        return fullLoad("/platform/sign-in");
       default:
         return setProblem("Something went wrong. Check your connection and try again.");
     }
@@ -340,12 +372,6 @@ function AddCompany({ create, onClose, onCreated }: { create: CompaniesActions["
         </div>
         <form ref={formRef} noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <div className="grid flex-1 content-start gap-4 overflow-y-auto px-5 py-4">
-            {problem && (
-              <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
-                <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-                {problem}
-              </p>
-            )}
             <TextField label="Company name" value={f.name} onChange={(e) => setName(e.target.value)} error={errors.name} maxLength={200} disabled={busy} autoComplete="off" />
             <TextField label="Legal name (optional)" value={f.legalName} onChange={field("legalName")} error={errors.legalName} maxLength={300} disabled={busy} autoComplete="off" />
             <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
@@ -391,11 +417,34 @@ function AddCompany({ create, onClose, onCreated }: { create: CompaniesActions["
               autoComplete="off"
               spellCheck={false}
             />
+            {/* D-86: set only here; the API refuses to change it later. */}
+            <div className="grid gap-1">
+              <label className="flex items-center gap-2 text-[13px] text-ac-fg">
+                <input
+                  type="checkbox"
+                  checked={f.demo}
+                  disabled={busy}
+                  onChange={(e) => setF((x) => ({ ...x, demo: e.target.checked }))}
+                  aria-describedby={demoHint}
+                  className="size-4 accent-ac-primary"
+                />
+                Demo company
+              </label>
+              <p id={demoHint} className="pl-6 text-[12px] text-ac-muted">
+                For demonstrations and training: only a demo company can receive demo data. This cannot be changed later.
+              </p>
+            </div>
             <p className="flex items-start gap-2 text-[12px] text-ac-muted">
               <Send aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
               The invitation is emailed. You never see its link.
             </p>
           </div>
+          {problem && (
+            <p role="alert" className="mx-5 mb-3 flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
+              <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+              {problem}
+            </p>
+          )}
           <div className="flex flex-wrap justify-end gap-2 border-t border-ac-border px-5 py-3">
             <button type="button" className={buttonClass} disabled={busy} onClick={onClose}>
               Cancel
@@ -438,26 +487,26 @@ function CompanySheet({
   health: Pick<CompanyHealth, "status" | "firstAdminPending">;
   actions: CompaniesActions;
   onClose: () => void;
-  onChanged: (t: Tenant, said: Flash) => void;
+  onChanged: (t: Tenant, said: ToastContent) => void;
 }) {
   const [tab, setTab] = useState<"overview" | "settings">("overview");
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const tabsId = useId();
   const suspended = c.status === "suspended";
+  const { getDemoData: readDemo, loadDemoData: startDemo } = actions;
+  const readDemoData = useCallback(() => readDemo(c.id), [readDemo, c.id]);
 
   async function reissue() {
     setBusy(true);
     setProblem(null);
-    setNotice(null);
     const out = await actions.reissue(c.id);
     setBusy(false);
-    if (out.kind === "ok") return setNotice("A new invitation is emailed to the first administrator. The earlier link no longer works.");
+    if (out.kind === "ok") return void toasts.success({ title: "Invitation re-issued", description: "A new invitation is emailed to the first administrator. The earlier link no longer works." });
     if (out.kind === "not_available")
       return setProblem("Re-issue not available. It is allowed once an hour, only while no administrator is active and the company is not suspended.");
-    if (out.kind === "signed_out") return window.location.assign("/platform/sign-in");
+    if (out.kind === "signed_out") return fullLoad("/platform/sign-in");
     setProblem(out.kind === "not_found" ? "This company no longer exists." : "Something went wrong. Try again.");
   }
 
@@ -472,19 +521,21 @@ function CompanySheet({
             <div className="flex flex-wrap items-center gap-2">
               <DialogTitle className="text-[17px] font-semibold break-words text-ac-fg">{c.name}</DialogTitle>
               <HealthPill company={health} />
+              {c.demo && <DemoPill />}
             </div>
             <DialogDescription className="text-[12px] text-ac-muted">
+              {c.demo ? "Demo company · " : ""}
               {c.employeeIdPrefix} · created {dateOnly(c.createdAt)} · {c.timezone}
             </DialogDescription>
           </div>
         </div>
-        <div role="tablist" aria-label="Company" className="flex gap-1 border-b border-ac-border px-3">
+        <div role="tablist" aria-label="Company" className={cn(tabStripClass, "mx-0 px-3")}>
           {(
             [
-              ["overview", "Overview"],
-              ["settings", "Settings"],
+              ["overview", "Overview", "org"],
+              ["settings", "Settings", "sliders"],
             ] as const
-          ).map(([x, label]) => (
+          ).map(([x, label, icon]) => (
             <button
               key={x}
               id={`${tabsId}-tab-${x}`}
@@ -502,11 +553,9 @@ function CompanySheet({
                   document.getElementById(`${tabsId}-tab-${next}`)?.focus();
                 }
               }}
-              className={cn(
-                "-mb-px border-b-2 px-2 py-3 text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-                tab === x ? "border-ac-primary font-semibold text-ac-fg" : "border-transparent text-ac-muted hover:text-ac-fg",
-              )}
+              className={cn(tabClass(tab === x), "h-9 max-[900px]:h-11")}
             >
+              <TabIcon icon={icon} />
               {label}
             </button>
           ))}
@@ -516,11 +565,6 @@ function CompanySheet({
             <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
               <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
               {problem}
-            </p>
-          )}
-          {notice && (
-            <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
-              {notice}
             </p>
           )}
           {tab === "overview" ? (
@@ -533,6 +577,7 @@ function CompanySheet({
                   ["First administrator", health.firstAdminPending ? "Invited, not yet accepted" : suspended ? "—" : "Active"],
                 ]}
               />
+              {c.demo && <DemoDataPanel suspended={suspended} read={readDemoData} start={(password) => startDemo(c.id, password)} />}
               <TrialSeats company={c} actions={actions} />
               {health.firstAdminPending && (
                 <div className="grid gap-2 rounded-lg border border-ac-border p-3">
@@ -540,8 +585,7 @@ function CompanySheet({
                   <p className="text-[12px] text-ac-muted">Revokes the open invitation and emails a new one to the same address. Allowed only while no administrator is active.</p>
                   <div>
                     <button type="button" className={buttonClass} disabled={busy} onClick={reissue}>
-                      <Busy busy={busy} label="Re-issuing…">
-                        <Send aria-hidden="true" className="size-4" />
+                      <Busy busy={busy} label="Re-issuing…" icon={Send}>
                         Re-issue invitation
                       </Busy>
                     </button>
@@ -587,7 +631,7 @@ function CompanySheet({
             onClose={() => setConfirm(null)}
             onDone={(t) => {
               setConfirm(null);
-              onChanged(t, confirm.to === "suspend" ? { title: `${t.name} suspended`, detail: "Nobody can sign in. Data is kept." } : { title: `${t.name} reactivated`, detail: "People can sign in again." });
+              onChanged(t, confirm.to === "suspend" ? { title: `${t.name} suspended`, description: "Nobody can sign in. Data is kept." } : { title: `${t.name} reactivated`, description: "People can sign in again." });
             }}
           />
         )}
@@ -632,7 +676,7 @@ function StatusDialog({
     const out = await run(company.id, to, r);
     setBusy(false);
     if (out.kind === "ok") return onDone(out.tenant);
-    if (out.kind === "signed_out") return window.location.assign("/platform/sign-in");
+    if (out.kind === "signed_out") return fullLoad("/platform/sign-in");
     setProblem(
       out.kind === "no_change"
         ? `${company.name} is already ${suspend ? "suspended" : "active"}. Nothing was changed.`
@@ -652,12 +696,6 @@ function StatusDialog({
             : "People can sign in again. Reactivation restores sign-in only."}
         </DialogDescription>
         <form noValidate onSubmit={submit} className="grid gap-4">
-          {problem && (
-            <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
-              <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-              {problem}
-            </p>
-          )}
           <div className="grid gap-1.5">
             <Label htmlFor={id} className="text-[13px] text-ac-fg">
               Reason
@@ -683,6 +721,12 @@ function StatusDialog({
               </p>
             )}
           </div>
+          {problem && (
+            <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
+              <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+              {problem}
+            </p>
+          )}
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" className={buttonClass} disabled={busy} onClick={onClose}>
               Cancel
@@ -704,9 +748,9 @@ type PageData = { companies: Tenant[]; health: readonly CompanyHealth[] };
 // The Companies tabs (design 02-07): every company, the second-administrator requests and the
 // company suspension requests (KL-116).
 const COMPANY_TABS = [
-  { id: "all", label: "All companies", href: "/platform/companies" },
-  { id: "second-admin", label: "Second-admin requests", href: "/platform/companies?tab=second-admin" },
-  { id: "suspension", label: "Suspension requests", href: "/platform/companies?tab=suspension" },
+  { id: "all", label: "All companies", icon: "org" as const, href: "/platform/companies" },
+  { id: "second-admin", label: "Second-admin requests", icon: "crown" as const, href: "/platform/companies?tab=second-admin" },
+  { id: "suspension", label: "Suspension requests", icon: "lock" as const, href: "/platform/companies?tab=suspension" },
 ];
 
 export function PlatformCompaniesPage() {
@@ -746,6 +790,8 @@ function AllCompaniesPage() {
       disableNetwork: (id, reason) => disableIpAllowlist(api, id, reason),
       getLimits: (id) => getLimits(api, id),
       setLimits: (id, input) => setLimits(api, id, input),
+      getDemoData: (id) => getDemoData(api, id),
+      loadDemoData: (id, password) => loadDemoData(api, id, password),
     }),
     [api],
   );
@@ -774,5 +820,12 @@ function AllCompaniesPage() {
         <CompaniesView companies={state.data.companies} health={state.data.health} actions={actions} openAdd={params.get("add") === "1"} openId={params.get("company")} />
       )}
     </PageMain>
+  );
+}
+
+/** D-86: marks a demo company wherever it is named. */
+function DemoPill() {
+  return (
+    <span className="inline-flex h-5 items-center rounded-full bg-ac-info-soft px-2 text-[11px] font-semibold text-ac-info">Demo</span>
   );
 }

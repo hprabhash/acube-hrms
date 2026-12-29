@@ -122,6 +122,48 @@ describe("AppSidebar", () => {
     expect(screen.getByRole("link", { name: "Announcements" }).getAttribute("href")).toBe("/announcements");
   });
 
+  // UX-A-009 (Main.dc.html L81, L96): collapsed, a 7px dot stands in for the count badge.
+  it("shows a decorative dot for a count when collapsed, the count still in the link's name", async () => {
+    const { container } = render(
+      <SidebarProvider defaultOpen={false}>
+        <AppSidebar menu={buildMenu(grants([]), ALL_ROUTES)} organization="ATS Technologies" counts={{ announcements: 2 }} />
+      </SidebarProvider>,
+    );
+    expect(container.querySelector('[data-collapsible="icon"]')).not.toBeNull();
+    const reader = screen.getByRole("link", { name: /^Announcements ?2 unread$/ });
+    const dot = reader.querySelector("[data-nav-dot]")!;
+    expect(dot).not.toBeNull();
+    expect(dot.getAttribute("aria-hidden")).toBe("true");
+    expect(dot.textContent).toBe("");
+    // Only the counted item has a dot.
+    expect(container.querySelectorAll("[data-nav-dot]")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Dashboard" }).querySelector("[data-nav-dot]")).toBeNull();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("draws no dot without a count", () => {
+    render(
+      <SidebarProvider defaultOpen={false}>
+        <AppSidebar menu={buildMenu(grants([]), ALL_ROUTES)} organization="ATS Technologies" counts={{ announcements: 0 }} />
+      </SidebarProvider>,
+    );
+    expect(document.querySelector("[data-nav-dot]")).toBeNull();
+    expect(screen.getByRole("link", { name: "Announcements" })).toBeTruthy();
+  });
+
+  // UX-A-010 (Main.dc.html L872-873): the brand wordmark, not live text; the link keeps its name.
+  it("draws the wordmark from the brand artwork, the home link keeping its name", () => {
+    renderSidebar([]);
+    // jsdom applies no theme CSS, so both theme marks' alt texts are in the name here.
+    const home = screen.getByRole("link", { name: /^ACUBE home/ });
+    expect(home.getAttribute("href")).toBe("/");
+    const mark = home.querySelector('svg[viewBox="52 7.4 140 30.2"]');
+    expect(mark).not.toBeNull();
+    expect(mark!.getAttribute("aria-hidden")).toBe("true");
+    expect(home.textContent).toContain("EMPLOYEE PORTAL");
+    expect(home.textContent).not.toContain("ACUBE");
+  });
+
   it("names the company in the footer, with nothing to switch", () => {
     renderSidebar([]);
     expect(screen.getByText("ATS Technologies")).toBeTruthy();

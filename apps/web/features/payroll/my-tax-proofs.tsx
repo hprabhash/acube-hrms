@@ -10,9 +10,9 @@
 // fixed date, "5 working days" and "HR" give way to the API's date and "payroll".
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { Check, CircleAlert, Download, FileText, Info, TriangleAlert } from "lucide-react";
+import { Check, CircleAlert, Download, FileText, Info, Send, TriangleAlert } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { buttonClass, cardClass, EmptyState, ErrorState, LoadingRows, primaryClass } from "@/components/app/kit";
+import { Busy, buttonClass, cardClass, EmptyState, ErrorState, IconTip, LoadingRows, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -22,9 +22,9 @@ import { FileChip, FileDropZone, isWebUrl } from "@/features/files/file-parts";
 import { formatSize, UPLOAD_HINT, uploadFile, type UploadStage } from "@/features/files/upload";
 import { taxYearName } from "./declaration";
 import { money, paise } from "./payroll-logic";
-import { dayOf, day, Messages, type Flash } from "./reimbursement-parts";
+import { dayOf, day, flashToast, type Flash } from "./reimbursement-parts";
 import { myTaxProofs, submitTaxProof, type MyTaxProofItem } from "./tax-proofs-client";
-import { deadlineWords, itemState, progress, proofWords, statusWords, submitRefusal, wholeRupees, type ItemState } from "./tax-proofs-logic";
+import { deadlineWords, itemState, progress, proofWords, statusWords, submitRefusal, waitsOnMe, wholeRupees, type ItemState } from "./tax-proofs-logic";
 
 const MAX_FILES = 5;
 const DECL = "/me/payroll?tab=decl";
@@ -52,7 +52,6 @@ function Pill({ state }: { state: ItemState }) {
 
 export function MyTaxProofs({ api, today, putFetch, openUrl = (url) => window.location.assign(url) }: Props) {
   const [state, reload] = useLoad(() => myTaxProofs(api), [api]);
-  const [flash, setFlash] = useState<Flash>(null);
 
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading your proofs" />;
   if (state.kind === "conflict" && state.code === "no_employee_record")
@@ -77,7 +76,8 @@ export function MyTaxProofs({ api, today, putFetch, openUrl = (url) => window.lo
       </EmptyState>
     );
 
-  const declared = d.items.filter((i) => itemState(i) !== "not_declared");
+  // The proofs waiting on the employee come first; the order within each group is the API's.
+  const declared = d.items.filter((i) => itemState(i) !== "not_declared").sort((a, b) => Number(waitsOnMe(b)) - Number(waitsOnMe(a)));
   const other = d.items.filter((i) => itemState(i) === "not_declared");
   const ring = progress(d.items);
   const deadline = deadlineWords(d.proofsDue ?? null, d.deadlinePassed, today);
@@ -118,14 +118,13 @@ export function MyTaxProofs({ api, today, putFetch, openUrl = (url) => window.lo
           {`Tax Year ${taxYearName(d.taxYear)} is closed: its March payroll is approved, so proofs no longer change.`}
         </p>
       )}
-      <Messages flash={flash} problem={null} />
       {declared.length === 0 ? (
         <EmptyState title="Nothing to prove yet" action={declLink}>
           Your declaration claims no deduction that needs a proof.
         </EmptyState>
       ) : (
         // .pf-grid (L1496): two columns, one at 1000px.
-        <div className="grid grid-cols-2 gap-4 max-[1000px]:grid-cols-1">
+        <div className="grid grid-cols-2 items-start gap-4 max-[1000px]:grid-cols-1">
           {declared.map((item) => (
             <ProofCard
               key={`${item.section}-${item.item ?? ""}-${item.proof?.version ?? 0}-${item.proof?.round ?? 0}`}
@@ -136,7 +135,7 @@ export function MyTaxProofs({ api, today, putFetch, openUrl = (url) => window.lo
               putFetch={putFetch}
               openUrl={openUrl}
               onSubmitted={(f) => {
-                setFlash(f);
+                flashToast(f);
                 reload();
               }}
             />
@@ -156,11 +155,11 @@ export function MyTaxProofs({ api, today, putFetch, openUrl = (url) => window.lo
               Go to declaration
             </Link>
           </header>
-          <ul className="divide-y divide-ac-border">
+          <ul className="grid grid-cols-2 gap-x-6 px-5 py-2 max-[1000px]:grid-cols-1">
             {other.map((i) => (
-              <li key={`${i.section}-${i.item ?? ""}`} className="flex items-center gap-3 px-5 py-3">
+              <li key={`${i.section}-${i.item ?? ""}`} className="flex items-center gap-3 py-2">
                 <span aria-hidden="true" className="grid size-[34px] shrink-0 place-items-center rounded-lg bg-ac-surface-2 text-ac-muted">
-                  <FileText className="size-[15px]" />
+                  <FileText className="size-4" />
                 </span>
                 <span className="grid min-w-0 flex-1">
                   <strong className="text-[13px] font-semibold text-ac-fg">{proofWords(i.section, i.item).label}</strong>
@@ -276,7 +275,8 @@ function ProofCard({
       : null;
 
   return (
-    <article aria-labelledby={`${id}-h`} className={cn(cardClass, "flex min-w-0 flex-col gap-3.5 rounded-[14px] p-4 shadow-sm")}>
+    // A card with its upload form is about two others tall, so it takes two rows beside them.
+    <article aria-labelledby={`${id}-h`} className={cn(cardClass, "flex min-w-0 flex-col gap-3.5 rounded-[14px] p-4 shadow-sm", waitsOnMe(item) && !closed && "min-[1001px]:row-span-2")}>
       <header className="flex items-start gap-2.5">
         <div className="min-w-0 flex-1">
           <h3 id={`${id}-h`} className="text-[14px] font-semibold text-ac-fg">
@@ -312,9 +312,13 @@ function ProofCard({
           <p className="text-[12px] font-semibold text-ac-fg-2">{formOpen ? "Sent with this proof (replaced when you submit again)" : "Sent with this proof"}</p>
           {p.files.map((f) => (
             <FileChip key={f.id} name={f.originalName} detail={formatSize(f.sizeBytes)}>
-              <button type="button" aria-label={`Download ${f.originalName}`} className={cn(buttonClass, "h-7 px-2")} disabled={fetching !== null} onClick={() => void download(f.id)}>
-                <Download aria-hidden="true" className="size-3.5" />
-              </button>
+              <IconTip tip={`Download ${f.originalName}`}>
+                <button type="button" aria-label={`Download ${f.originalName}`} className={cn(buttonClass, "h-7 px-2")} disabled={fetching !== null} onClick={() => void download(f.id)}>
+                  <Busy busy={fetching === f.id} label="Downloading" icon={Download} iconClassName="size-3.5">
+                    {null}
+                  </Busy>
+                </button>
+              </IconTip>
             </FileChip>
           ))}
         </div>
@@ -401,8 +405,10 @@ function ProofCard({
           </button>
         )}
         {formOpen && (
-          <button type="button" className={cn(primaryClass, "h-8 px-3.5 text-[12.5px]")} disabled={!canSubmit} aria-busy={busy || undefined} onClick={() => void submit()}>
-            {busy ? "Submitting…" : state === "not_submitted" ? "Submit proof" : "Submit again"}
+          <button type="button" className={cn(primaryClass, "h-8 px-3.5 text-[12.5px]")} disabled={!canSubmit} onClick={() => void submit()}>
+            <Busy busy={busy} label="Submitting the proof" icon={Send}>
+              {state === "not_submitted" ? "Submit proof" : "Submit again"}
+            </Busy>
           </button>
         )}
       </div>

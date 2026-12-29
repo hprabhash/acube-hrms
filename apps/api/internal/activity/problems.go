@@ -4,6 +4,7 @@ import "net/http"
 
 // Each operation writes a refusal as a problem.
 func (x problem) VisitListAuditEventsResponse(w http.ResponseWriter) error     { return x.Write(w) }
+func (x problem) VisitGetAuditSummaryResponse(w http.ResponseWriter) error     { return x.Write(w) }
 func (x problem) VisitListMyNotificationsResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitCountMyUnreadNotificationsResponse(w http.ResponseWriter) error {
 	return x.Write(w)

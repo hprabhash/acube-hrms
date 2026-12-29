@@ -30,7 +30,9 @@ export async function listNotifications(api: ApiClient, q: ListQuery = {}): Prom
   return r.kind === "ok" ? { kind: "ok", data: { data: Array.from(r.data.data), nextCursor: r.data.page.nextCursor ?? null } } : r;
 }
 
-export const countUnread = (api: ApiClient) => call<{ unread: number }>(() => api.GET("/me/notifications/unread-count"));
+/** The unread count, with the same notifications counted per category when the API gives that. */
+export type UnreadCount = Schemas["UnreadCount"];
+export const countUnread = (api: ApiClient) => call<UnreadCount>(() => api.GET("/me/notifications/unread-count"));
 
 export const markRead = (api: ApiClient, id: string) =>
   call<void>(() => api.POST("/me/notifications/{notificationId}/read", { params: { path: { notificationId: id } } }));

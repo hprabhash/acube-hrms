@@ -7,15 +7,17 @@
 import { useState } from "react";
 import Link from "next/link";
 import type { ApiClient } from "@acube/api-client";
-import { Lock, Minus, Plus } from "lucide-react";
+import { Lock, Minus, Plus, Save } from "lucide-react";
 import { Busy, ErrorState, LoadingRows, PageHeader, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
+import { toasts } from "@/components/app/toast";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
 import { lockLine } from "@/features/policy-settings/policy-settings-logic";
 import { daysError, getSettings, labelsError, minServiceError, reminderDaysError, saveSettings, type AppraisalSettings } from "./appraisals-client";
 import { Problem, refusal } from "./appraisal-parts";
+import { plainSource } from "@/lib/plain-source";
 
 type Form = { labels: string[]; selfReviewEnabled: boolean; selfReviewDays: string; managerReviewDays: string; minServiceDays: string; reminderDays: string };
 
@@ -83,7 +85,6 @@ function SettingsForm({ api, s, etag, locked, onSaved }: { api: ApiClient; s: Ap
         void submit();
       }}
     >
-      {problem && <Problem>{problem}</Problem>}
       <fieldset className="grid gap-3" aria-describedby={errors.labels ? "labels-e" : "labels-h"}>
         <legend className="text-[14px] font-semibold text-ac-fg">Rating scale</legend>
         <p id="labels-h" className="text-[12px] text-ac-muted">
@@ -176,9 +177,10 @@ function SettingsForm({ api, s, etag, locked, onSaved }: { api: ApiClient; s: Ap
           />
         </div>
       </fieldset>
-      <div>
+      <div className="grid justify-items-start gap-3">
+        {problem && <Problem>{problem}</Problem>}
         <button type="submit" className={primaryClass} disabled={off}>
-          <Busy busy={busy} label="Saving…">
+          <Busy busy={busy} label="Saving…" icon={Save}>
             Save settings
           </Busy>
         </button>
@@ -190,7 +192,6 @@ function SettingsForm({ api, s, etag, locked, onSaved }: { api: ApiClient; s: Ap
 export function AppraisalSettingsPage({ api }: { api: ApiClient }) {
   const [state, reload] = useLoad(() => getSettings(api), [api]);
   const [area] = useLoad(() => listPolicySettings(api), [api]);
-  const [saved, setSaved] = useState(false);
   const lock = area.kind === "ok" ? area.data.data.find((x) => x.area === "appraisals")?.lock : undefined;
   const header = (
     <PageHeader
@@ -226,16 +227,11 @@ export function AppraisalSettingsPage({ api }: { api: ApiClient }) {
           Appraisals
           <span className="rounded-full bg-ac-warning-soft px-2 py-0.5 text-[11px] font-medium text-ac-fg">Provisional</span>
         </h2>
-        <p className="text-[12px] text-ac-muted">Source: {s.source}.</p>
+        <p className="text-[12px] text-ac-muted">Source: {plainSource(s.source)}.</p>
         {lock && (
           <p role="note" className="flex items-start gap-2 rounded-lg border border-ac-border bg-ac-surface-2 px-4 py-3 text-[13px] text-ac-fg">
             <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
             {lockLine(lock)}. These settings, and opening or closing cycles, are read-only until an org admin unlocks them in Admin › Policy settings.
-          </p>
-        )}
-        {saved && (
-          <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-            Saved as a new version. Cycles already open keep their scale and dates.
           </p>
         )}
         <SettingsForm
@@ -245,7 +241,7 @@ export function AppraisalSettingsPage({ api }: { api: ApiClient }) {
           etag={state.etag ?? s.version}
           locked={!!lock}
           onSaved={() => {
-            setSaved(true);
+            toasts.success({ title: "Settings saved", description: "Saved as a new version. Cycles already open keep their scale and dates." });
             reload();
           }}
         />

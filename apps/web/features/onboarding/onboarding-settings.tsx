@@ -8,14 +8,16 @@
 // save. The API checks again.
 import { useState, type FormEvent } from "react";
 import type { ApiClient, Schemas } from "@acube/api-client";
-import { CircleAlert, Plus, Trash2 } from "lucide-react";
-import { Busy, ErrorState, LoadingRows, SelectField, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
+import { CircleAlert, Plus, Save, Trash2 } from "lucide-react";
+import { Busy, ErrorState, LoadingRows, SelectField, TextField, buttonClass, cardClass, primaryClass, IconTip } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { AreaLockNote, useAreaLock } from "@/features/policy-settings/area-lock";
 import { getSettings, saveSettings, type OnboardingSettings } from "./onboarding-client";
 import { GROUP_WORDS, OWNER_FOR_HR } from "./onboarding-logic";
+import { plainSource } from "@/lib/plain-source";
 
 type TemplateItem = Schemas["OnboardingTemplateItem"];
 type AgendaEntry = Schemas["OnboardingAgendaEntry"];
@@ -111,7 +113,6 @@ function toBody(d: SettingsDraft): Schemas["OnboardingSettingsInput"] {
 export function OnboardingSettingsView({ api, manages }: { api: ApiClient; manages: boolean }) {
   const [state, reload] = useLoad(() => getSettings(api), [api]);
   const lock = useAreaLock(api, "onboarding");
-  const [message, setMessage] = useState<string | null>(null);
   let body;
   if (state.kind === "loading") body = <LoadingRows rows={4} label="Loading the onboarding settings" />;
   else if (state.kind !== "ok") body = <ErrorState message={failMessage(state)} onRetry={reload} />;
@@ -121,8 +122,8 @@ export function OnboardingSettingsView({ api, manages }: { api: ApiClient; manag
       <>
         <p role="note" className="rounded-[10px] bg-ac-info-soft px-3.5 py-3 text-[13px] text-ac-fg-2">
           <b className="font-semibold text-ac-fg">Source: </b>
-          <span>{s.source}</span>
-          {s.isDefault && <span>{". These are provisional defaults until the owner approves them."}</span>}
+          <span>{plainSource(s.source)}</span>
+          {s.isDefault && <span>{". These are provisional defaults until your company confirms them."}</span>}
         </p>
         <AreaLockNote lock={lock} />
         {manages && !lock ? (
@@ -132,7 +133,11 @@ export function OnboardingSettingsView({ api, manages }: { api: ApiClient; manag
             settings={s}
             etag={state.etag ?? s.version}
             onSaved={() => {
-              setMessage("Onboarding settings saved. They apply to joiners added from now on; joiners already added keep their copy.");
+              // The outcome is a toast (D-68).
+              toasts.success({
+                title: "Onboarding settings saved",
+                description: "Onboarding settings saved. They apply to joiners added from now on; joiners already added keep their copy.",
+              });
               reload();
             }}
             onStale={reload}
@@ -145,11 +150,6 @@ export function OnboardingSettingsView({ api, manages }: { api: ApiClient; manag
   }
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
       {body}
     </div>
   );
@@ -214,12 +214,6 @@ function SettingsForm({ api, settings, etag, onSaved, onStale }: { api: ApiClien
 
   return (
     <form noValidate onSubmit={submit} className="grid gap-5">
-      {problem && (
-        <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {problem}
-        </p>
-      )}
       <Card id="rules" title="Status and readiness" intro={INTRO.rules}>
         <div className="grid gap-3 sm:grid-cols-2">
           <SelectField
@@ -314,23 +308,31 @@ function SettingsForm({ api, settings, etag, onSaved, onStale }: { api: ApiClien
                 <TextField label="Time" placeholder="09:30" inputMode="numeric" value={a.time} disabled={busy} error={errors[`agenda.${i}.time`]} onChange={(e) => setEntry(i, { time: e.target.value })} />
                 <TextField label="What" value={a.title} disabled={busy} error={errors[`agenda.${i}.title`]} onChange={(e) => setEntry(i, { title: e.target.value })} />
                 <TextField label="Where or detail" value={a.detail} disabled={busy} error={errors[`agenda.${i}.detail`]} onChange={(e) => setEntry(i, { detail: e.target.value })} />
-                <button
-                  type="button"
-                  className={cn(buttonClass, "h-8 sm:mt-6")}
-                  aria-label={`Remove entry ${i + 1}`}
-                  disabled={busy}
-                  onClick={() => setD({ ...d, agenda: d.agenda.filter((_, j) => j !== i) })}
-                >
-                  <Trash2 aria-hidden="true" className="size-4" />
-                </button>
+                <IconTip tip={`Remove entry ${i + 1}`}>
+                  <button
+                    type="button"
+                    className={cn(buttonClass, "h-8 sm:mt-6")}
+                    aria-label={`Remove entry ${i + 1}`}
+                    disabled={busy}
+                    onClick={() => setD({ ...d, agenda: d.agenda.filter((_, j) => j !== i) })}
+                  >
+                    <Trash2 aria-hidden="true" className="size-4" />
+                  </button>
+                </IconTip>
               </fieldset>
             </li>
           ))}
         </ol>
       </Card>
+      {problem && (
+        <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+          {problem}
+        </p>
+      )}
       <div className="flex justify-end">
         <button type="submit" className={primaryClass} disabled={busy}>
-          <Busy busy={busy} label="Saving…">
+          <Busy busy={busy} label="Saving…" icon={Save}>
             Save onboarding settings
           </Busy>
         </button>

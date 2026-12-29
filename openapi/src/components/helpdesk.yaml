@@ -3,9 +3,11 @@
 # project defaults where the design leaves gaps (IMPLEMENTATION_DECISIONS "IMP-117 and IMP-118").
 TicketCategory:
   type: string
-  enum: [it, hr, payroll, facilities]
-  x-enum-varnames: [TicketCategoryIt, TicketCategoryHr, TicketCategoryPayroll, TicketCategoryFacilities]
-  description: The queue. HR and Payroll tickets are confidential to their requester and that queue's handlers.
+  enum: [it, hr, payroll, facilities, reports]
+  x-enum-varnames: [TicketCategoryIt, TicketCategoryHr, TicketCategoryPayroll, TicketCategoryFacilities, TicketCategoryReports]
+  description: >-
+    The queue. HR and Payroll tickets are confidential to their requester and that queue's handlers.
+    Reports (UX-E-414, D-81) takes "Missing a report?" requests; the organisation admin handles it by default.
 TicketPriority:
   type: string
   enum: [low, normal, high, urgent]

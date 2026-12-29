@@ -39,7 +39,7 @@ describe("buildMenu", () => {
   });
 
   it("shows the help desk queue to any queue's handler and its settings to settings managers (IMP-118)", () => {
-    for (const code of ["helpdesk.it.handle", "helpdesk.hr.handle", "helpdesk.payroll.handle", "helpdesk.facilities.handle"])
+    for (const code of ["helpdesk.it.handle", "helpdesk.hr.handle", "helpdesk.payroll.handle", "helpdesk.facilities.handle", "helpdesk.reports.handle"])
       expect(shape([code])).toContainEqual(["support", ["helpdesk", "helpdesk-queue", "appraisals"]]);
     expect(shape(["organization.settings.manage"])).toContainEqual(["support", ["helpdesk", "helpdesk-settings", "appraisals"]]);
     expect(shape(["helpdesk.it.handle", "organization.settings.manage"])).toContainEqual(["support", ["helpdesk", "helpdesk-queue", "helpdesk-settings", "appraisals"]]);
@@ -220,12 +220,12 @@ describe("buildMenu", () => {
     const ids = buildMenu([branchPolicies]).flatMap((s) => s.items.map((i) => i.id));
     expect(ids).not.toContain("hr-policies");
     expect(ids).not.toContain("policy-settings");
-    expect(MENU.flatMap((s) => s.items).find((i) => i.id === "my-policies")).toMatchObject({ label: "Policies", href: "/policies", icon: "BookOpen" });
+    expect(MENU.flatMap((s) => s.items).find((i) => i.id === "my-policies")).toMatchObject({ label: "Policies", href: "/policies", icon: "Book" }); // the design's handbook icon (UX-A-002)
   });
 
   it("shows Appraisals to everyone and HR's appraisals under People to appraisals.manage (IMP-183)", () => {
     const items = MENU.flatMap((s) => s.items);
-    expect(items.find((i) => i.id === "appraisals")).toMatchObject({ label: "Appraisals", href: "/appraisals", icon: "Award" });
+    expect(items.find((i) => i.id === "appraisals")).toMatchObject({ label: "Appraisals", href: "/appraisals", icon: "Star" }); // the design's appraisal icon (UX-A-002)
     expect(items.find((i) => i.id === "appraisals")?.anyOf).toBeUndefined();
     expect(shape(["appraisals.manage"]).find(([id]) => id === "people")?.[1]).toContain("hr-appraisals");
     expect(shape([]).find(([id]) => id === "people")).toBeUndefined();

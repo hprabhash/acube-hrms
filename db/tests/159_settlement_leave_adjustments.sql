@@ -39,14 +39,14 @@ INSERT INTO employee_salaries (id, tenant_id, employee_id, effective_from, annua
 -- September and October were approved; Asha is leaving, with a settlement run open (fixtures written
 -- with triggers off).
 SET session_replication_role = replica;
-INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, approved_at, approved_by) VALUES
-  (:sep, :A, '2026-09-01', '2026-09-30', 'approved', now(), :uMgr, now(), :uChk),
-  (:oct, :A, '2026-10-01', '2026-10-30', 'approved', now(), :uMgr, now(), :uChk);
+INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, approved_at, approved_by, reference) VALUES
+  (:sep, :A, '2026-09-01', '2026-09-30', 'approved', now(), :uMgr, now(), :uChk, 'PR-2026-09-01'),
+  (:oct, :A, '2026-10-01', '2026-10-30', 'approved', now(), :uMgr, now(), :uChk, 'PR-2026-10-01');
 INSERT INTO exit_cases (id, tenant_id, employee_id, separation_type, reason, submitted_on, requested_lwd, notice_days, policy_lwd,
                         final_lwd, shortfall_days, waived_days, recovery_consent, status, created_by, confirmed_by, confirmed_at, updated_by) VALUES
   (:case, :A, :asha, 'resignation', 'Relocation', '2026-10-01', '2026-11-20', 60, '2026-11-30', '2026-11-20', 10, 0, true, 'clearing', :uMgr, :uMgr, now(), :uMgr);
-INSERT INTO payroll_runs (id, tenant_id, period, pay_date, kind, label, exit_case_id) VALUES
-  (:fnf, :A, '2026-11-01', '2026-11-25', 'settlement', 'Settlement ATS-000001', :case);
+INSERT INTO payroll_runs (id, tenant_id, period, pay_date, kind, label, exit_case_id, reference) VALUES
+  (:fnf, :A, '2026-11-01', '2026-11-25', 'settlement', 'Settlement ATS-000001', :case, 'PR-2026-11-01');
 SET session_replication_role = origin;
 
 CREATE FUNCTION pg_temp.as_app(token text, query text) RETURNS text LANGUAGE plpgsql AS $$

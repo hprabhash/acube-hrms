@@ -24,6 +24,8 @@ export default async function ResourcePlannerPage({ searchParams }: { searchPara
             today={businessDate(session.organization.timezone)}
             month={typeof month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : undefined}
             canEdit={can("projects.assignments.manage")}
+            // UX-C-043: "Request a person" for a project's manager (an employee); the API checks the project.
+            canRequest={session.employee != null}
           />
         ) : (
           <>

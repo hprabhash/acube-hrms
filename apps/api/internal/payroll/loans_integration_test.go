@@ -76,7 +76,7 @@ func TestLoans(t *testing.T) {
 	// Before any approved payslip: no advance; Asha joined in January 2026, so no loan yet.
 	m := me()
 	if m.NetPay != nil || m.Advance.Available || reason(m.Advance) != "no_pay" || m.Loan.Available || reason(m.Loan) != "service" ||
-		m.Rule.LoanLimit != "300000.00" || m.Rule.AdvanceMonths.Max != 6 || m.Rule.Source == "" {
+		m.Rule.LoanLimit != "300000.00" || m.Rule.AdvanceMonths.Max != 3 || m.Rule.Source == "" {
 		t.Fatalf("before pay: %+v", m)
 	}
 	q := apitest.JSON[struct {
@@ -87,7 +87,7 @@ func TestLoans(t *testing.T) {
 	if q.Instalment != "8607.00" || q.Interest != "3280.00" || q.TotalRepayable != "103280.00" || q.SharePct != nil || q.EndPeriod == q.StartPeriod {
 		t.Fatalf("quote: %+v", q)
 	}
-	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/loans/quote?kind=advance&principal=10000.00&months=7", a, nil), 422, "advance over 6 months")
+	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/loans/quote?kind=advance&principal=10000.00&months=4", a, nil), 422, "advance over 3 months (D-81 (3))")
 	problem(t, request(a, "advance", "10000.00", 3), 409, "not_eligible")
 	problem(t, request(a, "loan", "10000.00", 6), 409, "not_eligible")
 
@@ -103,7 +103,7 @@ func TestLoans(t *testing.T) {
 		t.Fatalf("after November: %+v (net %s)", m, net)
 	}
 	apitest.Status(t, request(a, "advance", "9999999.00", 3), 422, "above one month's net pay")
-	apitest.Status(t, request(a, "advance", "10000.00", 7), 422, "advance over 6 months")
+	apitest.Status(t, request(a, "advance", "10000.00", 4), 422, "advance over 3 months (D-81 (3))")
 	adv := apitest.JSON[loanBody](t, request(a, "advance", "30000.00", 3), 201)
 	if adv.Status != "pending" || adv.Instalment != "10000.00" || adv.Number[:3] != "LN-" || adv.StartPeriod != nil {
 		t.Fatalf("requested: %+v", adv)

@@ -25,6 +25,11 @@ func (h *Handlers) ListTeamAttendance(ctx context.Context, req api.ListTeamAtten
 			return err
 		}
 		out.Month = first.Format("2006-01")
+		zone, err := companyZone(ctx, tx)
+		if err != nil {
+			return err
+		}
+		today := time.Now().In(zone).Format(time.DateOnly)
 		rows, err := tx.Query(ctx, `SELECT e.id, e.employee_code, `+displayName+` FROM employees e
 			WHERE e.id IN (SELECT app.bound_user_reports()) ORDER BY 3, 2 LIMIT 500`)
 		if err != nil {
@@ -44,7 +49,7 @@ func (h *Handlers) ListTeamAttendance(ctx context.Context, req api.ListTeamAtten
 			return err
 		}
 		for _, p := range people {
-			r, err := teamRow(ctx, tx, p, first)
+			r, err := teamRow(ctx, tx, p, first, today)
 			if err != nil {
 				return err
 			}
@@ -59,13 +64,17 @@ func (h *Handlers) ListTeamAttendance(ctx context.Context, req api.ListTeamAtten
 }
 
 // teamRow counts one report's month from their month view.
-func teamRow(ctx context.Context, tx db.Tx, p api.PersonRef, first time.Time) (api.TeamAttendanceRow, error) {
+// today (the company's date) puts that day on the row when the month holds it (D-77, UX-C-030).
+func teamRow(ctx context.Context, tx db.Tx, p api.PersonRef, first time.Time, today string) (api.TeamAttendanceRow, error) {
 	r := api.TeamAttendanceRow{Employee: p}
 	m, err := readMonth(ctx, tx, openapi_types.UUID(p.Id), first, false)
 	if err != nil {
 		return r, err
 	}
 	for _, d := range m.Data {
+		if d.Date.Format(time.DateOnly) == today {
+			r.Today = &d
+		}
 		switch d.Kind {
 		case api.AttendanceDayKindWorked:
 			r.WorkedDays++

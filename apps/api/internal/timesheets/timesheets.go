@@ -183,6 +183,9 @@ func readWeek(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Timeshe
 	if w.Employee, err = person(ctx, tx, emp); err != nil {
 		return w, err
 	}
+	if w.TargetHours, err = weekTarget(ctx, tx, emp, ws); err != nil {
+		return w, err
+	}
 	if w.Entries, err = readEntries(ctx, tx, id, w.Rules.DonePercentEnabled); err != nil {
 		return w, err
 	}
@@ -204,6 +207,79 @@ func readWeek(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Timeshe
 	}
 	w.Approver, err = approverName(ctx, tx, emp, w.ApprovalRequestId)
 	return w, err
+}
+
+// weekTarget is UX-C-009 (D-78 (3)): the week's scheduled shift hours on its working days, net of
+// breaks, less published holidays and approved leave (half a day's hours for a half day); nil when
+// no shift applies to any day, or app.employee_shift_days gives the caller nothing for the person.
+func weekTarget(ctx context.Context, tx db.Tx, emp openapi_types.UUID, ws time.Time) (*float32, error) {
+	end := ws.AddDate(0, 0, 6)
+	rows, err := tx.Query(ctx, `SELECT work_date,
+	    CASE WHEN shift_id IS NULL OR NOT extract(isodow FROM work_date)::smallint = ANY (weekdays) THEN NULL
+	         WHEN kind = 'flexi' THEN net_minutes
+	         ELSE (extract(epoch FROM end_time - start_time) / 60)::int + CASE WHEN end_time < start_time THEN 1440 ELSE 0 END - break_minutes END
+	  FROM app.employee_shift_days($1, $2, $3)`, emp, ws, end)
+	if err != nil {
+		return nil, err
+	}
+	minutes := map[string]int{}
+	for rows.Next() {
+		var d time.Time
+		var m *int
+		if err := rows.Scan(&d, &m); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if m != nil && *m > 0 {
+			minutes[d.Format(time.DateOnly)] = *m
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(minutes) == 0 {
+		return nil, nil
+	}
+	cal, err := leave.ReadCalendar(ctx, tx, emp, ws, end)
+	if err != nil {
+		return nil, err
+	}
+	away := map[string]float64{} // the share of the day on approved leave: 1 or 0.5
+	lr, err := tx.Query(ctx, `SELECT start_date, end_date, start_half, end_half FROM app.attendance_leave_days($1, $2, $3)`, emp, ws, end)
+	if err != nil {
+		return nil, err
+	}
+	for lr.Next() {
+		var from, to time.Time
+		var sh, eh string
+		if err := lr.Scan(&from, &to, &sh, &eh); err != nil {
+			lr.Close()
+			return nil, err
+		}
+		for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
+			share := 1.0
+			if (d.Equal(from) && sh == "second_half") || (d.Equal(to) && eh == "first_half") {
+				share = 0.5
+			}
+			if k := d.Format(time.DateOnly); share > away[k] {
+				away[k] = share
+			}
+		}
+	}
+	lr.Close()
+	if err := lr.Err(); err != nil {
+		return nil, err
+	}
+	total := 0.0
+	for day, m := range minutes {
+		if _, holiday := cal.Holidays[day]; holiday {
+			continue
+		}
+		total += float64(m) * (1 - away[day])
+	}
+	h := float32(math.Round(total/60*100) / 100)
+	return &h, nil
 }
 
 // weekID is the caller's saved week starting ws, or nil.
@@ -235,6 +311,9 @@ func readMyWeek(ctx context.Context, tx db.Tx, me openapi_types.UUID, ws time.Ti
 	}
 	w.Overdue = time.Now().After(w.Rules.DeadlineAt)
 	if w.Employee, err = person(ctx, tx, me); err != nil {
+		return w, err
+	}
+	if w.TargetHours, err = weekTarget(ctx, tx, me, ws); err != nil {
 		return w, err
 	}
 	w.Approver, err = approverName(ctx, tx, me, nil)
@@ -429,6 +508,61 @@ func (h *Handlers) ListTimesheetWeeks(ctx context.Context, req api.ListTimesheet
 		return pr, err
 	}
 	return api.ListTimesheetWeeks200JSONResponse{Body: out}, nil
+}
+
+// GetTimesheetReviewSummary (UX-C-019, D-79): over the weeks ListTimesheetWeeks shows with the
+// same team flag, the approved weeks' actual hours in each of the last 6 weeks (the company's current
+// week last) and the median time from submission to approval of those weeks. Row security keeps it
+// to the caller's company, and the turnaround to the approvals the caller may read (their requester
+// and approvers): a timesheets.view holder who approved none of them gets no median.
+func (h *Handlers) GetTimesheetReviewSummary(ctx context.Context, req api.GetTimesheetReviewSummaryRequestObject) (api.GetTimesheetReviewSummaryResponseObject, error) {
+	out := api.TimesheetReviewSummary{Weeks: make([]struct {
+		ApprovedHours float32            `json:"approvedHours"`
+		WeekStart     openapi_types.Date `json:"weekStart"`
+	}, 0, 6)}
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		scope := `(w.employee_id IN (SELECT app.bound_user_reports()) OR EXISTS (
+			SELECT 1 FROM approval_steps s WHERE s.approval_request_id = w.approval_request_id
+			AND (s.approver_user_id = app.current_user_id() OR s.decided_by_user_id = app.current_user_id())))`
+		if req.Params.Team == nil || !*req.Params.Team {
+			if err := module.Need(ctx, tx, "timesheets.view"); err != nil {
+				return err
+			}
+			scope = "((SELECT app.bound_user_all_scope('timesheets.view')) OR w.employee_id IN (SELECT app.bound_user_covered_employees('timesheets.view')))"
+		}
+		rows, err := tx.Query(ctx, `WITH span AS (
+				SELECT generate_series(m - interval '35 days', m, interval '7 days')::date AS week_start
+				  FROM (SELECT date_trunc('week', now() AT TIME ZONE t.timezone) AS m FROM tenants t) x),
+			approved AS (
+				SELECT w.week_start, w.id, extract(epoch FROM r.decided_at - r.submitted_at) / 3600 AS hours_taken
+				  FROM timesheet_weeks w LEFT JOIN approval_requests r ON r.tenant_id = w.tenant_id AND r.id = w.approval_request_id
+				 WHERE w.status = 'approved' AND w.week_start >= (SELECT min(week_start) FROM span) AND `+scope+`)
+			SELECT s.week_start,
+				coalesce((SELECT sum(e.actual_hours) FROM approved a JOIN timesheet_entries e ON e.week_id = a.id WHERE a.week_start = s.week_start), 0)::float4,
+				(SELECT count(*) FROM approved)::int,
+				(SELECT round((percentile_cont(0.5) WITHIN GROUP (ORDER BY hours_taken))::numeric, 1)::float4 FROM approved)
+			  FROM span s ORDER BY s.week_start`)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var ws time.Time
+			var hours float32
+			if err := rows.Scan(&ws, &hours, &out.ApprovedWeeks, &out.MedianTurnaroundHours); err != nil {
+				return err
+			}
+			out.Weeks = append(out.Weeks, struct {
+				ApprovedHours float32            `json:"approvedHours"`
+				WeekStart     openapi_types.Date `json:"weekStart"`
+			}{hours, openapi_types.Date{Time: ws}})
+		}
+		return rows.Err()
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.GetTimesheetReviewSummary200JSONResponse{Body: out}, nil
 }
 
 // ---- Projects ----

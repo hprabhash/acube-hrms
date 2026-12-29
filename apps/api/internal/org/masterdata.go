@@ -100,7 +100,7 @@ func (h *Handlers) ListMasterLists(ctx context.Context, _ api.ListMasterListsReq
 		if err := rows.Err(); err != nil {
 			return err
 		}
-		routes := []api.HelpdeskRoute{{Queue: "it", Category: "IT"}, {Queue: "hr", Category: "HR"}, {Queue: "payroll", Category: "Payroll"}, {Queue: "facilities", Category: "Facilities"}}
+		routes := []api.HelpdeskRoute{{Queue: "it", Category: "IT"}, {Queue: "hr", Category: "HR"}, {Queue: "payroll", Category: "Payroll"}, {Queue: "facilities", Category: "Facilities"}, {Queue: "reports", Category: "Reports"}}
 		at := map[string]int{}
 		for i := range routes {
 			routes[i].Handlers = []api.HelpdeskHandler{}

@@ -7,10 +7,10 @@
 # "Owner-approved; awaiting adviser confirmation". No compliance is claimed.
 StatutoryRuleFamilyKey:
   type: string
-  pattern: "^(pf|esi|gratuity|bonus|tax|no_pan|loan_perquisite|settlement|exit_compensation|id_formats|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$"
+  pattern: "^(pf|esi|gratuity|bonus|tax|no_pan|loan_perquisite|settlement|exit_compensation|id_formats|filing_due|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$"
   maxLength: 40
   description: >-
-    The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, exit_compensation, id_formats, pt:<state scheme> (MH, KA, TS,
+    The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, exit_compensation, id_formats, filing_due, pt:<state scheme> (MH, KA, TS,
     TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
 StatutoryRuleTag:
   type: string
@@ -162,6 +162,7 @@ StatutoryRule:
     - $ref: "#/SettlementRule"
     - $ref: "#/ExitCompensationRule"
     - $ref: "#/IdFormatsRule"
+    - $ref: "#/FilingDueRule"
 Rupees:
   $ref: "./payroll.yaml#/Rupees"
 Percent:
@@ -461,6 +462,47 @@ IdFormatsRule:
     pt: { type: string, minLength: 3, maxLength: 200, pattern: "^\\^.*\\$$" }
     lwf: { type: string, minLength: 3, maxLength: 200, pattern: "^\\^.*\\$$" }
     shops: { type: string, minLength: 3, maxLength: 200, pattern: "^\\^.*\\$$" }
+FilingDueRule:
+  type: object
+  additionalProperties: false
+  required: [pfDays, esiDays, tdsDepositDay, tdsMarchDepositDay, statementDue, lwfDays]
+  description: >-
+    When each statutory filing falls due, for the filing tracker and the compliance calendar (Z-28e;
+    UX-D-038; owner decisions D-10, D-15, D-80 (10)): PF and ESI days after the wage month ends; the TDS
+    deposit's day of the next month and March's day of April; each quarter's TDS statement (Form 138)
+    as MM-DD; each LWF state's days after the month deducted; and each professional tax state's days
+    after the statement's period ends (ptDays, empty by default: Karnataka keeps the PT register's s.6A
+    rule, any other state has none until set). Provisional until the payroll adviser confirms it.
+  properties:
+    pfDays: { type: integer, minimum: 0, maximum: 60 }
+    esiDays: { type: integer, minimum: 0, maximum: 60 }
+    tdsDepositDay: { type: integer, minimum: 1, maximum: 28 }
+    tdsMarchDepositDay: { type: integer, minimum: 1, maximum: 30 }
+    statementDue:
+      type: array
+      minItems: 4
+      maxItems: 4
+      items: { type: string, pattern: "^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$" }
+    lwfDays:
+      type: object
+      additionalProperties: false
+      description: Days after the month deducted, by the LWF states the payroll knows.
+      properties:
+        KA: { type: integer, minimum: 0, maximum: 60 }
+        MH: { type: integer, minimum: 0, maximum: 60 }
+        TN: { type: integer, minimum: 0, maximum: 60 }
+        TS: { type: integer, minimum: 0, maximum: 60 }
+    ptDays:
+      type: object
+      additionalProperties: false
+      description: Days after the statement's period ends, by the PT schemes payroll settings allow; empty by default.
+      properties:
+        MH: { type: integer, minimum: 0, maximum: 60 }
+        KA: { type: integer, minimum: 0, maximum: 60 }
+        TS: { type: integer, minimum: 0, maximum: 60 }
+        TN-CHENNAI: { type: integer, minimum: 0, maximum: 60 }
+        GJ: { type: integer, minimum: 0, maximum: 60 }
+        WB: { type: integer, minimum: 0, maximum: 60 }
 ExitCompensationRule:
   type: object
   additionalProperties: false

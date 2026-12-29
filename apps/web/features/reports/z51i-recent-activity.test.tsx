@@ -12,7 +12,7 @@ const ev = (id: string, action: string, at: string, actor: string | null) => ({
   actor: actor ? { type: "user", user: { id: "u-" + id, displayName: actor } } : { type: "system", user: null },
 });
 
-function api() {
+function api(subject = false) {
   return routedApi((c) => {
     if (c.url === "/branches") return [200, { data: [] }];
     if (c.url === "/reports/headcount") return [200, { on: "2026-12-12", total: 0, rows: [] }];
@@ -22,7 +22,9 @@ function api() {
     if (c.url === "/audit-events")
       return [200, { data: [
         ev("1", "employee.created", "2026-12-12T05:30:00Z", "Priya HR"),
-        ev("2", "employee.position_changed", "2026-12-11T09:00:00Z", "Priya HR"),
+        subject
+          ? { ...ev("2", "employee.position_changed", "2026-12-11T09:00:00Z", "Priya HR"), subject: { id: "00000000-0000-7000-8000-0000000000a5", employeeCode: "ATS-000005", displayName: "Meera Iyer" } }
+          : ev("2", "employee.position_changed", "2026-12-11T09:00:00Z", "Priya HR"),
         ev("3", "employee.bank_change_approved", "2026-12-10T09:00:00Z", null),
       ], page: { limit: 6, nextCursor: "x" } }];
     return [404, { status: 404, title: "Not found" }];
@@ -36,15 +38,30 @@ describe("recent employee activity in the people overview", () => {
     const { container } = render(<PeopleOverview api={client} today="2026-12-12" timeZone="Asia/Kolkata" can={{ ...base, audit: true }} />);
     const card = await screen.findByRole("region", { name: "Recent employee activity" });
     const items = await within(card).findAllByRole("listitem");
+    // UX-A-037: a timeline; each event leads with the actor's initials (decorative) and carries a
+    // tag by its kind before the actor and the time.
     expect(items.map((li) => li.textContent)).toEqual([
-      "Employee record createdPriya HR · 12 Dec, 11:00",
-      "Position changedPriya HR · 11 Dec, 14:30",
-      "Bank change approvedSystem · 10 Dec, 14:30",
+      "PHEmployee record createdNewPriya HR · 12 Dec, 11:00",
+      "PHPosition changedChangePriya HR · 11 Dec, 14:30",
+      "SBank change approvedChangeSystem · 10 Dec, 14:30",
     ]);
+    expect(within(items[0]!).getByText("PH").getAttribute("aria-hidden")).toBe("true");
     expect(within(card).getByRole("link", { name: "Audit log" }).getAttribute("href")).toBe("/audit");
     const q = new URLSearchParams(calls.find((c) => c.url === "/audit-events")!.search);
     expect(q.get("entityType")).toBe("employee");
     expect(q.get("limit")).toBe("6");
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  // D-77 (UX-A-037): the design's bold name of the employee the event is about, with their avatar,
+  // when the API names them (the reader may view their record); the actor stays in the meta line.
+  it("leads with the employee an event is about when the API names them", async () => {
+    const { container } = render(<PeopleOverview api={api(true).api} today="2026-12-12" timeZone="Asia/Kolkata" can={{ ...base, audit: true }} />);
+    const card = await screen.findByRole("region", { name: "Recent employee activity" });
+    const items = await within(card).findAllByRole("listitem");
+    expect(items[1]!.textContent).toBe("MIMeera Iyer Position changedChangePriya HR · 11 Dec, 14:30");
+    expect(within(items[1]!).getByRole("link", { name: "Meera Iyer" }).getAttribute("href")).toBe("/hr/employees/00000000-0000-7000-8000-0000000000a5");
+    expect(items[0]!.textContent).toBe("PHEmployee record createdNewPriya HR · 12 Dec, 11:00");
     expect(await axeViolations(container)).toEqual([]);
   });
 

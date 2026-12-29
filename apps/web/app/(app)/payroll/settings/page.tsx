@@ -2,8 +2,10 @@
 // adviser (payroll.statutory.confirm, Z-20, D-10) sees only the way to the statutory rules.
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FileText, Receipt, Scale, ScrollText, Wallet } from "lucide-react";
 import { AppHeader } from "@/components/shell/app-header";
-import { EmptyState, NoAccess, PageHeader, PageMain, buttonClass } from "@/components/app/kit";
+import { EmptyState, NoAccess, PageHeader, PageMain } from "@/components/app/kit";
+import { buttonClass } from "@/components/app/classes";
 import { PayrollSettingsScreen } from "@/features/payroll/screens";
 import { pageSession } from "@/lib/page-access";
 
@@ -23,21 +25,29 @@ export default async function PayrollSettingsPage() {
               <>
                 {canAll("payroll.settings.manage", "payroll.statutory.confirm") && (
                   <Link className={buttonClass} href="/payroll/settings/statutory-rules">
+                    <Scale aria-hidden="true" className="size-4" />
                     Statutory rules
                   </Link>
                 )}
                 {canAll("payroll.settings.manage", "payroll.salary.view", "payroll.salary.manage") && (
                   <>
                     <Link className={buttonClass} href="/payroll/settings/loans">
+                      <Wallet aria-hidden="true" className="size-4" />
                       Loans and advances
                     </Link>
                     <Link className={buttonClass} href="/payroll/settings/reimbursements">
+                      <Receipt aria-hidden="true" className="size-4" />
                       Reimbursements
+                    </Link>
+                    <Link className={buttonClass} href="/payroll/settings/payslip-template">
+                      <ScrollText aria-hidden="true" className="size-4" />
+                      Payslip template
                     </Link>
                   </>
                 )}
                 {canAll("payroll.settings.manage") && (
                   <Link className={buttonClass} href="/payroll/settings/statutory-outputs">
+                    <FileText aria-hidden="true" className="size-4" />
                     Statutory outputs
                   </Link>
                 )}

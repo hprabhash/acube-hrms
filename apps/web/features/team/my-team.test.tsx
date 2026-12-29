@@ -99,7 +99,8 @@ describe("TeamMemberDetail", () => {
     expect(balances.textContent).toContain("Casual leave");
     expect(balances.textContent).toContain("9 of 12 days left");
     const month = await screen.findByRole("list", { name: "This month" });
-    expect(month.textContent).toContain("Days worked1");
+    // MonthStats wears the export's labels (UX-C-025): "Days worked" is now "Days present".
+    expect(month.textContent).toContain("Days present1");
     expect(calls.find((c) => c.url === "/employees/e2/leave/balances")?.search).toBe("?year=2026");
     expect(calls.find((c) => c.url === "/employees/e2/attendance/days")?.search).toBe("?month=2026-12");
     expect(screen.getByRole("link", { name: "Back to My team" }).getAttribute("href")).toBe("/team/members");

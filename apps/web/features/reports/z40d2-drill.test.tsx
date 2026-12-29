@@ -11,7 +11,8 @@ import type { HeadcountReport, LeaveReport, MovementReport } from "./reports-cli
 const HEADCOUNT: HeadcountReport = {
   on: "2026-12-23",
   total: 2,
-  rows: [{ branch: { id: "b1", name: "Head office A" }, department: { id: "d1", name: "Engineering" }, total: 2 }],
+  active: 2,
+  rows: [{ branch: { id: "b1", name: "Head office A" }, department: { id: "d1", name: "Engineering" }, total: 2, active: 2 }],
 };
 const MOVEMENT: MovementReport = {
   from: "2026-11-01", to: "2026-11-30", opening: 10, closing: 11, joiners: 1, leavers: 0, voluntaryLeavers: 0, involuntaryLeavers: 0, attritionPercent: "0.00",
@@ -19,6 +20,7 @@ const MOVEMENT: MovementReport = {
   months: [{ month: "2026-11", opening: 10, closing: 11, joiners: 1, leavers: 0, voluntaryLeavers: 0, involuntaryLeavers: 0, attritionPercent: "0.00" }],
 };
 const LEAVE: LeaveReport = {
+  crowding: { thresholdPercent: 25, branches: [] },
   from: "2026-01-01", to: "2026-12-23",
   rows: [{ leaveType: { id: "t1", code: "CL", name: "Casual leave", paid: true }, approvedDays: 3, approvedRequests: 2, pendingRequests: 0, people: 1 }],
 };

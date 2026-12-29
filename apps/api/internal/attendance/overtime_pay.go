@@ -90,6 +90,7 @@ func overtimeRow(ctx context.Context, tx db.Tx, p api.PersonRef, first time.Time
 const approverName = `nullif(btrim(coalesce(nullif(btrim(m.preferred_name), ''), m.first_name || ' ' || m.last_name)), '')`
 
 func overtimeOf(ctx context.Context, tx db.Tx, month *string, who string) (api.OvertimeMonth, error) {
+	ctx = withMemo(ctx)
 	out := api.OvertimeMonth{Data: []api.OvertimeRow{}}
 	first, err := firstOf(ctx, tx, month)
 	if err != nil {
@@ -122,6 +123,14 @@ func overtimeOf(ctx context.Context, tx db.Tx, month *string, who string) (api.O
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	// Everyone's days, read at once for the loop below (prefetch.go).
+	ids := make([]openapi_types.UUID, len(people))
+	for i, p := range people {
+		ids[i] = p.Id
+	}
+	if err := prefetch(ctx, tx, ids, overtimeMonths(first), false, time.Time{}, time.Time{}); err != nil {
 		return out, err
 	}
 	for _, p := range people {

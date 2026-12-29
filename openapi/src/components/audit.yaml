@@ -3,8 +3,40 @@
 AuditEvent:
   type: object
   required:
-    [id, occurredAt, actor, action, entityType, entityId, requestId, details]
+    [id, occurredAt, actor, action, entityType, entityId, requestId, details, result, ip, client, sensitive, changes]
   properties:
+    result:
+      type: string
+      enum: [success, failure]
+      description: >-
+        failure for a refused or failed attempt (a failed or refused sign-in, a failed or locked
+        re-authentication), from the action's name (app.audit_result); success otherwise. A
+        decision to reject something is a success.
+    ip:
+      type: [string, "null"]
+      description: The address of the session the event was made in; null for the system's events.
+    client:
+      type: [string, "null"]
+      maxLength: 300
+      description: The user agent of that session; null for the system's events and before 00273.
+    sensitive:
+      description: >-
+        D-80 (4): what a read of someone else's record showed; null for every other event, a read
+        of one's own record included. These events are the log's "Sensitive data".
+      oneOf:
+        - type: string
+          enum: [bank, pan, aadhaar, salary, payslip, document]
+        - type: "null"
+    changes:
+      description: >-
+        A change of company settings: each field with its value before and after. Never a
+        person's data, a secret or a sensitive value; other events name their fields in details.
+      oneOf:
+        - type: array
+          maxItems: 50
+          items:
+            $ref: "#/AuditChange"
+        - type: "null"
     id:
       type: string
       format: uuid
@@ -17,7 +49,8 @@ AuditEvent:
       properties:
         type:
           type: string
-          enum: [user, system, platform]
+          enum: [user, system, platform, unauthenticated]
+          description: unauthenticated is an attempt before sign-in (a failed or refused sign-in, a password reset asked for), with no user.
         user:
           oneOf:
             - $ref: "./common.yaml#/schemas/UserRef"
@@ -33,9 +66,25 @@ AuditEvent:
       format: uuid
     requestId:
       type: [string, "null"]
+    subject:
+      description: >-
+        D-77 (UX-A-037): for an event on an employee record, the employee it is about, given only
+        when the reader may also view that employee's record (employees.records.view or
+        employees.records.manage covering them); audit.view alone names nobody.
+      $ref: "./common.yaml#/schemas/PersonRef"
     details:
       type: object
       description: Event-specific fields. Never contains passwords, tokens or full account numbers.
+AuditChange:
+  type: object
+  required: [field, before, after]
+  properties:
+    field:
+      type: string
+    before:
+      description: The value before; null when it was not set.
+    after:
+      description: The value after; null when it was cleared.
 AuditEventPage:
   type: object
   required: [data, page]
@@ -46,6 +95,16 @@ AuditEventPage:
         $ref: "#/AuditEvent"
     page:
       $ref: "./common.yaml#/schemas/PageInfo"
+    total:
+      type: integer
+      minimum: 0
+      maximum: 10000
+      description: >-
+        UX-B-009 (D-79): the events that match the filters, sent with the first page only (no
+        cursor), counted up to 10,000; totalCapped says there are more.
+    totalCapped:
+      type: boolean
+      description: Sent with total; true when more than 10,000 events match.
 AuditExportRequest:
   type: object
   additionalProperties: false
@@ -111,3 +170,24 @@ Operation:
       oneOf:
         - $ref: "./common.yaml#/schemas/Problem"
         - type: "null"
+# Figures beside the audit log (AUD-001): counts of the log's own events. Nothing stored.
+AuditSummary:
+  type: object
+  required: [date, eventsToday, failedSignInsToday, sensitiveViewsToday]
+  properties:
+    date:
+      type: string
+      format: date
+      description: The company's business date the figures are for.
+    eventsToday:
+      type: integer
+      minimum: 0
+      description: Events of the company since midnight in its time zone.
+    failedSignInsToday:
+      type: integer
+      minimum: 0
+      description: Of those, the `auth.sign_in_failed` and `auth.oidc_sign_in_failed` events.
+    sensitiveViewsToday:
+      type: integer
+      minimum: 0
+      description: Of those, reads of someone else's bank details, PAN, Aadhaar, salary, payslips or documents (D-80 (4)).

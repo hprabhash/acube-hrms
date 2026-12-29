@@ -4,18 +4,25 @@
 // and status). The filings come from the tax year's approved payroll runs; the due dates are the
 // statutory rule family filing_due, provisional until the payroll adviser confirms them (D-10).
 // Payroll marks each filed with the number the authority gave (a TDS deposit's BSR code too).
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createApiClient, type ApiClient } from "@acube/api-client";
-import { cardClass, buttonClass, EmptyState, ErrorState, FormDialog, LoadingRows, SelectField, TextField } from "@/components/app/kit";
+import { Busy, cardClass, buttonClass, EmptyState, ErrorState, FormDialog, LoadingRows, TextField } from "@/components/app/kit";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { failMessage, type Result } from "@/lib/api-result";
 import { goToSignIn } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { cn } from "@/lib/utils";
+import { Calendar, Landmark } from "lucide-react";
+import { saveFile } from "@/lib/save-file";
+import { FilterMenu, type FilterValue } from "@/components/app/filter-menu";
+import { SortMenu, sortRows, type SortKey, type SortValue } from "@/components/app/sort-menu";
 import { dayWords } from "@/features/exits/exits-logic";
 import { money } from "./payroll-logic";
 import { Kpi, Kpis } from "./payroll-reports";
 import {
   checkFiling,
+  complianceFileName,
+  complianceIcs,
   filingBody,
   filingStatus,
   listFilings,
@@ -28,6 +35,7 @@ import {
   type StatutoryFiling,
   type Tone,
 } from "./filing-tracker-client";
+import { plainSource } from "@/lib/plain-source";
 
 type Tab = "due" | "filed" | "all";
 const TABS: [Tab, string][] = [
@@ -45,23 +53,113 @@ const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct
 const dayMonth = (d: string) => `${Number(d.slice(8, 10))} ${MON[Number(d.slice(5, 7)) - 1]}`;
 const sumRupees = (xs: string[]) => (xs.reduce((s, x) => s + Math.round(Number(x) * 100), 0) / 100).toFixed(2);
 
-export function FilingTracker({ api, today, canRecord }: { api: ApiClient; today: string; canRecord: boolean }) {
-  const year = taxYearStart(today);
-  const [state, setState] = useState<Result<FilingList> | null>(null);
-  const [tab, setTab] = useState<Tab>("due");
-  const [authority, setAuthority] = useState("");
-  const [marking, setMarking] = useState<StatutoryFiling | null>(null);
-  const [removing, setRemoving] = useState<StatutoryFiling | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+const FILING_SORTS = [
+  { value: "due", label: "Due date" },
+  { value: "name", label: "Filing" },
+  { value: "authority", label: "Authority" },
+  { value: "amount", label: "Amount" },
+  { value: "status", label: "Status" },
+];
+/** Status sorts by what needs doing first: overdue, then due, then filed; the due date breaks ties. */
+const filingSortKeys = (today: string): Record<string, SortKey<StatutoryFiling>> => ({
+  due: (f) => f.dueDate,
+  name: (f) => f.name,
+  authority: (f) => f.authority,
+  amount: (f) => (f.deducted ? Number(f.deducted) : null),
+  status: (f) => (f.record ? 2 : f.dueDate < today ? 0 : 1),
+});
 
-  const load = useCallback(async () => {
-    const r = await listFilings(api, year);
-    if (r.kind === "signed_out") return goToSignIn();
-    setState(r);
-  }, [api, year]);
+/** The tracker, and with `side` the page's two columns (Statutory.dc.html .np21, L1040; UX-D-037):
+ * the filings left, and on the right `side` above "This month's challans" from the same filings,
+ * one column below 1100px. */
+export function FilingTracker({ api, today, canRecord, side }: { api: ApiClient; today: string; canRecord: boolean; side?: ReactNode }) {
+  const [state, setState] = useState<Result<FilingList> | null>(null);
+  const load = useCallback(
+    () =>
+      listFilings(api, taxYearStart(today)).then((r) => {
+        if (r.kind === "signed_out") return goToSignIn();
+        setState(r);
+      }),
+    [api, today],
+  );
   useEffect(() => {
     void load();
   }, [load]);
+  const tracker = <Tracker state={state} reload={load} today={today} canRecord={canRecord} api={api} />;
+  if (!side) return tracker;
+  return (
+    <div className="grid items-start gap-5 min-[1100px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div className="grid min-w-0 gap-5">{tracker}</div>
+      <div className="grid min-w-0 gap-5">
+        {side}
+        <ChallansCard filings={state === null ? "loading" : state.kind === "ok" ? state.data.filings : null} today={today} />
+      </div>
+    </div>
+  );
+}
+
+/** "This month's challans" (Statutory.dc.html L1341, L2264; UX-D-037): the latest wage month's
+ * payments up to today, each with what the approved runs deducted and whether it is paid. The
+ * design's member counts are not in the filings and are not drawn. */
+export function ChallansCard({ filings, today }: { filings: readonly StatutoryFiling[] | "loading" | null; today: string }) {
+  const months = Array.isArray(filings) ? [...new Set(filings.filter((f) => /^\d{4}-\d{2}$/.test(f.period) && f.period <= today.slice(0, 7)).map((f) => f.period))].sort() : [];
+  const month = months.at(-1);
+  const rows = Array.isArray(filings) && month ? filings.filter((f) => f.period === month) : [];
+  return (
+    <section aria-labelledby="challans-h" className={cn(cardClass, "grid gap-3.5 px-5 py-4")}>
+      <div className="flex items-baseline gap-2">
+        <h2 id="challans-h" className="flex-1 text-[15px] font-semibold text-ac-fg">
+          {"This month's challans"}
+        </h2>
+        {rows[0] && <span className="text-[12px] text-ac-muted">{rows[0].periodLabel}</span>}
+      </div>
+      {filings === "loading" ? (
+        <LoadingRows rows={3} label="Loading challans" />
+      ) : filings === null ? (
+        <p className="text-[13px] text-ac-muted">The challans could not be read; the filings beside say why.</p>
+      ) : rows.length === 0 ? (
+        <p className="text-[13px] text-ac-muted">No challans yet. They appear when a payroll run of the tax year is approved.</p>
+      ) : (
+        <ul aria-label={`Challans, ${rows[0]!.periodLabel}`} className="grid">
+          {rows.map((f) => (
+            <li key={`${f.kind}-${f.period}`} className="flex items-center gap-3 border-b border-ac-border py-2.5 text-[13px] last:border-b-0 last:pb-0">
+              <span className="grid min-w-0 flex-1">
+                <span className="font-semibold break-words text-ac-fg">{f.name}</span>
+                <span className="text-[12px] text-ac-muted">
+                  {f.authority} · {f.record ? `Paid ${dayWords(f.record.filedOn)}` : `Due ${dayWords(f.dueDate)}`}
+                </span>
+              </span>
+              <span className="font-semibold text-ac-fg tabular-nums">{f.deducted ? money(f.deducted) : "—"}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function Tracker({
+  api,
+  state,
+  reload: load,
+  today,
+  canRecord,
+}: {
+  api: ApiClient;
+  state: Result<FilingList> | null;
+  reload: () => Promise<unknown>;
+  today: string;
+  canRecord: boolean;
+}) {
+
+  const [tab, setTab] = useState<Tab>("due");
+  // UX-D-036: the authority filter is the kit's Filter menu, left of the status segment.
+  const [filters, setFilters] = useState<FilterValue>({});
+  // UX-D-036: Sort over the year's filings (one answer), by due date first as the API sends them.
+  const [sort, setSort] = useState<SortValue>({ by: "due", dir: "asc" });
+  const [marking, setMarking] = useState<StatutoryFiling | null>(null);
+  const [removing, setRemoving] = useState<StatutoryFiling | null>(null);
+
 
   if (!state) return <LoadingRows label="Loading filings" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={() => void load()} />;
@@ -74,7 +172,11 @@ export function FilingTracker({ api, today, canRecord }: { api: ApiClient; today
   const onTime = filed.filter((f) => f.record && f.record.filedOn <= f.dueDate);
   const paid = filed.filter((f) => f.record?.filedOn.slice(0, 7) === month && f.record.paid).map((f) => f.record?.paid ?? "0");
   const authorities = [...new Set(all.map((f) => f.authority))].sort();
-  const shown = all.filter((f) => (tab === "all" || (tab === "filed") === !!f.record) && (!authority || f.authority === authority));
+  const shown = sortRows(
+    all.filter((f) => (tab === "all" || (tab === "filed") === !!f.record) && (!filters.authority?.length || filters.authority.includes(f.authority))),
+    sort,
+    filingSortKeys(today),
+  );
   const counts: Record<Tab, number> = { due: open.length, filed: filed.length, all: all.length };
 
   return (
@@ -82,8 +184,8 @@ export function FilingTracker({ api, today, canRecord }: { api: ApiClient; today
       <h2 id="tracker-h" className="sr-only">
         Filing tracker
       </h2>
-      <Kpis label="Filings at a glance">
-        <Kpi label="Due in 7 days" value={soon.length} detail={soon[0] ? `${soon[0].name} · ${dayMonth(soon[0].dueDate)}` : "Nothing due this week"} />
+      <Kpis label="Filings at a glance" stats className="grid-cols-1 sm:grid-cols-2">
+        <Kpi label="Due in 7 days" value={soon.length} tone={soon.length > 0 ? "error" : undefined} detail={soon[0] ? `${soon[0].name} · ${dayMonth(soon[0].dueDate)}` : "Nothing due this week"} />
         <Kpi label="Due this month" value={thisMonth.length} detail={thisMonth.length ? thisMonth.map((f) => f.name).join(", ") : "Nothing else due this month"} />
         <Kpi
           label="Filed on time (tax year)"
@@ -93,11 +195,6 @@ export function FilingTracker({ api, today, canRecord }: { api: ApiClient; today
         />
         <Kpi label="Paid this month" value={money(sumRupees(paid))} detail="Amounts recorded with the filings" />
       </Kpis>
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
       <section className={cn(cardClass, "overflow-hidden")} aria-labelledby="filings-h">
         <div className="grid gap-3 border-b border-ac-border px-5 py-4">
           <div className="grid gap-1">
@@ -105,34 +202,51 @@ export function FilingTracker({ api, today, canRecord }: { api: ApiClient; today
               Filings, tax year {state.data.taxYear}
             </h3>
             <p className="text-[12.5px] text-ac-muted">
-              {state.data.provisional ? "Provisional due dates" : "Due dates"}: {state.data.source}.
-              {state.data.provisional ? " The payroll adviser confirms them in Payroll › Statutory rules." : ""}
+              {state.data.provisional ? "Provisional due dates. The payroll adviser confirms them in Payroll › Statutory rules." : "Due dates your payroll adviser confirmed."}
             </p>
+            <details className="text-[12.5px] text-ac-muted">
+              <summary className="w-fit cursor-pointer rounded font-medium text-ac-link outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">Where these dates come from</summary>
+              <p className="mt-1">{plainSource(state.data.source)}.</p>
+            </details>
+            {state.data.ptDueUnset && (
+              // UX-D-038 (D-80 (10)): PT due dates start empty per state; Karnataka keeps s.6A.
+              <p className="text-[12.5px] text-ac-warning">
+                {`Professional tax due dates for ${state.data.ptDueUnset} are not set, so its statements are not listed. Set them in Payroll › Statutory rules › Due dates.`}
+              </p>
+            )}
           </div>
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <Tabs tab={tab} counts={counts} onPick={setTab} />
-            <SelectField
-              label="Authority"
-              className="w-48"
-              value={authority}
-              onChange={(e) => setAuthority(e.target.value)}
-              options={[{ value: "", label: "All authorities" }, ...authorities.map((a) => ({ value: a, label: a }))]}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+            <FilterMenu
+              fields={[
+                {
+                  id: "authority",
+                  label: "Authority",
+                  icon: Landmark,
+                  options: authorities.map((a) => ({ value: a, label: a, count: all.filter((f) => f.authority === a).length })),
+                },
+              ]}
+              value={filters}
+              onChange={setFilters}
             />
+            <SortMenu options={FILING_SORTS} value={sort} onChange={setSort} />
+            </div>
+            <Tabs tab={tab} counts={counts} onPick={setTab} />
           </div>
         </div>
         <div id="filings-panel" role="tabpanel" aria-labelledby={`filings-tab-${tab}`}>
           {shown.length === 0 ? (
-            <div className="p-5">
-              <EmptyState title={tab === "filed" ? "Nothing marked filed" : "Nothing to show"}>
+            <div>
+              <EmptyState inCard title={tab === "filed" ? "Nothing marked filed" : "Nothing to show"}>
                 Filings appear when a payroll run of the tax year is approved.
               </EmptyState>
             </div>
           ) : (
             <ScrollRegion label="Filings table">
-              <table aria-label="Filings" className="w-full min-w-[760px] border-collapse text-[13px]">
+              <table aria-label="Filings" className="w-full min-w-[600px] border-collapse text-[13px]">
                 <thead>
                   <tr>
-                    {["Filing", "Period", "Due date", "Amount", "Status"].map((h) => (
+                    {["Filing", "Due date", "Amount", "Status"].map((h) => (
                       <th key={h} scope="col" className={cn(thClass, h === "Amount" && "text-right")}>
                         {h}
                       </th>
@@ -151,13 +265,12 @@ export function FilingTracker({ api, today, canRecord }: { api: ApiClient; today
                       <tr key={`${f.kind}-${f.period}`}>
                         <td className={tdClass}>
                           <span className="block font-medium text-ac-fg">{f.name}</span>
-                          <span className="text-[12px] text-ac-muted">{f.authority}</span>
+                          <span className="text-[12px] text-ac-muted">{`${f.authority} · ${f.periodLabel}`}</span>
                         </td>
-                        <td className={tdClass}>{f.periodLabel}</td>
-                        <td className={tdClass}>{dayWords(f.dueDate)}</td>
+                        <td className={cn(tdClass, "whitespace-nowrap")}>{dayWords(f.dueDate)}</td>
                         <td className={cn(tdClass, "text-right tabular-nums")}>{f.deducted ? money(f.deducted) : "—"}</td>
                         <td className={tdClass}>
-                          <span className={cn("rounded-full px-2 py-0.5 text-[12px] font-medium text-ac-fg", TONE[st.tone])}>{st.words}</span>
+                          <span className={cn("rounded-full px-2 py-0.5 text-[12px] font-medium whitespace-nowrap text-ac-fg", TONE[st.tone])}>{st.words}</span>
                           {f.record && <span className="mt-1 block text-[12px] text-ac-muted">{`${referenceLabel(f.kind)} ${f.record.reference}`}</span>}
                         </td>
                         {canRecord && (
@@ -191,7 +304,7 @@ export function FilingTracker({ api, today, canRecord }: { api: ApiClient; today
           onClose={() => setMarking(null)}
           onSaved={(words) => {
             setMarking(null);
-            setMessage(words);
+            toasts.success({ title: "Marked filed", description: words });
             void load();
           }}
         />
@@ -203,7 +316,7 @@ export function FilingTracker({ api, today, canRecord }: { api: ApiClient; today
           onClose={() => setRemoving(null)}
           onRemoved={(words) => {
             setRemoving(null);
-            setMessage(words);
+            toasts.success({ title: "Filing record removed", description: words });
             void load();
           }}
         />
@@ -230,7 +343,8 @@ function Tabs({ tab, counts, onPick }: { tab: Tab; counts: Record<Tab, number>; 
     refs.current[next]?.focus();
   }
   return (
-    <div role="tablist" aria-label="Filings" className="flex flex-wrap gap-1" onKeyDown={onKey}>
+    // UX-D-036 (Statutory.dc.html L1043-1065): the design's .tseg segment.
+    <div role="tablist" aria-label="Filings" className="flex flex-wrap gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5" onKeyDown={onKey}>
       {TABS.map(([t, label]) => {
         const on = t === tab;
         return (
@@ -247,8 +361,8 @@ function Tabs({ tab, counts, onPick }: { tab: Tab; counts: Record<Tab, number>; 
             tabIndex={on ? 0 : -1}
             onClick={() => onPick(t)}
             className={cn(
-              "inline-flex h-[30px] items-center gap-1.5 rounded-md border px-2.5 text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-              on ? "border-ac-border-strong font-semibold text-ac-fg" : "border-transparent font-medium text-ac-fg-2 hover:bg-ac-hover hover:text-ac-fg",
+              "inline-flex h-[26px] items-center gap-1.5 rounded-[7px] px-2.5 text-[12px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+              on ? "bg-ac-card font-semibold text-ac-fg shadow-xs" : "text-ac-fg-2 hover:text-ac-fg",
             )}
           >
             {label}
@@ -357,7 +471,40 @@ function RemoveRecord({ api, filing: f, onClose, onRemoved }: { api: ApiClient; 
   );
 }
 
-export function FilingTrackerScreen({ csrfToken, today, canRecord }: { csrfToken: string; today: string; canRecord: boolean }) {
+export function FilingTrackerScreen({ csrfToken, today, canRecord, side }: { csrfToken: string; today: string; canRecord: boolean; side?: ReactNode }) {
   const api = useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
-  return <FilingTracker api={api} today={today} canRecord={canRecord} />;
+  return <FilingTracker api={api} today={today} canRecord={canRecord} side={side} />;
+}
+
+/** UX-D-038 (Statutory.dc.html L2256, lucide calendar; D-80 (10)): the header's "Compliance
+ * calendar", the tax year's due dates as an .ics file made in the browser from the tracker's list. */
+export function ComplianceCalendarButton({ api, today }: { api: ApiClient; today: string }) {
+  const [busy, setBusy] = useState(false);
+  async function download() {
+    setBusy(true);
+    const r = await listFilings(api, taxYearStart(today));
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") {
+      toasts.error({
+        title: "Couldn't make the compliance calendar",
+        description: r.kind === "forbidden" ? "Only those who export statutory filings for every branch can download it." : failMessage(r),
+      });
+      return;
+    }
+    saveFile(complianceFileName(r.data.taxYear), new Blob([complianceIcs(r.data, new Date().toISOString())], { type: "text/calendar;charset=utf-8" }));
+    toasts.success({ title: "Compliance calendar downloaded", description: `The ${r.data.taxYear} due dates, to add to your calendar.` });
+  }
+  return (
+    <button type="button" className={buttonClass} disabled={busy} onClick={() => void download()}>
+      <Busy busy={busy} label="Making the calendar" icon={Calendar}>
+        Compliance calendar
+      </Busy>
+    </button>
+  );
+}
+
+export function ComplianceCalendarScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
+  const api = useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
+  return <ComplianceCalendarButton api={api} today={today} />;
 }

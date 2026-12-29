@@ -774,3 +774,108 @@ attendance-flag-decision:
       "404": *r404
       "409": *r409
       "422": *r422
+
+attendance-team-reminders:
+  post:
+    operationId: remindTeamCheckIn
+    tags: [Attendance]
+    summary: Remind reports who have not checked in today
+    description: >-
+      UX-C-030 (D-80 (7)): tells each named report who has not checked in today, on a working day of
+      their shift and not on approved leave, in the app and by email, at most once a day per person
+      whoever sends it. Anyone else named is counted in notPending. Audited (reminder.sent).
+    security: *unsafe
+    x-acube-authorization:
+      permission: self
+      scopes: [team]
+      resourceCheck: The caller's own current direct reports (app.bound_user_reports); no grant needed.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: reminder.sent
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/reminders.yaml#/ReminderInput"
+          example: { employeeIds: [00000000-0000-7000-8000-0000000000a5] }
+    responses:
+      <<: *guarded
+      "200":
+        description: Reminded.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/reminders.yaml#/ReminderResult"
+            example: { reminded: 1, alreadyToday: 0, notPending: 0 }
+      "422": *r422
+
+# ---- The attendance lock of an approved payroll month (UX-D-023; D-80 (11); migration 00277) ----
+_lockPeriod: &lockPeriod
+  name: period
+  in: path
+  required: true
+  description: The month, `YYYY-MM`.
+  schema:
+    type: string
+    pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+_lockAuth: &lockAuth
+  permission: attendance.manage
+  scopes: [all]
+  resourceCheck: All-branch grants only; the lock covers the whole company's month.
+attendance-unlock:
+  parameters:
+    - *lockPeriod
+  post:
+    operationId: unlockAttendanceMonth
+    tags: [Attendance]
+    summary: Unlock a payroll month's attendance
+    description: >-
+      Approving a month's regular payroll run locks that month's attendance: no correction for a
+      day in it may be asked for or approved (409 period_closed). HR unlocks it with a reason so
+      corrections can be made again, until it is locked again. 409 not_locked when the month is not
+      locked (no approved run, or already unlocked); 404 is not answered for a well-formed month.
+      Audited by the database (attendance.unlocked).
+    security: *unsafe
+    x-acube-authorization: *lockAuth
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: attendance.unlocked
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/AttendanceUnlockRequest"
+          example: { reason: "Device punches for 28 to 30 November arrived late" }
+    responses:
+      <<: *guarded
+      "204":
+        description: Unlocked.
+        headers: *requestId
+      "404": *r404
+      "409": *r409
+      "422": *r422
+attendance-relock:
+  parameters:
+    - *lockPeriod
+  post:
+    operationId: relockAttendanceMonth
+    tags: [Attendance]
+    summary: Lock an unlocked payroll month's attendance again
+    description: >-
+      Ends HR's open unlock of the month: corrections for its days are refused again. 409
+      not_unlocked when the month has no open unlock. Audited by the database (attendance.relocked).
+    security: *unsafe
+    x-acube-authorization: *lockAuth
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: attendance.relocked
+    responses:
+      <<: *guarded
+      "204":
+        description: Locked again.
+        headers: *requestId
+      "404": *r404
+      "409": *r409

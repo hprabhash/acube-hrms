@@ -19,6 +19,7 @@ const P = (over: Partial<Post>): Post => ({
   body: "Each branch has its own list.",
   audience: { kind: "all", id: null, name: null },
   pinned: true,
+  icon: "megaphone",
   emailRequested: false,
   status: "published",
   publishAt: null,
@@ -108,6 +109,33 @@ describe("HrAnnouncements", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  // UX-E-213 (Announcements.dc.html L1039, CSS L822, L842-843): four cards of their own, 14px
+  // apart, in four columns, two at 1100px and one at 720px; the figure is 22px/700.
+  it("draws each KPI as its own card", async () => {
+    show(fake().api);
+    const kpis = await screen.findByRole("region", { name: "Announcements at a glance" });
+    expect(kpis.className).toContain("gap-3.5");
+    expect(kpis.className).toContain("grid-cols-4");
+    expect(kpis.className).toContain("max-[1100px]:grid-cols-2");
+    expect(kpis.className).toContain("max-[720px]:grid-cols-1");
+    // The strip is not one card: each figure has its own border, surface and shadow.
+    expect(kpis.className).not.toContain("bg-ac-card");
+    const cards = Array.from(kpis.children) as HTMLElement[];
+    expect(cards.map((c) => c.firstElementChild!.textContent)).toEqual(["Published", "Scheduled", "Average read rate", "Drafts"]);
+    for (const c of cards) {
+      expect(c.className).toContain("rounded-[10px]");
+      expect(c.className).toContain("border-ac-border");
+      expect(c.className).toContain("bg-ac-card");
+      expect(c.className).toContain("shadow-(--ac-shadow)");
+    }
+    const value = within(cards[2]!).getByText("78%");
+    expect(value.className).toContain("text-[22px]");
+    expect(value.className).toContain("font-bold");
+    // The read rate's line is the design's success colour.
+    expect(within(cards[2]!).getByText("Within 48 hours").className).toContain("text-ac-success");
+    expect(within(cards[0]!).getByText("Last 30 days").className).toContain("text-ac-muted");
+  });
+
   it("shows a dash for the read rate when no post is old enough", async () => {
     show(fake(undefined, { kpis: { ...KPIS, readRate: null }, data: POSTS }).api);
     const kpis = await screen.findByRole("region", { name: "Announcements at a glance" });
@@ -170,10 +198,10 @@ describe("HrAnnouncements", () => {
     expect(within(flash).getByText("2027 holiday calendar is out")).toBeTruthy();
     await screen.findByRole("article", { name: "Investment proofs due 15 January" });
     expect(screen.queryByRole("article", { name: "2027 holiday calendar is out" })).toBeNull();
-    // Focus moves to Undo, so a keyboard user is not left on a button that is gone.
+    // The outcome is a toast (D-68) with Undo; toasts are reached with Alt+T, so focus stays put.
     const undo = within(flash).getByRole("button", { name: "Undo" });
-    expect(document.activeElement).toBe(undo);
     await userEvent.click(undo);
+    expect(await screen.findByRole("status", { name: "Restored" })).toBeTruthy();
     expect(await screen.findByRole("article", { name: "2027 holiday calendar is out" })).toBeTruthy();
     expect(calls.filter((c) => c.method === "POST").map((c) => c.url)).toEqual(["/hr/announcements/p1/archive", "/hr/announcements/p1/restore"]);
   });
@@ -192,7 +220,7 @@ describe("HrAnnouncements", () => {
     show(fake((c) => (c.url === "/hr/announcements/p1/archive" ? [409, { status: 409, code: "archived" }] : undefined)).api);
     const first = await screen.findByRole("article", { name: "2027 holiday calendar is out" });
     await userEvent.click(within(first).getByRole("button", { name: "Archive 2027 holiday calendar is out" }));
-    expect((await screen.findByRole("alert")).textContent).toMatch(/changed since/i);
+    expect((await screen.findByRole("alert", { name: "Couldn't update the announcement" })).textContent).toMatch(/changed since/i);
   });
 });
 
@@ -256,6 +284,7 @@ describe("the New announcement drawer", () => {
       audience: { kind: "branch", id: "b2" },
       pinned: true,
       emailRequested: false,
+      icon: "megaphone",
       when: "schedule",
       publishAt: "2026-12-18T11:30:00.000Z",
     });

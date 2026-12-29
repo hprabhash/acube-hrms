@@ -9,8 +9,9 @@ import { axeViolations } from "@/test/axe";
 import { RecordSettingsForm } from "./record-settings";
 import { SkillsPanel } from "./skills";
 
-// Z-41d (IMP-343) adds the passport and visa reminder days to the same settings and save.
-const settings = { certificationReminderDays: 60, travelReminderDays: 60, source: "Design 2026-12-12; provisional default (IMP-342)", effectiveFrom: null, version: '"1"' };
+// Z-41d (IMP-343) adds the passport and visa reminder days to the same settings and save; D-80 (1)
+// the items Profile strength counts (saved on their own, UX-B-019).
+const settings = { certificationReminderDays: 60, travelReminderDays: 60, profileStrengthItems: ["personal_email", "mobile"], source: "Design 2026-12-12; provisional default (IMP-342)", effectiveFrom: null, version: '"1"' };
 const lock = { lockedAt: "2026-12-22T10:00:00Z", lockedBy: "Ada Admin", reason: "Review" };
 
 function settingsApi(over: (c: Call) => [number, unknown?] | undefined = () => undefined, locked = false) {
@@ -29,7 +30,7 @@ describe("Employee records settings (Z-41c2)", () => {
     const { container } = render(<RecordSettingsForm api={api} canManage />);
     const days = await screen.findByLabelText("Remind this many days before a certification expires");
     expect((days as HTMLInputElement).value).toBe("60");
-    expect(screen.getByText(/Source: Design 2026-12-12/)).toBeTruthy();
+    expect(screen.getByText(/Source: Provisional default/)).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
     await userEvent.clear(days);
     await userEvent.type(days, "0");
@@ -41,7 +42,7 @@ describe("Employee records settings (Z-41c2)", () => {
     const put = calls.find((c) => c.method === "PUT");
     expect(put?.body).toEqual({ certificationReminderDays: 30, travelReminderDays: 60 });
     expect(put?.headers.get("If-Match")).toBe('"1"');
-    expect((await screen.findByRole("status")).textContent).toBe("Saved. Certifications are reminded 30 days before they expire, passports and visas 60 days before.");
+    expect((await screen.findByRole("status", { name: "Reminders saved" })).textContent).toContain("Saved. Certifications are reminded 30 days before they expire, passports and visas 60 days before.");
   });
 
   it("is read-only for viewers and while locked", async () => {

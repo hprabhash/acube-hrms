@@ -664,11 +664,17 @@ PayrollRunTotals:
       $ref: "#/SignedRupees"
 PayrollRun:
   type: object
-  required: [id, kind, label, period, payDate, status, computedAt, computedBy, youComputed, approvedAt, approvedBy, disbursedAt, disbursedBy, totals, unlock]
+  required: [id, reference, kind, label, period, payDate, status, computedAt, computedBy, youComputed, approvedAt, approvedBy, disbursedAt, disbursedBy, totals, unlock]
   properties:
     id:
       type: string
       format: uuid
+    reference:
+      type: string
+      pattern: "^PR-\\d{4}-\\d{2}-\\d{2,}$"
+      description: >-
+        UX-D-023 (D-80 (11)): PR-<period>-<nn>, the run's number within its month in the order the
+        runs were opened, like "PR-2026-12-01". Set by the database; never changes.
     kind:
       $ref: "#/PayrollRunKind"
     label:
@@ -843,8 +849,16 @@ PayrollRunDetail:
   allOf:
     - $ref: "#/PayrollRun"
     - type: object
-      required: [problems, inputsChanged, counts, statutory, inputCutoff, afterCutoff]
+      required: [problems, inputsChanged, counts, statutory, inputCutoff, afterCutoff, attendanceLock]
       properties:
+        attendanceLock:
+          description: >-
+            UX-D-023 (D-80 (11)): an approved or paid regular run's month is locked for attendance
+            corrections from its approval; HR may unlock it (POST /attendance/locks/{period}/unlock).
+            Null for other runs and states.
+          oneOf:
+            - $ref: "#/AttendanceLock"
+            - type: "null"
         inputCutoff:
           type: [string, "null"]
           format: date
@@ -889,6 +903,13 @@ PayrollRunDetail:
             noPan:
               type: integer
               description: People without a valid PAN, taxed at the higher no-PAN rate (IMP-096).
+            branches:
+              type: integer
+              minimum: 0
+              description: >-
+                How many different branches the people on the run's lines belong to, each placed as
+                their line is (the last position on or before the month's last day); a person with
+                no position by then adds none.
         statutory:
           type: array
           items:
@@ -1425,7 +1446,7 @@ PayslipSummary:
       $ref: "#/Rupees"
     held:
       type: boolean
-      description: The salary was computed and taxed but held, not paid to the bank.
+      description: The salary was computed and taxed but held, not paid to the bank, and the hold has not been released.
 PayslipList:
   type: object
   required: [data]
@@ -1437,7 +1458,7 @@ PayslipList:
       description: Paid months, newest first.
 Payslip:
   type: object
-  required: [lineId, kind, label, period, payDate, employee, pan, branch, periodDays, paidDays, lopDays, gross, deductions, net, tds, held, taxable, projectedTaxable, loanPerquisite, items, employer, issuer]
+  required: [lineId, kind, label, period, payDate, employee, pan, branch, designation, department, joiningDate, uan, bankAccount, periodDays, paidDays, lopDays, gross, deductions, net, netInWords, tds, held, taxable, projectedTaxable, loanPerquisite, items, employer, issuer, yearToDate]
   properties:
     lineId:
       type: string
@@ -1461,6 +1482,29 @@ Payslip:
       description: The PAN the line was computed with, masked (•••••3412K); null when none was on file or it was inoperative (IMP-096).
     branch:
       type: [string, "null"]
+    designation:
+      type: [string, "null"]
+      description: The employee's designation in the payslip's month (their position in force at its end); null without a position (UX-D-003).
+    department:
+      type: [string, "null"]
+      description: The employee's department in the payslip's month, as designation (UX-D-003).
+    joiningDate:
+      type: string
+      format: date
+      description: The employee's date of joining (UX-D-003).
+    uan:
+      type: [string, "null"]
+      maxLength: 14
+      description: >-
+        The employee's UAN masked to its last four digits ("•••• •••• 7781"); null when none is
+        recorded. The full number never leaves the server (UX-D-003).
+    bankAccount:
+      type: [string, "null"]
+      maxLength: 8
+      description: >-
+        The account the net pay was credited to, masked to its last four digits ("••••4417"): the
+        account the run's latest bank advice batch paid the employee into; null when no advice paid
+        the line (the primary account on file is not named). Never the account number (UX-D-005).
     periodDays:
       type: integer
     paidDays:
@@ -1475,14 +1519,40 @@ Payslip:
       $ref: "#/Rupees"
     net:
       $ref: "#/SignedRupees"
+    netInWords:
+      type: string
+      maxLength: 300
+      description: >-
+        The net pay in Indian-English words in the Indian numbering system, rupees and paise
+        ("Rupees Eighty-four thousand eight hundred only"; UX-D-005).
     tds:
       $ref: "#/Rupees"
     held:
       type: boolean
+      description: As PayslipSummary.held; false once the hold was released.
+    yearToDate:
+      type: object
+      description: >-
+        The tax year's totals through this payslip's month: the gross, deductions and income tax of
+        the employee's payslips in paid runs from April to this month, this one included (UX-D-010).
+        Sums of amounts already computed.
+      required: [gross, deductions, tds]
+      properties:
+        gross:
+          $ref: "#/Rupees"
+        deductions:
+          $ref: "#/Rupees"
+        tds:
+          $ref: "#/Rupees"
     taxable:
       $ref: "#/Rupees"
     projectedTaxable:
       $ref: "#/Rupees"
+    projectedTax:
+      description: "The tax year's tax on the projected salary, as the run worked it out (UX-D-027); null for months computed before it was recorded."
+      oneOf:
+        - $ref: "#/Rupees"
+        - type: "null"
     loanPerquisite:
       $ref: "#/Rupees"
       description: >-
@@ -2496,7 +2566,8 @@ PayrollReportExportRequest:
   additionalProperties: false
   required: [report]
   description: >-
-    A payroll table to export as CSV (owner decision D-08), with what its GET takes: the register
+    A payroll table to export as CSV (owner decision D-08), or as an Excel workbook or an A4 PDF
+    (format; UX-D-031, D-79), with what its GET takes: the register
     and the journal of an approved or paid run (runId); cost by department for a month (period);
     one employee's year to date (employeeId, taxYear); the tax declarations of a tax year (taxYear,
     the current one by default); gratuity on a day (asOf, today by default); the salary structure
@@ -2523,6 +2594,9 @@ PayrollReportExportRequest:
     asOf:
       type: string
       format: date
+    format:
+      $ref: "./reports.yaml#/ReportFileFormat"
+      description: UX-D-031 (D-79), the file's format; csv when left out.
 
 # ---- CTC bands by grade (Z-41b; KL-118; IMP-340) ----
 GradeBand:
@@ -2629,3 +2703,261 @@ YearToDateImport:
     save:
       type: boolean
       description: False checks only (the dry run); true records every row, but only when no row has a problem.
+AttendanceLock:
+  type: object
+  required: [lockedAt, unlock]
+  properties:
+    lockedAt:
+      type: string
+      format: date-time
+      description: When the run was approved, which locked the month's attendance.
+    unlock:
+      description: HR's open unlock of the month, or null while it is locked.
+      oneOf:
+        - $ref: "#/AttendanceUnlock"
+        - type: "null"
+AttendanceUnlock:
+  type: object
+  required: [reason, unlockedBy, unlockedAt]
+  properties:
+    reason:
+      type: string
+      maxLength: 300
+    unlockedBy:
+      type: [string, "null"]
+      description: Display name.
+    unlockedAt:
+      type: string
+      format: date-time
+AttendanceUnlockRequest:
+  type: object
+  additionalProperties: false
+  required: [reason]
+  properties:
+    reason:
+      type: string
+      minLength: 1
+      maxLength: 300
+PayrollReportName:
+  type: string
+  enum: [register, department, structure, declarations, ytd, gratuity]
+  x-enum-varnames: [PayrollReportRegister, PayrollReportDepartment, PayrollReportStructure, PayrollReportDeclarations, PayrollReportYtd, PayrollReportGratuity]
+  description: A payroll report tab (UX-D-032).
+PayrollReportFrequency:
+  type: string
+  enum: [weekly, monthly]
+  x-enum-varnames: [PayrollReportWeekly, PayrollReportMonthly]
+PayrollReportSchedule:
+  type: object
+  required: [report, frequency, weekday, monthDay, nextRunOn, lastSentOn]
+  description: >-
+    The caller's schedule of a payroll report's reminder email (UX-D-032; owner decision D-81 (2)): a
+    sign-in link to the report, never the figures, to the caller alone; weekly on a weekday (1 Monday
+    to 7 Sunday) or monthly on a day (1 to 28).
+  properties:
+    report:
+      $ref: "#/PayrollReportName"
+    frequency:
+      $ref: "#/PayrollReportFrequency"
+    weekday:
+      type: [integer, "null"]
+      minimum: 1
+      maximum: 7
+    monthDay:
+      type: [integer, "null"]
+      minimum: 1
+      maximum: 28
+    nextRunOn:
+      type: string
+      format: date
+    lastSentOn:
+      type: [string, "null"]
+      format: date
+PayrollReportScheduleList:
+  type: object
+  required: [data, emailReady]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/PayrollReportSchedule"
+    emailReady:
+      type: boolean
+      description: Whether the company sends email; until it does, the schedules wait (their in-app notice still comes).
+PayrollReportSchedulePut:
+  type: object
+  additionalProperties: false
+  required: [frequency]
+  description: Weekly needs a weekday, monthly a month day; the other is left out.
+  properties:
+    frequency:
+      $ref: "#/PayrollReportFrequency"
+    weekday:
+      type: integer
+      minimum: 1
+      maximum: 7
+    monthDay:
+      type: integer
+      minimum: 1
+      maximum: 28
+TaxCertificatePart:
+  type: string
+  enum: [A, B, C]
+  description: >-
+    The part of the certificate (UX-D-014; D-81 (4)): A and B for Form 16 (tax years to 2025-26);
+    A, B and C for Form 130 (from 2026-27, Income-tax Rules 2026 rule 215). Provisional until the CA
+    confirms (BR-TAX-002).
+TaxCertificate:
+  type: object
+  description: >-
+    An issued part of an employee's tax certificate for a tax year: the signed PDF from the income-tax
+    portal that payroll attached; the latest of a part is in force. Never a draft.
+  required: [id, taxYear, form, part, file, issuedAt]
+  properties:
+    id:
+      type: string
+      format: uuid
+    taxYear:
+      type: integer
+      description: The year the tax year starts in (2025 for April 2025 to March 2026).
+    form:
+      type: string
+      enum: [form16, form130]
+      description: Form 16 to 2025-26; Form 130 from 2026-27.
+    part:
+      $ref: "#/TaxCertificatePart"
+    file:
+      $ref: "./files.yaml#/FileInfo"
+    issuedAt:
+      type: string
+      format: date-time
+TaxCertificateList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      description: The caller's issued parts in force, newest tax year first, then by part.
+      items:
+        $ref: "#/TaxCertificate"
+PayrollTaxCertificateRow:
+  type: object
+  required: [employee, certificates]
+  properties:
+    employee:
+      $ref: "#/RunPeople"
+    certificates:
+      type: array
+      description: The employee's issued parts in force for the year, by part.
+      items:
+        $ref: "#/TaxCertificate"
+PayrollTaxCertificateList:
+  type: object
+  required: [taxYear, form, parts, data]
+  properties:
+    taxYear:
+      type: integer
+    form:
+      type: string
+      enum: [form16, form130]
+    parts:
+      type: array
+      description: The parts the year's form has.
+      items:
+        $ref: "#/TaxCertificatePart"
+    data:
+      type: array
+      description: Everyone with a line in an approved or paid run of the tax year, by employee code.
+      items:
+        $ref: "#/PayrollTaxCertificateRow"
+TaxCertificateIssue:
+  type: object
+  additionalProperties: false
+  required: [employeeId, taxYear, part, fileId]
+  properties:
+    employeeId:
+      type: string
+      format: uuid
+    taxYear:
+      type: integer
+      minimum: 2000
+      maximum: 2100
+    part:
+      $ref: "#/TaxCertificatePart"
+    fileId:
+      type: string
+      format: uuid
+      description: A ready file of purpose tax_certificate the caller uploaded (a PDF).
+VpfStatus:
+  type: string
+  enum: [pending, approved, rejected, cancelled]
+  description: A voluntary PF request's state (UX-D-021; D-78 (4)).
+VpfElection:
+  type: object
+  additionalProperties: false
+  required: [id, percent, status, requestedAt, decidedAt, decisionReason, startPeriod]
+  description: >-
+    A voluntary PF request: a percentage of basic plus DA (the wages-class earnings, uncapped), 0 to turn
+    it off. An approval starts with the company's month it is made in (startPeriod); provisional (D-78 (4)).
+  properties:
+    id: { type: string, format: uuid }
+    percent: { type: integer, minimum: 0, maximum: 100 }
+    status: { $ref: "#/VpfStatus" }
+    requestedAt: { type: string, format: date-time }
+    decidedAt: { type: [string, "null"], format: date-time }
+    decisionReason: { type: [string, "null"], description: Payroll's reason for a rejection. }
+    startPeriod:
+      type: [string, "null"]
+      pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+      description: The first month an approved request is deducted (YYYY-MM).
+PfOption:
+  type: string
+  enum: [none, employee, joint]
+  description: >-
+    The employee's PF on wages above the ceiling, as payroll records it (Z-21c): none (PF on the
+    ceiling's wages), employee (the employee alone on the full wages) or joint (both shares).
+MyVpf:
+  type: object
+  additionalProperties: false
+  required: [percent, since, taxYear, changedThisYear, pending, wagesMonthly, pfMember, pfOption, history]
+  properties:
+    percent: { type: integer, minimum: 0, maximum: 100, description: The percentage in force this month; 0 when off. }
+    since:
+      type: [string, "null"]
+      pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+      description: The month the percentage in force started (YYYY-MM); null when never set.
+    taxYear: { type: integer, description: "The current tax year (April to March), named by its first year." }
+    changedThisYear: { type: boolean, description: An approval already starts in this tax year; the next change waits for April (D-78 (4)). }
+    pending: { oneOf: [{ $ref: "#/VpfElection" }, { type: "null" }] }
+    wagesMonthly:
+      oneOf: [{ $ref: "#/Rupees" }, { type: "null" }]
+      description: The monthly basic plus DA (wages-class earnings) of the salary in force; null without a salary.
+    pfMember: { type: boolean, description: PF is deducted from the employee's salary; VPF needs it. }
+    pfOption: { $ref: "#/PfOption" }
+    history:
+      type: array
+      items: { $ref: "#/VpfElection" }
+      description: The employee's requests, newest first.
+VpfRequest:
+  type: object
+  additionalProperties: false
+  required: [percent]
+  properties:
+    percent: { type: integer, minimum: 0, maximum: 100 }
+PayrollVpfElection:
+  type: object
+  additionalProperties: false
+  required: [employee, election, current]
+  properties:
+    employee: { $ref: "#/RunPeople" }
+    election: { $ref: "#/VpfElection" }
+    current: { type: integer, minimum: 0, maximum: 100, description: The employee's percentage in force now. }
+PayrollVpfList:
+  type: object
+  additionalProperties: false
+  required: [data]
+  properties:
+    data:
+      type: array
+      items: { $ref: "#/PayrollVpfElection" }
+      description: Pending requests, oldest first, then the 50 latest decisions.

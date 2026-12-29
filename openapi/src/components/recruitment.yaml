@@ -1,0 +1,102 @@
+# Job openings (UX-B-026; owner decision D-80 (5)): openings only, never candidates or applicants.
+JobOpeningStatus:
+  type: string
+  enum: [open, closed]
+JobOpening:
+  type: object
+  required: [id, title, department, branch, designation, positions, status, targetDate, createdAt, closedAt, version]
+  properties:
+    id:
+      type: string
+      format: uuid
+    title:
+      type: string
+    department:
+      $ref: "./common.yaml#/schemas/Ref"
+    branch:
+      $ref: "./common.yaml#/schemas/Ref"
+    designation:
+      oneOf:
+        - $ref: "./common.yaml#/schemas/Ref"
+        - type: "null"
+    positions:
+      type: integer
+      minimum: 1
+      maximum: 999
+    status:
+      $ref: "#/JobOpeningStatus"
+    targetDate:
+      type: [string, "null"]
+      format: date
+      description: When the company would like the positions filled.
+    createdAt:
+      type: string
+      format: date-time
+    closedAt:
+      type: [string, "null"]
+      format: date-time
+    version:
+      $ref: "./common.yaml#/schemas/Version"
+JobOpeningList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/JobOpening"
+JobOpeningCreate:
+  type: object
+  additionalProperties: false
+  required: [title, departmentId, branchId, positions]
+  properties:
+    title:
+      type: string
+      minLength: 1
+      maxLength: 120
+      description: Trimmed; 422 `/title` when empty.
+    departmentId:
+      type: string
+      format: uuid
+    branchId:
+      type: string
+      format: uuid
+      description: A branch the caller's recruitment.manage grant covers (422 `/branchId` otherwise).
+    designationId:
+      type: [string, "null"]
+      format: uuid
+    positions:
+      type: integer
+      minimum: 1
+      maximum: 999
+    targetDate:
+      type: [string, "null"]
+      format: date
+JobOpeningUpdate:
+  type: object
+  additionalProperties: false
+  description: The whole opening, replacing it; status closed closes it and open opens it again.
+  required: [title, departmentId, branchId, designationId, positions, targetDate, status]
+  properties:
+    title:
+      type: string
+      minLength: 1
+      maxLength: 120
+    departmentId:
+      type: string
+      format: uuid
+    branchId:
+      type: string
+      format: uuid
+    designationId:
+      type: [string, "null"]
+      format: uuid
+    positions:
+      type: integer
+      minimum: 1
+      maximum: 999
+    targetDate:
+      type: [string, "null"]
+      format: date
+    status:
+      $ref: "#/JobOpeningStatus"

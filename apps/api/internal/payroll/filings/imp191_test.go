@@ -104,7 +104,7 @@ func TestESIUpload(t *testing.T) {
 }
 
 // P1: the statement's due date follows the settings: monthly, quarterly, or by the month's tax
-// (quarterly where it is at or below the threshold, Rs 5,000 by default).
+// (quarterly where it is at or below the threshold, ₹5,000 by default).
 func TestPTRegisterDueDate(t *testing.T) {
 	due := func(period string, st PTStatement) string {
 		t.Helper()
@@ -112,7 +112,7 @@ func TestPTRegisterDueDate(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		s := string(f.Content)
+		s := string(plain(f.Content))
 		i := strings.Index(s, "Statement due by,")
 		if i < 0 {
 			t.Fatalf("no due date:\n%s", s)
@@ -120,9 +120,9 @@ func TestPTRegisterDueDate(t *testing.T) {
 		return s[i+len("Statement due by,") : i+len("Statement due by,")+10]
 	}
 	byAmount := PTStatement{Frequency: PTByAmount, QuarterlyAtOrBelow: rs(5000)}
-	// November's tax is Rs 400: quarterly, 20 days after December.
+	// November's tax is ₹400: quarterly, 20 days after December.
 	if got := due("2026-11-01", byAmount); got != "20/01/2027" {
-		t.Errorf("by amount, Rs 400: %s", got)
+		t.Errorf("by amount, ₹400: %s", got)
 	}
 	if got := due("2026-11-01", PTStatement{Frequency: PTByAmount, QuarterlyAtOrBelow: rs(100)}); got != "20/12/2026" {
 		t.Errorf("by amount above the threshold: %s", got)
@@ -157,8 +157,8 @@ func TestForm130ProfessionalTaxAndSections(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := Form130PDF(in, c, day("2027-04-10"))
-	s := string(f.Content)
-	for _, want := range []string{"Less: professional tax paid", "section 123", "Rs 2,500.00"} {
+	s := string(plain(f.Content))
+	for _, want := range []string{"Less: professional tax paid", "section 123", "₹2,500.00"} {
 		if !strings.Contains(s, want) {
 			t.Fatalf("old-regime draft lacks %q", want)
 		}

@@ -122,7 +122,8 @@ describe("HR", () => {
     await user.clear(within(card).getByLabelText(/Last reminder/));
     await user.type(within(card).getByLabelText(/Last reminder/), "2");
     await user.click(within(card).getByRole("button", { name: "Save the days" }));
-    expect(await within(card).findByText("The days are saved.")).toBeTruthy();
+    // The outcome is a toast (D-68): its title names it, the sentence says what happened.
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toContain("The days are saved.");
     expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ acknowledgementDefault: true, acknowledgementDays: 10, reminderFirstDays: 7, reminderLastDays: 2 });
   });
 });

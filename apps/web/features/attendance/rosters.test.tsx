@@ -64,7 +64,7 @@ describe("Rosters", () => {
     await user.clear(within(dialog).getByLabelText("Starts on (a Monday)"));
     await user.type(within(dialog).getByLabelText("Starts on (a Monday)"), "2027-01-04");
     await user.click(within(dialog).getByRole("button", { name: "Set roster" }));
-    expect(await screen.findByRole("status")).toHaveProperty("textContent", "Roster set. The roster starts in 13 days, with less than 21 days' notice.");
+    expect((await screen.findByRole("status", { name: "Roster set" })).textContent).toContain("Roster set. The roster starts in 13 days, with less than 21 days' notice.");
     expect(calls.filter((c) => c.method === "POST").at(-1)?.body).toEqual({
       startsOn: "2027-01-04",
       weeks: [

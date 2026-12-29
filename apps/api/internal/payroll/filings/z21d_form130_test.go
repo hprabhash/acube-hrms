@@ -29,7 +29,7 @@ func TestForm130PeriodAddressAndOrder(t *testing.T) {
 	if c.SalaryIncome != rs(1087500) || c.HomeLoanAllowed != rs(200000) || c.GrossTotal != rs(907500) || c.Tax.Taxable != rs(835900) {
 		t.Fatalf("subtotals: salaries %s, home loan %s, gross total %s, total %s", c.SalaryIncome, c.HomeLoanAllowed, c.GrossTotal, c.Tax.Taxable)
 	}
-	s := string(Form130PDF(in, c, time.Date(2027, 4, 10, 0, 0, 0, 0, time.UTC)).Content)
+	s := string(plain(Form130PDF(in, c, time.Date(2027, 4, 10, 0, 0, 0, 0, time.UTC)).Content))
 	for _, want := range []string{"Period of employment", "15 Jun 2026 to 31 Mar 2027", "Address of the employee", "12 Lake Road, Bengaluru 560001"} {
 		if !strings.Contains(s, want) {
 			t.Fatalf("the draft lacks %q", want)

@@ -2,6 +2,7 @@
 // Platform audit log (15-06-c1; IMP-130): actions taken by platform administrators, newest first,
 // with the admin, the action in words and the company (its record's name). Platform events never
 // name a company's users. The contract has no filter parameters yet, so there are no filters.
+import { fullLoad } from "@/lib/full-load";
 import { useCallback, useState } from "react";
 import { buttonClass, Busy, cardClass, EmptyState, ErrorState, LoadingRows, PageHeader, PageMain } from "@/components/app/kit";
 import { cn } from "@/lib/utils";
@@ -66,7 +67,7 @@ export function PlatformAuditPage() {
     const r = await listAudit(api, state.data.next);
     setLoadingMore(false);
     if (r.kind === "ok") set({ events: [...state.data.events, ...r.data.events], next: r.data.next });
-    else if (r.kind === "signed_out") window.location.assign("/platform/sign-in");
+    else if (r.kind === "signed_out") fullLoad("/platform/sign-in");
     else setMoreFailed(true);
   }
   return (

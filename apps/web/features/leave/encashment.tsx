@@ -7,8 +7,10 @@
 // rejects. The API enforces every rule; these screens explain them.
 import { useState } from "react";
 import type { ApiClient, Schemas } from "@acube/api-client";
+import { Check, Send, X } from "lucide-react";
 import { Busy, ErrorState, FormDialog, LoadingRows, SelectField, StatusPill, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { call, failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
@@ -62,7 +64,8 @@ export function MyEncashment({ api }: { api: ApiClient }) {
   const [days, setDays] = useState("");
   const [busy, setBusy] = useState(false);
   const [cancelling, setCancelling] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  // Outcomes are toasts (D-68); a refused ask stays inline beside the form. A request just made can
+  // be cancelled from its toast (the same cancel as the row's button, while it is pending).
   const [problem, setProblem] = useState<string | null>(null);
 
   // No card while loading, or for someone without an employee record (the Leave page says why).
@@ -75,7 +78,6 @@ export function MyEncashment({ api }: { api: ApiClient }) {
 
   async function ask() {
     if (!chosen) return;
-    setMessage(null);
     setProblem(null);
     setBusy(true);
     const r = await askEncashment(api, { leaveTypeId: chosen.leaveType.id, days: days.trim() });
@@ -83,19 +85,23 @@ export function MyEncashment({ api }: { api: ApiClient }) {
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") return setProblem(encashProblem(r));
     setDays("");
-    setMessage(`You asked to encash ${daysWord(r.data.days)} of ${r.data.leaveType.name}. HR will decide.`);
+    const asked = r.data;
+    toasts.success({
+      title: "Encashment requested",
+      description: `You asked to encash ${daysWord(asked.days)} of ${asked.leaveType.name}. HR will decide.`,
+      actions: [{ label: "Cancel request", onClick: () => void cancel(asked) }],
+    });
     reload();
   }
 
   async function cancel(x: LeaveEncashment) {
-    setMessage(null);
     setProblem(null);
     setCancelling(x.id);
     const r = await cancelEncashment(api, x.id);
     setCancelling(null);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind !== "ok") setProblem(encashProblem(r));
-    else setMessage("Your request is cancelled.");
+    if (r.kind !== "ok") toasts.error({ title: "Couldn't cancel the request", description: encashProblem(r) });
+    else toasts.success({ title: "Request cancelled", description: "Your request is cancelled." });
     reload();
   }
 
@@ -110,16 +116,6 @@ export function MyEncashment({ api }: { api: ApiClient }) {
           monthly salary; the days then leave your balance. These rules are provisional.
         </p>
       </div>
-      {message && (
-        <p role="status" className="text-[13px] text-ac-success">
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="text-[13px] text-ac-danger">
-          {problem}
-        </p>
-      )}
       {s.open && s.options.length > 0 && (
         <ScrollRegion label="Leave you may encash">
           <table className="w-full text-[13px]">
@@ -170,10 +166,16 @@ export function MyEncashment({ api }: { api: ApiClient }) {
             required
           />
           <button type="submit" className={primaryClass} disabled={busy || days.trim() === ""}>
-            <Busy busy={busy} label="Asking…">
+            <Busy busy={busy} label="Asking…" icon={Send}>
               Ask to encash
             </Busy>
           </button>
+          {/* The refusal sits beside the button just pressed (UX-F-047). */}
+          {problem && (
+            <p role="alert" className="basis-full text-[13px] text-ac-error">
+              {problem}
+            </p>
+          )}
         </form>
       )}
       {s.data.length > 0 && (
@@ -192,7 +194,9 @@ export function MyEncashment({ api }: { api: ApiClient }) {
                   aria-label={`Cancel the request for ${daysWord(x.days)} of ${x.leaveType.name}`}
                   onClick={() => void cancel(x)}
                 >
-                  Cancel
+                  <Busy busy={cancelling === x.id} label="Cancelling…">
+                    Cancel
+                  </Busy>
                 </button>
               )}
             </li>
@@ -209,13 +213,9 @@ export function EncashmentRequests({ api }: { api: ApiClient }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<LeaveEncashment | null>(null);
   const [comment, setComment] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [dialogProblem, setDialogProblem] = useState<string | null>(null);
 
   async function decide(x: LeaveEncashment, decision: "approve" | "reject") {
-    setMessage(null);
-    setProblem(null);
     setBusy(x.id);
     const body: Schemas["LeaveEncashmentDecision"] = decision === "reject" && comment.trim() ? { decision, comment: comment.trim() } : { decision };
     const r = await decideEncashment(api, x.id, body);
@@ -223,12 +223,17 @@ export function EncashmentRequests({ api }: { api: ApiClient }) {
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") {
       if (decision === "reject") return setDialogProblem(encashProblem(r));
-      setProblem(encashProblem(r));
+      toasts.error({ title: "Couldn't approve the request", description: encashProblem(r) });
       return reload();
     }
     setRejecting(null);
     setComment("");
-    setMessage(decision === "approve" ? "Approved. Payroll pays it with the next monthly run." : "Rejected. The days stay in the balance.");
+    // The outcome is a toast (D-68); no Undo: a decision reaches the employee and payroll.
+    toasts.success(
+      decision === "approve"
+        ? { title: "Encashment approved", description: "Approved. Payroll pays it with the next monthly run." }
+        : { title: "Encashment rejected", description: "Rejected. The days stay in the balance." },
+    );
     reload();
   }
 
@@ -244,16 +249,6 @@ export function EncashmentRequests({ api }: { api: ApiClient }) {
           with the next monthly run at the leave policy&apos;s encashment rate. Provisional until the CA confirms.
         </p>
       </div>
-      {message && (
-        <p role="status" className="text-[13px] text-ac-success">
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="text-[13px] text-ac-danger">
-          {problem}
-        </p>
-      )}
       {state.kind === "loading" ? (
         <LoadingRows rows={3} label="Loading encashment requests" />
       ) : state.kind !== "ok" ? (
@@ -296,7 +291,9 @@ export function EncashmentRequests({ api }: { api: ApiClient }) {
                           aria-label={`Approve ${label(x)}`}
                           onClick={() => void decide(x, "approve")}
                         >
-                          Approve
+                          <Busy busy={busy === x.id} label="Approving…" icon={Check}>
+                            Approve
+                          </Busy>
                         </button>
                         <button
                           type="button"
@@ -309,6 +306,7 @@ export function EncashmentRequests({ api }: { api: ApiClient }) {
                             setRejecting(x);
                           }}
                         >
+                          <X aria-hidden="true" className="size-4" />
                           Reject
                         </button>
                       </span>

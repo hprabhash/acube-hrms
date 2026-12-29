@@ -22,7 +22,7 @@ func TestForm130DepositsAndReceipts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := string(Form130PDF(in, c, time.Date(2027, 4, 10, 0, 0, 0, 0, time.UTC)).Content)
+	s := string(plain(Form130PDF(in, c, time.Date(2027, 4, 10, 0, 0, 0, 0, time.UTC)).Content))
 	order := []string{"salary paid and tax deducted, by quarter", "Form 138 receipt number", "QQ1234567", "Not recorded", "TDS deposited",
 		"April 2026", "challan 00031, BSR code 0510308, 7 May 2026", "May 2026", "challan 00012, BSR code 0510308, 6 Jun 2026",
 		"June 2026", "Not recorded", "computation of income and tax"}
@@ -36,7 +36,7 @@ func TestForm130DepositsAndReceipts(t *testing.T) {
 	}
 	// Without records, the draft says the deposits are not recorded.
 	in.Deposits, in.Receipts = nil, [4]string{}
-	s = string(Form130PDF(in, c, time.Date(2027, 4, 10, 0, 0, 0, 0, time.UTC)).Content)
+	s = string(plain(Form130PDF(in, c, time.Date(2027, 4, 10, 0, 0, 0, 0, time.UTC)).Content))
 	if !strings.Contains(s, "No TDS deposit is recorded in the filing tracker") {
 		t.Fatal("the draft does not say no deposit is recorded")
 	}

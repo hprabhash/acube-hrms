@@ -48,6 +48,14 @@ describe("Education and previous employment (HR-016)", () => {
     expect(experienceLabel(137)).toBe("11 years 5 months");
   });
 
+  it("doesn't say only HR changes these to someone who can change their own (IMP-425)", async () => {
+    const { api } = educationApi({ canEdit: true });
+    render(<EducationPanel api={api} scope={{ kind: "me" }} />);
+    expect(await screen.findByRole("button", { name: "Add qualification" })).toBeTruthy();
+    expect(screen.queryByText(/Only HR changes these/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ask HR to change" })).toBeNull();
+  });
+
   it("shows one's own, read-only, and asks HR to change it", async () => {
     const { api, calls } = educationApi({ canEdit: false }, (c) => (c.method === "POST" && c.url === "/me/tickets" ? [201, { id: "t1", number: "HD-0042" }] : undefined));
     const { container } = render(<EducationPanel api={api} scope={{ kind: "me" }} />);
@@ -70,7 +78,7 @@ describe("Education and previous employment (HR-016)", () => {
       subject: "Profile change: Education or previous employment",
       details: "Please change my education or previous employment on my employee record.",
     });
-    expect((await screen.findByRole("status")).textContent).toBe("Request sent. HR will pick it up in the help desk as HD-0042.");
+    expect((await screen.findByRole("status", { name: "Request sent to HR" })).textContent).toContain("Request sent. HR will pick it up in the help desk as HD-0042.");
   });
 
   it("lets HR add a qualification, checking the year", async () => {
@@ -92,7 +100,7 @@ describe("Education and previous employment (HR-016)", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Add qualification" }));
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ qualification: "M.Tech.", institution: "IIT Madras", place: null, yearCompleted: 2017 });
     expect(calls.find((c) => c.method === "POST")?.headers.get("Idempotency-Key")).toBeTruthy();
-    expect((await screen.findByRole("status")).textContent).toBe("M.Tech. added.");
+    expect((await screen.findByRole("status", { name: "Qualification added" })).textContent).toContain("M.Tech. added.");
   });
 
   it("lets HR change a previous employment with the version read, and remove one", async () => {
@@ -113,7 +121,7 @@ describe("Education and previous employment (HR-016)", () => {
     expect(put.url).toBe("/employees/e1/education/previous-employment/j1");
     expect(put.headers.get("If-Match")).toBe('"1"');
     expect(put.body).toMatchObject({ designation: "Software Engineer", employer: "Zentrix Systems", startedOn: "2015-06-01", endedOn: "2021-07-15", reasonForLeaving: "Career growth" });
-    expect((await screen.findByRole("status")).textContent).toBe("Software Engineer at Zentrix Systems saved.");
+    expect((await screen.findByRole("status", { name: "Employment saved" })).textContent).toContain("Software Engineer at Zentrix Systems saved.");
 
     await userEvent.click(screen.getByRole("button", { name: "Remove Software Engineer at Zentrix Systems" }));
     expect(calls.find((c) => c.method === "DELETE")?.url).toBe("/employees/e1/education/previous-employment/j1");

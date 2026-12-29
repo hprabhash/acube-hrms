@@ -1,0 +1,259 @@
+# Voluntary provident fund (UX-D-021; owner decision D-78 (4), 2026-12-27): the employee asks for a
+# percentage of their basic plus DA (0 to 100), payroll approves it and the next run deducts it,
+# changed once a tax year. Provisional, for the CA to confirm; no compliance is claimed.
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  electionId: &electionId
+    name: electionId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+
+_own: &own
+  permission: self
+  scopes: [own]
+  resourceCheck: Only the caller's own requests.
+_read: &read
+  permission: payroll.salary.view
+  scopes: [all]
+  resourceCheck: All-branch grants only. payroll.salary.manage and payroll.runs.manage also read.
+_decide: &decide
+  permission: payroll.salary.manage
+  scopes: [all]
+  resourceCheck: All-branch grants only. Never the caller's own request (403).
+
+_election: &election
+  id: 00000000-0000-7000-8000-0000000002f3
+  percent: 10
+  status: approved
+  requestedAt: "2026-12-02T05:30:00Z"
+  decidedAt: "2026-12-03T05:30:00Z"
+  decisionReason: null
+  startPeriod: "2026-12"
+_pending: &pending
+  <<: *election
+  status: pending
+  decidedAt: null
+  startPeriod: null
+_payrollElection: &payrollElection
+  employee: { id: 00000000-0000-7000-8000-0000000000a5, code: ATS-000001, name: Asha A }
+  election: *pending
+  current: 0
+
+me-vpf:
+  get:
+    operationId: getMyVpf
+    tags: [Payroll]
+    summary: My voluntary PF
+    description: >-
+      The percentage in force, a request waiting for payroll, whether this tax year's change is used,
+      the monthly basic plus DA it is worked on, the PF option payroll recorded, and the caller's
+      requests. Needs an employee record (409 no_employee_record).
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The caller's voluntary PF.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/MyVpf"
+            example:
+              percent: 10
+              since: "2026-12"
+              taxYear: 2026
+              changedThisYear: true
+              pending: null
+              wagesMonthly: "50000.00"
+              pfMember: true
+              pfOption: none
+              history: [*election]
+      "409": *r409
+  post:
+    operationId: requestMyVpf
+    tags: [Payroll]
+    summary: Ask for a voluntary PF percentage
+    description: >-
+      Asks payroll for a percentage of basic plus DA, 0 to turn it off; 422 /percent when it is the
+      percentage in force. One request at a time (409 vpf_pending); once an approval starts in this
+      tax year, the next waits for April (409 changed_this_year); PF must be deducted from the
+      caller's salary (409 not_pf_member).
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: vpf.requested
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/VpfRequest"
+          example: { percent: 10 }
+    responses:
+      <<: *self
+      "201":
+        description: Requested.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/VpfElection"
+            example: *pending
+      "409": *r409
+      "422": *r422
+
+me-vpf-cancel:
+  parameters:
+    - *electionId
+  post:
+    operationId: cancelMyVpf
+    tags: [Payroll]
+    summary: Cancel my voluntary PF request
+    description: Withdraws a request payroll has not decided (409 not_pending). Someone else's is 404.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: vpf.cancelled
+    responses:
+      <<: *self
+      "200":
+        description: Cancelled.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/VpfElection"
+            example: { <<: *pending, status: cancelled, decidedAt: "2026-12-03T05:30:00Z" }
+      "404": *r404
+      "409": *r409
+
+payroll-vpf:
+  get:
+    operationId: listPayrollVpf
+    tags: [Payroll]
+    summary: Voluntary PF requests
+    description: Requests waiting for a decision, oldest first, then the latest decisions, with each person's percentage in force.
+    x-acube-authorization: *read
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The requests.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollVpfList"
+            example: { data: [*payrollElection] }
+
+payroll-vpf-approve:
+  parameters:
+    - *electionId
+  post:
+    operationId: approvePayrollVpf
+    tags: [Payroll]
+    summary: Approve a voluntary PF request
+    description: >-
+      It starts with this month (the company's today): the regular run not yet approved deducts it.
+      Only a pending request (409 not_pending); one approval a tax year (409 changed_this_year).
+      The employee is told.
+    security: *unsafe
+    x-acube-authorization: *decide
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: vpf.approved
+    responses:
+      <<: *guarded
+      "200":
+        description: Approved.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollVpfElection"
+            example: { <<: *payrollElection, election: *election, current: 10 }
+      "404": *r404
+      "409": *r409
+
+payroll-vpf-reject:
+  parameters:
+    - *electionId
+  post:
+    operationId: rejectPayrollVpf
+    tags: [Payroll]
+    summary: Reject a voluntary PF request
+    description: With a reason the employee sees. Only a pending request (409 not_pending). The employee is told.
+    security: *unsafe
+    x-acube-authorization: *decide
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: vpf.rejected
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/LoanReason"
+          example: { reason: "Please speak to payroll about the percentage first" }
+    responses:
+      <<: *guarded
+      "200":
+        description: Rejected.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollVpfElection"
+            example: { <<: *payrollElection, election: { <<: *pending, status: rejected, decidedAt: "2026-12-03T05:30:00Z", decisionReason: "Please speak to payroll about the percentage first" } }
+      "404": *r404
+      "409": *r409
+      "422": *r422

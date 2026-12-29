@@ -248,7 +248,10 @@ describe("SavedReportView", () => {
     ).toBeTruthy();
     await userEvent.click(within(dialog).getByRole("button", { name: "Schedule" }));
     expect(within(dialog).getByText("Choose at least one person.")).toBeTruthy();
-    await userEvent.selectOptions(within(dialog).getByLabelText(/^How often/), "weekly");
+    // UX-E-422: the cadence is a chip radio group.
+    const often = within(dialog).getByRole("radiogroup", { name: "How often" });
+    expect(within(often).getByRole("radio", { name: "Monthly" }).getAttribute("aria-checked")).toBe("true");
+    await userEvent.click(within(often).getByRole("radio", { name: "Weekly" }));
     await userEvent.selectOptions(within(dialog).getByLabelText(/^Send on/), "5");
     await userEvent.click(await within(dialog).findByLabelText("Ravi Kumar"));
     await userEvent.click(within(dialog).getByRole("button", { name: "Schedule" }));

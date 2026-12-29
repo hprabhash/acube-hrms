@@ -93,7 +93,7 @@ describe("the reports page", () => {
     expect(await screen.findByRole("table", { name: "Access by account" })).toBeTruthy();
     expect(screen.queryByLabelText("From")).toBeNull();
     expect(screen.getByText(/no period or filters/)).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: /export/i }));
+    await userEvent.click(screen.getByRole("button", { name: "Export CSV" }));
     const sent = calls.find((a) => a.url === "/reports/exports")?.body as { report?: string; from?: string; to?: string } | undefined;
     expect(sent).toEqual({ report: "access_review", to: "2026-12-23" });
   });

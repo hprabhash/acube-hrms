@@ -4,10 +4,14 @@
 // statutory deductions and the default tax regime, then the salary components. The values are
 // provisional defaults until the owner's CA confirms them (owner decisions 2026-12-16 items 7, 8,
 // F3; BR-PAY-002, BR-PAY-003); the payroll area's source and an org admin's lock (IMP-152) show
-// here, then the CTC band of each grade (Z-41b; pay data, so payroll settings managers only). Not
-// drawn, because they are not built: statutory registrations and payslip templates.
-import { useEffect, useId, useState, type ReactNode } from "react";
-import { Lock, Plus } from "lucide-react";
+// here, then the CTC band of each grade (Z-41b; pay data, so payroll settings managers only). The
+// statutory registrations come first, read-only from the company's legal details (D-77, UX-D-028);
+// they are changed in organisation settings. The payslip template has its own page (UX-D-027,
+// /payroll/settings/payslip-template), linked from the header like loans and reimbursements.
+import { useId, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { Lock, Plus, Save, Search } from "lucide-react";
+import { RadioGroup } from "@/components/app/radio-group";
 import type { ApiClient } from "@acube/api-client";
 import {
   Busy,
@@ -15,16 +19,19 @@ import {
   cardClass,
   ErrorState,
   FormDialog,
+  inputClass,
   LoadingRows,
   primaryClass,
   SelectField,
   TextField,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
+import { getLegalDetails, type LegalDetails } from "@/features/organization/legal-details-client";
 import { lockLine } from "@/features/policy-settings/policy-settings-logic";
 import { useDated } from "@/features/policy-settings/apply-from";
 import { cutoffWords, cycleErrors, payDateWords, templateLine, type CycleField } from "./pay-cycle-logic";
@@ -43,6 +50,7 @@ import {
   type PayrollSettingsData,
   type SalaryComponent,
 } from "./payroll-client";
+import { plainSource } from "@/lib/plain-source";
 
 const PT = [
   ["", "None"],
@@ -129,10 +137,60 @@ function Check({ label, checked, onChange, hint }: { label: string; checked: boo
 export function PayrollSettings({ api, canManage, today }: { api: ApiClient; canManage: boolean; today?: string }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      {canManage && <Registrations api={api} />}
       {canManage && <SettingsForm api={api} today={today} />}
       <Components api={api} canManage={canManage} />
       {canManage && <GradeBands api={api} />}
     </div>
+  );
+}
+
+/** The registrations payslips, challans and returns print, in the design's order. */
+const REGISTRATIONS: [keyof LegalDetails, string][] = [
+  ["epfEstablishmentCode", "EPF establishment code"],
+  ["esiEmployerCode", "ESI employer code"],
+  ["ptRegistration", "Professional tax registration"],
+  ["lwfRegistration", "Labour Welfare Fund registration"],
+  ["shopsActRegistration", "Shops and establishments registration"],
+  ["pan", "PAN"],
+  ["tan", "TAN"],
+  ["gstin", "GSTIN"],
+];
+
+/** Statutory registrations (D-77, UX-D-028): read-only here; an organisation administrator changes them. */
+function Registrations({ api }: { api: ApiClient }) {
+  const [state, reload] = useLoad(() => getLegalDetails(api), [api]);
+  return (
+    <Section title="Statutory registrations" description="The company's registration numbers, printed on payslips, challans and returns. Branch registrations are kept with each branch.">
+      {state.kind === "loading" ? (
+        <LoadingRows rows={2} label="Loading the registrations" />
+      ) : state.kind !== "ok" ? (
+        <ErrorState message={failMessage(state)} onRetry={reload} />
+      ) : (
+        <>
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-[13px] max-sm:grid-cols-1 lg:grid-cols-4">
+            {REGISTRATIONS.map(([key, label]) => {
+              const value = state.data[key] as string | null;
+              return (
+                <div key={key} className="grid min-w-0 gap-0.5">
+                  <dt className="text-[12px] text-ac-muted">{label}</dt>
+                  <dd className={cn("break-all", value ? "font-mono text-[12px] text-ac-fg" : "text-ac-muted")}>{value || "Not set"}</dd>
+                </div>
+              );
+            })}
+          </dl>
+          {state.data.canChange ? (
+            <p className="text-[13px]">
+              <Link href="/admin/settings/organisation" className="font-medium text-ac-link underline-offset-2 hover:underline">
+                Change in organisation settings
+              </Link>
+            </p>
+          ) : (
+            <p className="text-[12px] text-ac-muted">An organisation administrator changes them in organisation settings.</p>
+          )}
+        </>
+      )}
+    </Section>
   );
 }
 
@@ -161,20 +219,22 @@ function SettingsForm({ api, today }: { api: ApiClient; today?: string }) {
   const dated = useDated(areaSetting, today, !areaSetting?.lock);
   const [fromError, setFromError] = useState<string | undefined>(undefined);
   const [form, setForm] = useState<Form | null>(null);
-  const [saved, setSaved] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [errors, setErrors] = useState<Partial<Record<CycleField, string>>>({});
   const [gErrors, setGErrors] = useState<{ reason?: string; interest?: string }>({});
 
-  useEffect(() => {
+  // Each load that arrives seeds the form; compared while rendering, not in an effect.
+  const [seeded, setSeeded] = useState<typeof state | null>(null);
+  if (seeded !== state) {
+    setSeeded(state);
     if (state.kind === "ok") {
       const { updatedAt: _u, gratuityPeakHeadcount: _p, ...rest } = state.data;
       void _u;
       void _p;
       setForm(rest);
     }
-  }, [state]);
+  }
 
   if (state.kind === "loading" || (state.kind === "ok" && !form)) return <LoadingRows rows={3} label="Loading payroll settings" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
@@ -186,7 +246,6 @@ function SettingsForm({ api, today }: { api: ApiClient; today?: string }) {
 
   async function save() {
     setProblem(null);
-    setSaved(null);
     const e = cycleErrors(f);
     setErrors(e);
     const g: typeof gErrors = {};
@@ -207,7 +266,10 @@ function SettingsForm({ api, today }: { api: ApiClient; today?: string }) {
       const later = dated.savedWords("Payroll settings");
       dated.reset();
       if (later) reload();
-      return setSaved(later ?? "Settings saved. They apply from the next computed run; a month already approved keeps the values it used.");
+      return void toasts.success({
+        title: "Settings saved",
+        description: later ?? "Settings saved. They apply from the next computed run; a month already approved keeps the values it used.",
+      });
     }
     if (r.kind === "invalid") {
       const fe: Partial<Record<CycleField, string>> = {};
@@ -249,10 +311,10 @@ function SettingsForm({ api, today }: { api: ApiClient; today?: string }) {
     >
       {state.data.updatedAt === null && (
         <p className="rounded-lg border border-ac-warning/40 bg-ac-warning-soft px-3 py-2 text-[13px] text-ac-fg">
-          These are provisional defaults; nothing is saved yet. Statutory values stay provisional until the owner approves them.
+          These are provisional defaults; nothing is saved yet. Statutory values stay provisional until your payroll adviser confirms them.
         </p>
       )}
-      {setting && <p className="text-[12px] text-ac-muted">Source: {setting.source}.</p>}
+      {setting && <p className="text-[12px] text-ac-muted">Source: {plainSource(setting.source)}.</p>}
       {locked && setting?.lock && (
         <p role="note" className="flex items-start gap-2 rounded-lg border border-ac-border bg-ac-surface-2 px-4 py-3 text-[13px] text-ac-fg">
           <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
@@ -417,16 +479,11 @@ function SettingsForm({ api, today }: { api: ApiClient; today?: string }) {
         </Section>
       </fieldset>
       {problem && <ErrorState message={problem} />}
-      {saved && (
-        <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
-          {saved}
-        </p>
-      )}
       {!locked && dated.control({ disabled: busy, error: fromError })}
       {!locked && (
         <div className="flex justify-end">
           <button type="submit" className={primaryClass} disabled={busy}>
-            <Busy busy={busy} label="Saving…">
+            <Busy busy={busy} label="Saving the settings" icon={Save}>
               Save settings
             </Busy>
           </button>
@@ -437,9 +494,24 @@ function SettingsForm({ api, today }: { api: ApiClient; today?: string }) {
 }
 const WAGE_WORDS: Record<SalaryComponent["wageClass"], string> = { wages: "Counts", excluded: "Excluded", none: "—" };
 
+const KIND_SEGMENTS = [
+  ["all", "All"],
+  ["earning", "Earnings"],
+  ["deduction", "Deductions"],
+] as const;
+
 function Components({ api, canManage }: { api: ApiClient; canManage: boolean }) {
   const [state, reload] = useLoad(() => components(api), [api]);
   const [editing, setEditing] = useState<SalaryComponent | "new" | null>(null);
+  // UX-D-029 (PayrollSettings.dc.html components table): search and the kind segment. Components
+  // are earnings or deductions only, so the design's Benefits, Perquisites and Reimbursements
+  // segments have nothing to hold (claims are their own types, Payroll › Settings › Reimbursements).
+  const [kind, setKind] = useState<(typeof KIND_SEGMENTS)[number][0]>("all");
+  const [q, setQ] = useState("");
+  const all = state.kind === "ok" ? state.data : [];
+  const count = (k: (typeof KIND_SEGMENTS)[number][0]) => (k === "all" ? all.length : all.filter((c) => c.kind === k).length);
+  const needle = q.trim().toLowerCase();
+  const shown = all.filter((c) => (kind === "all" || c.kind === kind) && (!needle || c.code.toLowerCase().includes(needle) || c.name.toLowerCase().includes(needle)));
   return (
     <Section title="Salary components" description="The earnings and deductions structures and one-time pay are built from. A code, its kind and its PF wage class never change.">
       {canManage && (
@@ -456,6 +528,41 @@ function Components({ api, canManage }: { api: ApiClient; canManage: boolean }) 
         <ErrorState message={failMessage(state)} onRetry={reload} />
       ) : (
         <div className="overflow-hidden rounded-lg border border-ac-border">
+          <div className="flex flex-wrap items-center gap-2.5 px-3 py-2.5">
+            <span className="relative max-[720px]:w-full">
+              <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ac-muted" />
+              <input
+                type="search"
+                aria-label="Search components"
+                placeholder="Search code or name"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                className={cn(inputClass, "h-8 w-[250px] max-w-full pl-8 text-[13px] max-[720px]:w-full")}
+              />
+            </span>
+            <RadioGroup aria-label="Kind" className="ml-auto flex flex-wrap gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5 max-[720px]:ml-0">
+              {KIND_SEGMENTS.map(([k, words]) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={kind === k}
+                  aria-label={`${words} ${count(k)}`}
+                  onClick={() => setKind(k)}
+                  className={cn(
+                    "inline-flex h-[26px] items-center gap-1.5 rounded-[7px] px-2.5 text-[12px] text-ac-fg-2 outline-none hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                    kind === k && "bg-ac-card font-semibold text-ac-fg shadow-xs",
+                  )}
+                >
+                  {words}
+                  <span className="text-[11px] text-ac-muted tabular-nums">{count(k)}</span>
+                </button>
+              ))}
+            </RadioGroup>
+          </div>
+          {shown.length === 0 && (
+            <p className="border-t border-ac-border px-4 py-6 text-center text-[13px] text-ac-muted">No component matches. Try another search or kind.</p>
+          )}
           <ScrollRegion label="Salary components table">
             <table aria-label="Salary components" className="w-full min-w-[680px] border-collapse text-[13px]">
               <thead className="border-b border-ac-border bg-ac-surface-2">
@@ -474,7 +581,7 @@ function Components({ api, canManage }: { api: ApiClient; canManage: boolean }) 
                 </tr>
               </thead>
               <tbody>
-                {state.data.map((c) => (
+                {shown.map((c) => (
                   <tr key={c.id} className="border-b border-ac-border last:border-0">
                     <td className={cn(tdClass, "font-mono text-[12.5px]")}>{c.code}</td>
                     <td className={cn(tdClass, "font-semibold text-ac-fg")}>{c.name}</td>
@@ -598,20 +705,20 @@ const gradeName = (b: GradeBand) => `${b.grade.code} ${b.grade.name}`;
 export function GradeBands({ api }: { api: ApiClient }) {
   const [state, reload] = useLoad(() => gradeBands(api), [api]);
   const [editing, setEditing] = useState<GradeBand | null>(null);
-  const [saved, setSaved] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [clearing, setClearing] = useState<string | null>(null);
   const locked = state.kind === "ok" && state.data.locked;
 
+  // UX-F-047: a refused clear is an error toast, so the table does not move under the pointer.
   async function clear(b: GradeBand) {
-    setProblem(null);
-    setSaved(null);
+    setClearing(b.grade.id);
     const r = await clearGradeBand(api, b.grade.id);
+    setClearing(null);
     if (r.kind === "ok") {
-      setSaved(`Band cleared for ${gradeName(b)}.`);
+      toasts.success({ title: "Band cleared", description: `Band cleared for ${gradeName(b)}.` });
       return reload();
     }
     if (r.kind === "signed_out") return goToSignIn();
-    setProblem(failMessage(r));
+    toasts.error({ title: "Couldn't clear the band", description: failMessage(r) });
   }
 
   return (
@@ -623,16 +730,6 @@ export function GradeBands({ api }: { api: ApiClient }) {
         <p className="flex items-center gap-2 text-[13px] text-ac-muted">
           <Lock aria-hidden="true" className="size-4" />
           An org admin has locked the payroll settings, so bands do not change until they unlock them.
-        </p>
-      )}
-      {saved && (
-        <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
-          {saved}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="text-[13px] text-ac-error">
-          {problem}
         </p>
       )}
       {state.kind === "loading" ? (
@@ -672,8 +769,10 @@ export function GradeBands({ api }: { api: ApiClient }) {
                           Set band
                         </button>
                         {b.ctcMin && (
-                          <button type="button" className={cn(buttonClass, "ml-2")} aria-label={`Clear the band of ${gradeName(b)}`} onClick={() => void clear(b)}>
-                            Clear
+                          <button type="button" className={cn(buttonClass, "ml-2")} aria-label={`Clear the band of ${gradeName(b)}`} disabled={clearing !== null} onClick={() => void clear(b)}>
+                            <Busy busy={clearing === b.grade.id} label="Clearing the band">
+                              Clear
+                            </Busy>
                           </button>
                         )}
                       </td>
@@ -691,7 +790,7 @@ export function GradeBands({ api }: { api: ApiClient }) {
           band={editing}
           onClose={() => setEditing(null)}
           onSaved={() => {
-            setSaved(`Band saved for ${gradeName(editing)}.`);
+            toasts.success({ title: "Band saved", description: `Band saved for ${gradeName(editing)}.` });
             setEditing(null);
             reload();
           }}

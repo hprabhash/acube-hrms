@@ -11,7 +11,7 @@ import { PayrollLoans } from "./payroll-loans";
 import { PayrollReimbursements } from "./payroll-reimbursements";
 import { MyReimbursements } from "./reimbursements";
 import { TaxDeclarations } from "./declarations";
-import { MyPayroll, MyPayslip } from "./payslips";
+import { MyPayroll, MyPayslips } from "./payslips";
 import { PayrollReports } from "./payroll-reports";
 import { PayrollRunPage } from "./run";
 import { PayrollRuns } from "./runs";
@@ -20,6 +20,9 @@ import { SalaryStructures } from "./salary";
 import { SalaryImport } from "./salary-import";
 import { YearToDateImport } from "./ytd-import";
 import { PayrollSettings } from "./settings";
+import { MySalaryTab, MyYtdTab } from "./my-salary-ytd";
+import { MyForm16Tab } from "./my-tax-certificates";
+import { MyAdvanceTab } from "./loans";
 
 function useApi(csrfToken?: string) {
   return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
@@ -36,6 +39,7 @@ export function PayrollRunScreen({
   canApprove,
   canExportBankAdvice,
   canExportReports,
+  canManageAttendance = false,
 }: {
   csrfToken: string;
   runId: string;
@@ -43,6 +47,7 @@ export function PayrollRunScreen({
   canApprove: boolean;
   canExportBankAdvice: boolean;
   canExportReports: boolean;
+  canManageAttendance?: boolean;
 }) {
   return (
     <PayrollRunPage
@@ -52,6 +57,7 @@ export function PayrollRunScreen({
       canApprove={canApprove}
       canExportBankAdvice={canExportBankAdvice}
       canExportReports={canExportReports}
+      canManageAttendance={canManageAttendance}
     />
   );
 }
@@ -88,20 +94,30 @@ export function SettlementScreen({
   );
 }
 
-export function MyPayrollScreen({ csrfToken }: { csrfToken: string }) {
-  return <MyPayroll api={useApi(csrfToken)} />;
+export function MyPayrollScreen({ csrfToken, today }: { csrfToken: string; today?: string }) {
+  return <MyPayroll api={useApi(csrfToken)} today={today} />;
 }
 
 export function MyDeclarationScreen({ csrfToken }: { csrfToken: string }) {
   return <MyDeclaration api={useApi(csrfToken)} />;
 }
 
-export function TaxDeclarationsScreen({ csrfToken, ...rest }: { csrfToken: string; canChange: boolean; canWindow: boolean; selfId: string | null }) {
+export function TaxDeclarationsScreen({
+  csrfToken,
+  ...rest
+}: {
+  csrfToken: string;
+  canChange: boolean;
+  canWindow: boolean;
+  selfId: string | null;
+  canExport?: boolean;
+}) {
   return <TaxDeclarations api={useApi(csrfToken)} {...rest} />;
 }
 
-export function MyPayslipScreen({ csrfToken, lineId, organization }: { csrfToken: string; lineId: string; organization: string }) {
-  return <MyPayslip api={useApi(csrfToken)} lineId={lineId} organization={organization} />;
+/** The Payslips tab (UX-D-001): the library and the selected payslip; `lineId` is the deep link's month. */
+export function MyPayslipsScreen({ csrfToken, lineId, organization }: { csrfToken: string; lineId?: string; organization: string }) {
+  return <MyPayslips api={useApi(csrfToken)} lineId={lineId} organization={organization} />;
 }
 export function PayrollSettingsScreen({ csrfToken, canManage }: { csrfToken: string; canManage: boolean }) {
   return <PayrollSettings api={useApi(csrfToken)} canManage={canManage} />;
@@ -139,8 +155,8 @@ export function MyLoansScreen({ csrfToken }: { csrfToken: string }) {
   return <MyLoans api={useApi(csrfToken)} />;
 }
 
-export function PayrollLoansScreen({ csrfToken, canManage, selfId }: { csrfToken: string; canManage: boolean; selfId: string | null }) {
-  return <PayrollLoans api={useApi(csrfToken)} canManage={canManage} selfId={selfId} />;
+export function PayrollLoansScreen({ csrfToken, canManage, selfId, canExport = false }: { csrfToken: string; canManage: boolean; selfId: string | null; canExport?: boolean }) {
+  return <PayrollLoans api={useApi(csrfToken)} canManage={canManage} selfId={selfId} canExport={canExport} />;
 }
 
 export function MyReimbursementsScreen({ csrfToken }: { csrfToken: string }) {
@@ -153,14 +169,18 @@ export function PayrollReimbursementsScreen({
   canSettings,
   canReadTypes,
   selfId,
+  canExport = false,
 }: {
   csrfToken: string;
   canManage: boolean;
   canSettings: boolean;
   canReadTypes: boolean;
   selfId: string | null;
+  canExport?: boolean;
 }) {
-  return <PayrollReimbursements api={useApi(csrfToken)} canManage={canManage} canSettings={canSettings} canReadTypes={canReadTypes} selfId={selfId} />;
+  return (
+    <PayrollReimbursements api={useApi(csrfToken)} canManage={canManage} canSettings={canSettings} canReadTypes={canReadTypes} selfId={selfId} canExport={canExport} />
+  );
 }
 
 /** The employee's Proofs tab (TAX-002; IMP-138). */
@@ -171,6 +191,22 @@ export function MyTaxProofsScreen({ csrfToken, today }: { csrfToken: string; tod
 /** The employee's tax statement (PAY-012; IMP-385). */
 export function MyTaxStatementScreen({ csrfToken }: { csrfToken: string }) {
   return <MyTaxStatement api={useApi(csrfToken)} />;
+}
+
+/** My payroll's Salary and YTD tabs (UX-D-014). */
+export function MySalaryScreen({ csrfToken, today, former = false }: { csrfToken: string; today: string; former?: boolean }) {
+  return <MySalaryTab api={useApi(csrfToken)} today={today} vpf={!former} />;
+}
+export function MyYtdScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
+  return <MyYtdTab api={useApi(csrfToken)} today={today} />;
+}
+/** My payroll's Advance tab (UX-D-014, UX-D-020; D-81 (3)). */
+export function MyAdvanceScreen({ csrfToken }: { csrfToken: string }) {
+  return <MyAdvanceTab api={useApi(csrfToken)} />;
+}
+/** My payroll's Form 16 tab (UX-D-014; D-81 (4)): the issued certificates. */
+export function MyForm16Screen({ csrfToken, today }: { csrfToken: string; today: string }) {
+  return <MyForm16Tab api={useApi(csrfToken)} today={today} />;
 }
 
 /** Payroll's proof verification (TAX-002; IMP-138). */

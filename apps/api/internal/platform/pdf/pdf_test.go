@@ -59,20 +59,96 @@ func TestStructure(t *testing.T) {
 	}
 }
 
-// Text is escaped, mapped to WinAnsi (octal escapes for bytes outside ASCII), and characters
-// WinAnsi cannot hold print as "?".
+// UX-D-011 (D-79, D-83): text is drawn in embedded Inter, as glyph numbers; the rupee sign has its
+// own glyph, and a character Inter has none for (here Tamil) prints as "?". PlainText reads it back.
 func TestTextEncoding(t *testing.T) {
 	b := build(t, 1, func(d *Doc) {
 		d.Text(40, 60, 10, false, `a(b)\c`)
 		d.Text(40, 80, 10, true, "•••••3412K é – ₹ அ")
 	})
-	for _, want := range []string{`(a\(b\)\\c) Tj`, `(\225\225\225\225\2253412K \351 \226 ? ?) Tj`, "/F2 10 Tf", "/F1 10 Tf"} {
-		if !bytes.Contains(b, []byte(want)) {
-			t.Errorf("missing %q in\n%s", want, b)
+	plain := PlainText(b)
+	for _, want := range []string{`(a\(b\)\\c) Tj`, "(•••••3412K é – ₹ ?) Tj", "/F2 10 Tf", "/F1 10 Tf"} {
+		if !strings.Contains(plain, want) {
+			t.Errorf("missing %q in\n%s", want, plain)
 		}
 	}
-	if !bytes.Contains(b, []byte("/BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding")) {
-		t.Error("the bold font is Helvetica-Bold in WinAnsi")
+	if strings.Contains(string(b), ") Tj") || !strings.Contains(string(b), "> Tj") {
+		t.Error("the file holds glyph numbers, not literal text")
+	}
+	reg, bold := fontFor(false), fontFor(true)
+	if reg.glyph('₹') == reg.missing || bold.glyph('₹') == bold.missing || reg.glyph('அ') != reg.missing {
+		t.Error("₹ has a glyph in both fonts; Tamil does not")
+	}
+	for _, want := range []string{
+		"/Subtype /Type0 /BaseFont /", "+Inter-Regular /Encoding /Identity-H", "+Inter-Bold /Encoding /Identity-H",
+		"/Subtype /CIDFontType2", "/CIDToGIDMap /Identity", "/FontFile2 ", "/Filter /FlateDecode", "beginbfchar",
+	} {
+		if !bytes.Contains(b, []byte(want)) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if bytes.Contains(b, []byte("Helvetica")) {
+		t.Error("no standard font is used any more")
+	}
+	// ₹ (U+20B9) maps back to text through the ToUnicode map.
+	if !bytes.Contains(b, []byte(fmt.Sprintf("<%04X> <20B9>", bold.glyph('₹')))) {
+		t.Error("the ToUnicode map gives ₹")
+	}
+}
+
+// The embedded font is a subset: a valid TrueType file far smaller than Inter, every drawn glyph
+// (and each part of a composite glyph) kept with its own number and outline, the rest empty.
+func TestFontSubset(t *testing.T) {
+	f := fontFor(false)
+	used := map[uint16]bool{f.glyph('A'): true, f.glyph('₹'): true}
+	// Find a composite glyph among the accented letters, to check its parts come along.
+	var composite uint16
+	for _, r := range "éèêëáàâäíóúñçÉÁ" {
+		g := f.glyph(r)
+		if d := f.glyphData(g); len(d) >= 10 && int16(uint16(d[0])<<8|uint16(d[1])) < 0 {
+			composite = g
+			break
+		}
+	}
+	if composite == 0 {
+		t.Fatal("expected a composite accented letter in Inter")
+	}
+	used[composite] = true
+	file := f.subset(used)
+	if len(file) >= len(interRegular)/3 {
+		t.Fatalf("subset is %d bytes of %d", len(file), len(interRegular))
+	}
+	sub, err := parseTTF(file, "sub")
+	if err != nil {
+		t.Fatalf("the subset parses: %v", err)
+	}
+	if len(sub.advance) != len(f.advance) {
+		t.Fatal("glyph numbers are kept")
+	}
+	for g := range used {
+		if !bytes.Equal(sub.glyphData(g), f.glyphData(g)) {
+			t.Errorf("glyph %d differs", g)
+		}
+	}
+	parts := map[uint16]bool{composite: true}
+	f.closure(parts)
+	if len(parts) < 2 {
+		t.Fatal("a composite glyph has parts")
+	}
+	for g := range parts {
+		if len(sub.glyphData(g)) == 0 && len(f.glyphData(g)) > 0 {
+			t.Errorf("part %d of the composite glyph is missing", g)
+		}
+	}
+	if b := f.glyph('B'); len(sub.glyphData(b)) != 0 {
+		t.Error("an unused glyph is left empty")
+	}
+	// The whole file sums to 0xB1B0AFBA (head's checkSumAdjustment), and it has a version 3 post table.
+	if sum := checksum(file); sum != 0xB1B0AFBA {
+		t.Errorf("file checksum %#x, want 0xB1B0AFBA", sum)
+	}
+	if post := sub.tables["post"]; len(post) != 32 || post[0] != 0 || post[1] != 3 {
+		t.Errorf("post table %x", post)
 	}
 }
 
@@ -90,14 +166,20 @@ func TestCoordinatesAndRightAlignment(t *testing.T) {
 			t.Errorf("missing %q in\n%s", want, b)
 		}
 	}
-	// "1,000.00" in Helvetica 10: 6 digits × 5.56 + comma 2.78 + point 2.78 = 38.92.
-	if w := d.Width("1,000.00", 10, false); w < 38.91 || w > 38.93 {
-		t.Fatalf("width %v", w)
+	// Widths are Inter's advances: the sum over the glyphs, scaled to the size.
+	f := fontFor(false)
+	want := 0.0
+	for _, r := range "1,000.00" {
+		want += float64(f.advance[f.glyph(r)]) * 10 / f.unitsPerEm
 	}
-	if !bytes.Contains(b, []byte("461.08 741.89 Td")) {
-		t.Errorf("right-aligned text should start at 500 − 38.92\n%s", b)
+	w := d.Width("1,000.00", 10, false)
+	if w < want-0.001 || w > want+0.001 || w < 30 || w > 50 {
+		t.Fatalf("width %v, want %v", w, want)
 	}
-	if bw, w := d.Width("Rs", 10, true), d.Width("Rs", 10, false); bw <= w {
+	if !bytes.Contains(b, []byte(num(500-w)+" 741.89 Td")) {
+		t.Errorf("right-aligned text should start at 500 − %v\n%s", w, b)
+	}
+	if bw, w := d.Width("₹ 12", 10, true), d.Width("₹ 12", 10, false); bw <= w {
 		t.Errorf("bold is wider: %v vs %v", bw, w)
 	}
 }

@@ -116,7 +116,7 @@ describe("on the pages", () => {
     expect(screen.getAllByText("Certificate missing").length).toBeGreaterThan(0);
     await user.upload(inputs[0]!, new File(["%PDF"], "Certificate.pdf", { type: "application/pdf" }));
     expect(await screen.findByRole("button", { name: "Open Certificate.pdf" })).toBeTruthy();
-    expect(await screen.findByText("Your certificate is attached to your sick leave.")).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Certificate attached" })).textContent).toContain("Your certificate is attached to your sick leave.");
     expect(screen.queryByLabelText(/^Attach certificate for /)).toBeNull();
   });
 

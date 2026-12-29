@@ -9,7 +9,7 @@ import { OverviewView } from "./platform-overview";
 import { AuditView } from "./platform-audit";
 import type { PlatformAuditEvent, PlatformOverview, Tenant } from "./platform-client";
 
-const t = (id: string, name: string, status: "active" | "suspended", prefix: string): Tenant => ({
+const t = (id: string, name: string, status: "active" | "suspended", prefix: string, demo = false): Tenant => ({
   id,
   name,
   legalName: name === "Kestrel Labs" ? "Kestrel Labs Private Limited" : null,
@@ -19,6 +19,7 @@ const t = (id: string, name: string, status: "active" | "suspended", prefix: str
   timezone: "Asia/Kolkata",
   suspendedAt: status === "suspended" ? "2026-12-02T05:00:00Z" : null,
   createdAt: "2026-11-01T05:00:00Z",
+  demo,
 });
 const COMPANIES = [t("1", "Kestrel Labs", "active", "KST"), t("2", "Banyan Retail", "suspended", "BNY"), t("3", "Tidewater Logistics", "active", "TDW")];
 
@@ -79,12 +80,26 @@ function actions(over: Partial<CompaniesActions> = {}): CompaniesActions {
     })),
     reissue: vi.fn(async () => ({ kind: "ok" as const })),
     getLimits: vi.fn(async () => ({ kind: "ok" as const, limits: { state: "trial" as const, trialEndsOn: "2027-01-05", graceEndsOn: "2027-01-19", seatLimit: 50, seatsUsed: 42 } })),
+    getDemoData: vi.fn(async () => ({ kind: "ok" as const, data: { state: "none" as const, steps: [], users: [], problem: null, startedAt: null, finishedAt: null } })),
+    loadDemoData: vi.fn(async () => ({ kind: "error" as const })),
     setLimits: vi.fn(async () => ({ kind: "ok" as const, limits: { state: "none" as const, trialEndsOn: null, graceEndsOn: null, seatLimit: 60, seatsUsed: 42 } })),
     ...over,
   };
 }
 
 describe("CompaniesView", () => {
+  it("offers demo data in a demo company's sheet only (D-86)", async () => {
+    const act = actions();
+    render(<CompaniesView companies={[COMPANIES[0]!, t("7", "Sahyadri Demo", "active", "SHY", true)]} health={[]} actions={act} />);
+    await userEvent.click(screen.getByRole("button", { name: "Open Kestrel Labs" }));
+    expect(screen.queryByRole("region", { name: "Demo data" })).toBeNull();
+    expect(act.getDemoData).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("button", { name: "Open Sahyadri Demo" }));
+    expect(await screen.findByRole("region", { name: "Demo data" })).toBeTruthy();
+    expect(act.getDemoData).toHaveBeenCalledWith("7");
+  });
+
   it("filters by Active and Suspended only, and searches", async () => {
     const user = userEvent.setup();
     const { container } = render(<CompaniesView companies={COMPANIES} health={OVERVIEW.companies} actions={actions()} />);
@@ -100,6 +115,9 @@ describe("CompaniesView", () => {
     await user.clear(screen.getByRole("searchbox", { name: "Search companies" }));
     await user.type(screen.getByRole("searchbox", { name: "Search companies" }), "zzz");
     expect(screen.getByText("Nothing matches")).toBeTruthy();
+    // UX-B-049: said where the rows would be, as a status, not as a second card with an icon.
+    expect(screen.getByText("Nothing matches").closest('[role="status"]')).not.toBeNull();
+    expect(document.querySelector(".lucide-inbox")).toBeNull();
     expect(await axeViolations(container)).toEqual([]);
   });
 
@@ -131,8 +149,9 @@ describe("CompaniesView", () => {
     expect(a.create).toHaveBeenCalledWith(
       expect.objectContaining({ name: "Northstar Labs", slug: "northstar-labs", employeeIdPrefix: "NSL", timezone: "Asia/Kolkata", adminEmail: "deepa@northstar.example" }),
     );
-    const status = screen.getByRole("status");
-    expect(status.textContent).toContain("Northstar Labs created");
+    // The outcome is a toast (D-68): its title names it, the sentence says what happened.
+    const status = await screen.findByRole("status", { name: "Northstar Labs created" });
+    expect(status.textContent).toContain("invitation is emailed");
     expect(status.textContent).not.toContain("deepa@");
     expect(within(screen.getByRole("table", { name: "Companies" })).getByText("Northstar Labs")).toBeTruthy();
     // A new company's first administrator is invited, not active, until the overview says otherwise.
@@ -140,6 +159,37 @@ describe("CompaniesView", () => {
     const sheet = screen.getByRole("dialog", { name: "Northstar Labs" });
     expect(sheet.textContent).toContain("Invited, not yet accepted");
     expect(within(sheet).getByRole("button", { name: "Re-issue invitation" })).toBeTruthy();
+  });
+
+  it("marks a company as Demo only when adding it, and shows Demo on its row, card and sheet (D-86)", async () => {
+    const user = userEvent.setup();
+    const a = actions();
+    const companies = [...COMPANIES, t("4", "Sandbox Co", "active", "SBX", true)];
+    const { container } = render(<CompaniesView companies={companies} health={OVERVIEW.companies} actions={a} />);
+    const table = screen.getByRole("table", { name: "Companies" });
+    const demoRow = within(table).getByText("Sandbox Co").closest("tr")!;
+    expect(within(demoRow).getByText("Demo")).toBeTruthy();
+    expect(within(within(table).getByText("Kestrel Labs").closest("tr")!).queryByText("Demo")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Open Sandbox Co" }));
+    const sheet = screen.getByRole("dialog", { name: "Sandbox Co" });
+    expect(sheet.textContent).toContain("Demo company");
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("radio", { name: "Cards" }));
+    const cards = screen.getByRole("list", { name: "Companies" });
+    expect(within(within(cards).getByText("Sandbox Co").closest("li")!).getByText("Demo")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Add company" }));
+    const form = screen.getByRole("dialog", { name: "Add company" });
+    const box = within(form).getByRole("checkbox", { name: "Demo company" }) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    expect(within(form).getByText(/can receive demo data.*cannot be changed later/i)).toBeTruthy();
+    await user.type(within(form).getByLabelText("Company name"), "Demo Labs");
+    await user.type(within(form).getByLabelText("First administrator's name"), "Deepa Nair");
+    await user.type(within(form).getByLabelText("First administrator's email"), "deepa@demo.example");
+    await user.click(box);
+    await user.click(within(form).getByRole("button", { name: "Add company" }));
+    expect(a.create).toHaveBeenCalledWith(expect.objectContaining({ name: "Demo Labs", demo: true }));
+    expect(await axeViolations(container)).toEqual([]);
   });
 
   it("puts a taken prefix on its field", async () => {
@@ -171,7 +221,7 @@ describe("CompaniesView", () => {
     await user.type(within(confirm).getByLabelText("Reason"), "Owner asked to pause");
     await user.click(within(confirm).getByRole("button", { name: "Suspend company" }));
     expect(a.changeStatus).toHaveBeenCalledWith("1", "suspend", "Owner asked to pause");
-    expect(screen.getByRole("status").textContent).toContain("Kestrel Labs suspended");
+    expect((await screen.findByRole("status", { name: "Kestrel Labs suspended" })).textContent).toContain("Nobody can sign in. Data is kept.");
   });
 
   // Z-50a (D-33; IMP-359): the trial and seats, set by hand with a reason (no billing, X-24).

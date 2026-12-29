@@ -432,66 +432,83 @@ const employedIn = `e.joining_date <= make_date($1 + 1, 3, 31) AND (e.exit_date 
 	` AND NOT app.joiner_never_joined(e.id)`
 
 func (h *Handlers) ListTaxDeclarations(ctx context.Context, req api.ListTaxDeclarationsRequestObject) (api.ListTaxDeclarationsResponseObject, error) {
-	out := api.TaxDeclarationList{Data: []api.TaxDeclarationListItem{}}
+	var out api.TaxDeclarationList
 	err := h.AuditedRead(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
-		if err := needDeclarationRead(ctx, tx); err != nil {
+		var err error
+		if out, err = taxDeclarationList(ctx, tx, req.Params.TaxYear); err != nil {
 			return err
 		}
-		year, err := taxYearOf(ctx, tx, req.Params.TaxYear)
-		if err != nil {
-			return err
-		}
-		out.TaxYear = year
-		if out.Window, err = readWindow(ctx, tx, year); err != nil {
-			return err
-		}
-		rows, err := tx.Query(ctx, `SELECT e.id, e.employee_code, `+personName+`, coalesce(d.status, 'not_started'), d.regime,
-			coalesce(`+c80Sum+` + d80dd + d80ddb + d80e + d80g + home_loan_interest, 0)::text, d.updated_at
-			FROM employees e LEFT JOIN tax_declarations d ON d.tenant_id = e.tenant_id AND d.employee_id = e.id AND d.tax_year = $1
-			WHERE `+employedIn+` ORDER BY e.employee_code`, year)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var r api.TaxDeclarationListItem
-			var status string
-			var regime *string
-			if err := rows.Scan(&r.Employee.Id, &r.Employee.Code, &r.Employee.Name, &status, &regime, &r.Declared, &r.UpdatedAt); err != nil {
-				return err
-			}
-			r.Status = api.TaxDeclarationListItemStatus(status)
-			if regime != nil {
-				r.Regime = module.Ptr(api.TaxRegime(*regime))
-			}
-			c := &out.Counts
-			switch status {
-			case "submitted":
-				c.Submitted++
-			case "draft":
-				c.Draft++
-			default:
-				c.NotStarted++
-			}
-			switch {
-			case regime == nil:
-			case *regime == "old":
-				c.OldRegime++
-			default:
-				c.NewRegime++
-			}
-			out.Data = append(out.Data, r)
-		}
-		if err := rows.Err(); err != nil {
-			return err
-		}
-		out.Counts.Employees = len(out.Data)
 		return audit(ctx, tx, b, "tax_declaration.viewed", "tax_declaration", "")
 	})
 	if pr, ok, err := declAnswer(ctx, err); ok || err != nil {
 		return pr, err
 	}
 	return api.ListTaxDeclarations200JSONResponse{Body: out}, nil
+}
+
+// taxDeclarationList is the tax year's declarations as ListTaxDeclarations returns them, its read
+// check included; the declarations export reads it too (D-75).
+func taxDeclarationList(ctx context.Context, tx db.Tx, taxYear *int) (api.TaxDeclarationList, error) {
+	out := api.TaxDeclarationList{Data: []api.TaxDeclarationListItem{}}
+	if err := needDeclarationRead(ctx, tx); err != nil {
+		return out, err
+	}
+	year, err := taxYearOf(ctx, tx, taxYear)
+	if err != nil {
+		return out, err
+	}
+	out.TaxYear = year
+	if out.Window, err = readWindow(ctx, tx, year); err != nil {
+		return out, err
+	}
+	// The year's declarations are read once (MATERIALIZED), not once per employee: each read runs
+	// their row security again (performance follow-up 3).
+	rows, err := tx.Query(ctx, `WITH d AS MATERIALIZED (SELECT tenant_id, employee_id, status, regime, updated_at,
+		  c80_fixed_deposit, c80_tuition, c80_nsc, c80_nss, c80_post_office, c80_infra_bonds, c80_nsc_interest, c80_life_insurance,
+		  c80_elss, c80_nhb, c80_home_principal, c80_ppf, c80_pension_80ccc, d80dd, d80ddb, d80e, d80g, home_loan_interest
+		  FROM tax_declarations WHERE tax_year = $1)
+		SELECT e.id, e.employee_code, `+personName+`, coalesce(d.status, 'not_started'), d.regime,
+		coalesce(`+c80Sum+` + d80dd + d80ddb + d80e + d80g + home_loan_interest, 0)::text, d.updated_at
+		FROM employees e LEFT JOIN d ON d.tenant_id = e.tenant_id AND d.employee_id = e.id
+		WHERE `+employedIn+` ORDER BY e.employee_code`, year)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var r api.TaxDeclarationListItem
+		var status string
+		var regime *string
+		if err := rows.Scan(&r.Employee.Id, &r.Employee.Code, &r.Employee.Name, &status, &regime, &r.Declared, &r.UpdatedAt); err != nil {
+			return out, err
+		}
+		r.Status = api.TaxDeclarationListItemStatus(status)
+		if regime != nil {
+			r.Regime = module.Ptr(api.TaxRegime(*regime))
+		}
+		c := &out.Counts
+		switch status {
+		case "submitted":
+			c.Submitted++
+		case "draft":
+			c.Draft++
+		default:
+			c.NotStarted++
+		}
+		switch {
+		case regime == nil:
+		case *regime == "old":
+			c.OldRegime++
+		default:
+			c.NewRegime++
+		}
+		out.Data = append(out.Data, r)
+	}
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	out.Counts.Employees = len(out.Data)
+	return out, nil
 }
 
 func (h *Handlers) GetTaxDeclaration(ctx context.Context, req api.GetTaxDeclarationRequestObject) (api.GetTaxDeclarationResponseObject, error) {
@@ -765,8 +782,8 @@ func sum80C(v api.TaxDeclarationValues) (statutory.Paise, error) {
 func ownProvidentFund(ctx context.Context, tx db.Tx, me openapi_types.UUID, start time.Time) (statutory.Paise, error) {
 	var paid, last string
 	var lastPeriod *time.Time
-	err := tx.QueryRow(ctx, `SELECT coalesce(sum(l.pf_employee), 0)::text,
-		       coalesce((array_agg(l.pf_employee ORDER BY r.period DESC) FILTER (WHERE r.kind = 'regular'))[1], 0)::text,
+	err := tx.QueryRow(ctx, `SELECT coalesce(sum(l.pf_employee + l.pf_voluntary), 0)::text,
+		       coalesce((array_agg(l.pf_employee + l.pf_voluntary ORDER BY r.period DESC) FILTER (WHERE r.kind = 'regular'))[1], 0)::text,
 		       max(r.period) FILTER (WHERE r.kind = 'regular')
 		FROM payroll_run_lines l JOIN payroll_runs r ON r.tenant_id = l.tenant_id AND r.id = l.run_id
 		WHERE l.employee_id = $1 AND r.status = 'disbursed' AND r.period >= $2 AND r.period < $3`,

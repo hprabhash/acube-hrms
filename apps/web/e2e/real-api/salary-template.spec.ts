@@ -55,7 +55,8 @@ test("the payroll person sets the cutoff and template, and builds a structure fr
   await expect(main.getByText(/Special allowance would be negative/).first()).toBeVisible();
   await main.getByLabel("Basic (% of monthly gross)").fill("50");
   await main.getByRole("button", { name: "Save settings" }).click();
-  await expect(main.getByRole("status")).toContainText("Settings saved", { timeout: 15_000 });
+  // Outcomes are toasts (D-68), outside the page's main region.
+  await expect(pay.getByRole("status").filter({ hasText: "Settings saved" })).toBeVisible({ timeout: 15_000 });
 
   await pay.reload();
   await expect(main.getByLabel("Inputs cutoff")).toHaveValue("20", { timeout: 15_000 });

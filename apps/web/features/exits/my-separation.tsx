@@ -20,6 +20,7 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import {
   Dialog,
   DialogContent,
@@ -29,11 +30,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import {
-  FlashMessage,
-  Problem,
-  type Flash,
-} from "@/features/announcements/announcement-parts";
+import { Problem } from "@/features/announcements/announcement-parts";
 import { SOFT } from "@/features/helpdesk/helpdesk-parts";
 import {
   getMyExit,
@@ -63,6 +60,7 @@ import {
   type ResignDraft,
   type ResignErrors,
 } from "./exits-logic";
+import { Busy } from "@/components/app/busy";
 
 const tierWords = (t: ExitTerms["tier"]) =>
   t === "probation" ? "on probation" : "confirmed";
@@ -119,8 +117,6 @@ export function MySeparation({
         : null;
   const [resigning, setResigning] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [flash, setFlash] = useState<Flash>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const focusAfter = useFocusAfter();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const ids = useId();
@@ -149,17 +145,16 @@ export function MySeparation({
   const terms = data.terms;
 
   async function withdraw() {
+    // Outcomes are toasts (D-68).
     setBusy(true);
-    setFlash(null);
-    setProblem(null);
     const r = await withdrawResignation(api);
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind !== "ok") return setProblem(exitRefusal(r));
+    if (r.kind !== "ok") return void toasts.error({ title: "Couldn't withdraw the resignation", description: exitRefusal(r) });
     setFresh({ of: state, data: { exit: r.data, terms } });
-    setFlash({
+    toasts.success({
       title: "Resignation withdrawn",
-      detail: "You stay in your role. You can resign again here later.",
+      description: "You stay in your role. You can resign again here later.",
     });
     focusAfter(() => [titleRef.current]);
     reload();
@@ -175,8 +170,6 @@ export function MySeparation({
 
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
-      {flash && <FlashMessage flash={flash} />}
-      {problem && <Problem>{problem}</Problem>}
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-5 min-[980px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
           <section
@@ -219,8 +212,9 @@ export function MySeparation({
                       disabled={busy}
                       onClick={() => void withdraw()}
                     >
-                      <Undo2 aria-hidden="true" className="size-[15px]" />
-                      {busy ? "Withdrawing…" : "Withdraw resignation"}
+                      <Busy busy={busy} label="Withdrawing…" icon={Undo2} >
+                        Withdraw resignation
+                      </Busy>
                     </button>
                   ) : (
                     <button
@@ -228,7 +222,7 @@ export function MySeparation({
                       className={cn(buttonClass, "h-8 border-ac-border-strong")}
                       onClick={() => setResigning(true)}
                     >
-                      <Send aria-hidden="true" className="size-[15px]" />
+                      <Send aria-hidden="true" className="size-4" />
                       Submit resignation
                     </button>
                   )}
@@ -343,7 +337,10 @@ export function MySeparation({
                 </div>
               ))}
             </dl>
-            <p className="text-[12px] text-ac-muted">{`Source: ${terms.source}. Provisional until the owner approves it.`}</p>
+            <p className="text-[12px] text-ac-muted">
+              {/* The rule's code and source are HR's, on the exit settings (IMP-425). */}
+              Provisional terms, until your company confirms them. Ask HR if you have a question.
+            </p>
           </section>
           <section
             aria-labelledby={`${ids}-clear`}
@@ -402,9 +399,9 @@ export function MySeparation({
           onDone={(next) => {
             setResigning(false);
             setFresh({ of: state, data: { exit: next, terms } });
-            setFlash({
+            toasts.success({
               title: "Resignation submitted",
-              detail: "Track the steps on this tab.",
+              description: "Track the steps on this tab.",
             });
             focusAfter(() => [titleRef.current]);
             reload();
@@ -491,7 +488,6 @@ function ResignForm({
           </DialogDescription>
         </div>
         <form ref={formRef} noValidate onSubmit={submit} className="grid gap-4">
-          {problem && <Problem>{problem}</Problem>}
           <div className="grid gap-1.5">
             <label htmlFor={id("lwd")} className={fieldLabel}>
               Proposed last working day
@@ -581,6 +577,7 @@ function ResignForm({
             </div>
           )}
           <p className="text-[12px] text-ac-muted">{`Notice period is ${terms.noticeDays} days as ${terms.tier === "probation" ? "an employee on probation" : "a confirmed employee"}: your last working day by notice is ${dayWords(terms.policyLastWorkingDay)}.`}</p>
+          {problem && <Problem>{problem}</Problem>}
           <div className="flex flex-wrap justify-end gap-2">
             <button
               type="button"
@@ -595,12 +592,9 @@ function ResignForm({
               className={cn(primaryClass, "h-8 px-3.5")}
               disabled={busy}
             >
-              <Check
-                aria-hidden="true"
-                className="size-3.5"
-                strokeWidth={2.25}
-              />
-              {busy ? "Submitting resignation…" : "Submit resignation"}
+              <Busy busy={busy} label="Submitting resignation…" icon={Check} iconStroke={2.25}>
+                Submit resignation
+              </Busy>
             </button>
           </div>
         </form>

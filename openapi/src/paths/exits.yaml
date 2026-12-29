@@ -702,3 +702,130 @@ hr-exit-former-access:
             example: { <<: *formerAccess, endedAt: "2027-03-01T05:00:00Z", open: false }
       "404": *r404
       "409": *r409
+
+hr-exit-asset-recoveries:
+  parameters:
+    - *exitId
+  get:
+    operationId: listExitAssetRecoveries
+    tags: [Exits]
+    summary: Assets not returned and their recoveries
+    description: >-
+      UX-E-110 (owner decision D-78 (5)): the devices the leaver still holds, each with the recovery
+      in force for it, and every recovery HR added (withdrawn ones too), newest first. canChange is
+      true while a recovery may be added or withdrawn: the exit is neither withdrawn nor cancelled
+      and its settlement is not approved. Never on the caller's own exit.
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The assets held and the recoveries.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/exits.yaml#/ExitAssetRecoveries"
+            example:
+              canChange: true
+              assets:
+                - custodyId: 00000000-0000-7000-8000-00000000f501
+                  assetId: 00000000-0000-7000-8000-00000000f502
+                  tag: LAP-0042
+                  name: Dell Latitude 5440
+                  category: laptop
+                  assignedOn: "2025-04-01"
+                  purchaseValue: "68000.00"
+                  recovery: &assetRecovery
+                    id: 00000000-0000-7000-8000-00000000f503
+                    custodyId: 00000000-0000-7000-8000-00000000f501
+                    asset: Dell Latitude 5440 (LAP-0042)
+                    value: "30000.00"
+                    note: Not returned by the last working day; written-down value
+                    status: active
+                    addedBy: Asha A
+                    addedAt: "2027-01-20T05:00:00Z"
+                    withdrawnAt: null
+              recoveries:
+                - *assetRecovery
+      "404": *r404
+  post:
+    operationId: addExitAssetRecovery
+    tags: [Exits]
+    summary: Recover an asset not returned from the final settlement
+    description: >-
+      UX-E-110 (owner decision D-78 (5)): HR enters the value to recover and a note (3 to 300 characters; 422
+      /note) for a device the leaver still holds (422 /custodyId when they do not). Nothing is worked
+      out or added by the system. The settlement recovers it after loans and advances within what is
+      left of the deduction cap; the rest is shown as receivable. One in force per device (409
+      recovery_exists); not on a withdrawn or cancelled exit nor once the settlement is approved (409
+      not_open). Adding one after the settlement is computed marks its inputs changed. Never on the
+      caller's own exit.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: exit.asset_recovery_added
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/exits.yaml#/ExitAssetRecoveryInput"
+          example:
+            custodyId: 00000000-0000-7000-8000-00000000f501
+            value: "30000.00"
+            note: Not returned by the last working day; written-down value
+    responses:
+      <<: *guarded
+      "201":
+        description: The recovery.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/exits.yaml#/ExitAssetRecovery"
+            example: *assetRecovery
+      "404": *r404
+      "409": *r409
+      "422": *r422
+      "428": *r428
+
+hr-exit-asset-recovery-withdraw:
+  parameters:
+    - *exitId
+    - name: recoveryId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: withdrawExitAssetRecovery
+    tags: [Exits]
+    summary: Withdraw a recovery
+    description: >-
+      Withdraws a recovery in force (409 not_active otherwise), for example once the device comes
+      back; kept on record. Not once the settlement is approved (409 not_open). Never on the caller's
+      own exit.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: exit.asset_recovery_withdrawn
+    responses:
+      <<: *guarded
+      "200":
+        description: The recovery, withdrawn.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/exits.yaml#/ExitAssetRecovery"
+            example: { <<: *assetRecovery, status: withdrawn, withdrawnAt: "2027-01-22T05:00:00Z" }
+      "404": *r404
+      "409": *r409

@@ -72,12 +72,14 @@ export function PeopleOverviewScreen({
   today,
   timeZone,
   can,
+  asOf,
 }: {
   csrfToken: string;
   today: string;
   timeZone: string;
   can: OverviewAccess;
+  asOf?: string;
 }) {
   const api = useApi(csrfToken);
-  return <PeopleOverview api={api} today={today} timeZone={timeZone} can={can} />;
+  return <PeopleOverview api={api} today={today} timeZone={timeZone} can={can} asOf={asOf} />;
 }

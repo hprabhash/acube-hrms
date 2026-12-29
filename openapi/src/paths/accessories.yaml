@@ -113,6 +113,8 @@ _write: &write
 _settings: &settings
   lowStockLevel: 2
   licenceWarningDays: 30
+  repairSlaDays: 3
+  replacementSlaDays: 5
   categories:
     - { id: 00000000-0000-7000-8000-00000000a811, name: Mouse, active: true, items: 1 }
     - { id: 00000000-0000-7000-8000-00000000a812, name: Headset, active: true, items: 0 }

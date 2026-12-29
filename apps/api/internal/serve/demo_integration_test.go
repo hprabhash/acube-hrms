@@ -97,6 +97,11 @@ func TestSeedDemo(t *testing.T) {
 	if !strings.Contains(got, "Pongal") || !strings.Contains(got, "Christmas") {
 		t.Fatal(got)
 	}
+	// IMP-419: the company's own list for 2027 (owner, 2026-12-29), published for every branch.
+	y27 := apitest.JSON[struct{ Data []struct{ Date, Name string } }](t, e.Do(http.MethodGet, "/api/v1/me/holidays?year=2027", s, nil), 200)
+	if len(y27.Data) != 9 || y27.Data[0].Date != "2027-01-15" || y27.Data[0].Name != "Makara Sankranthi / Pongal" || y27.Data[8].Date != "2027-12-24" {
+		t.Fatalf("the 2027 holidays: %+v", y27.Data)
+	}
 	if n := e.Count(`SELECT count(*) FROM branches WHERE tenant_id = $1`, apitest.TenantA); n != 4 {
 		t.Fatalf("%d branches", n)
 	}

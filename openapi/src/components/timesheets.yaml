@@ -127,7 +127,7 @@ TimesheetReopened:
       type: string
 TimesheetWeek:
   type: object
-  required: [id, employee, weekStart, status, approvalRequestId, decisionComment, submittedAt, updatedAt, approver, dailyLimitHours, entries, rules, late, overdue, reopened, canReopen, canWithdraw, queries]
+  required: [id, employee, weekStart, status, approvalRequestId, decisionComment, submittedAt, updatedAt, approver, dailyLimitHours, targetHours, entries, rules, late, overdue, reopened, canReopen, canWithdraw, queries]
   properties:
     id:
       type: [string, "null"]
@@ -158,6 +158,13 @@ TimesheetWeek:
     dailyLimitHours:
       type: number
       description: The most actual hours a day (12, provisional; BR-TIM-001).
+    targetHours:
+      type: [number, "null"]
+      minimum: 0
+      description: >-
+        UX-C-009 (D-78 (3)): the week's expected hours - the person's scheduled shift hours (net of breaks)
+        on its working days, less published holidays and approved leave (half a day for a half day). Null when
+        no shift applies to any day of the week, or the caller may not read the person's shifts.
     entries:
       type: array
       items:
@@ -213,6 +220,41 @@ TimesheetWeekSummary:
     overdue:
       type: boolean
       description: Not submitted and past its deadline.
+TimesheetReviewSummary:
+  type: object
+  additionalProperties: false
+  required: [weeks, approvedWeeks, medianTurnaroundHours]
+  properties:
+    weeks:
+      type: array
+      minItems: 6
+      maxItems: 6
+      description: The last 6 weeks, oldest first, the current week (in the company's time zone) last.
+      items:
+        type: object
+        additionalProperties: false
+        required: [weekStart, approvedHours]
+        properties:
+          weekStart:
+            type: string
+            format: date
+          approvedHours:
+            type: number
+            format: float
+            minimum: 0
+            description: Actual hours of the approved weeks starting that Monday.
+    approvedWeeks:
+      type: integer
+      minimum: 0
+      description: The approved weeks among them.
+    medianTurnaroundHours:
+      type: [number, "null"]
+      format: float
+      minimum: 0
+      description: >-
+        Median hours from submission to approval of those weeks, one decimal, over the approvals
+        the caller may read (as its approver, with team=true); null when there are none.
+
 TimesheetWeekPage:
   type: object
   required: [data, page]
@@ -249,6 +291,10 @@ MyProjectHours:
     month:
       type: string
       pattern: "^\\d{4}-\\d{2}$"
+    yearFrom:
+      type: string
+      format: date
+      description: D-77 (UX-C-039) the day the current financial year began (1 April), from which yearHours count.
     data:
       type: array
       items:
@@ -258,6 +304,10 @@ MyProjectHoursRow:
   additionalProperties: false
   required: [project, client, totalHours, monthHours]
   properties:
+    yearHours:
+      type: number
+      format: float
+      description: D-77 (UX-C-039) hours since yearFrom, the start of the financial year.
     project:
       $ref: "#/NamedRef"
     client:
@@ -266,6 +316,31 @@ MyProjectHoursRow:
       type: number
       minimum: 0
     monthHours:
+      type: number
+      minimum: 0
+    managerName:
+      type: string
+      description: The project manager's name; left out when the project has no manager.
+    weeks:
+      type: array
+      description: >-
+        The caller's hours on the project in each of the last eight weeks (the company's current
+        week and the seven before it), oldest first, counted as totalHours is; a week with no
+        hours is 0.
+      minItems: 8
+      maxItems: 8
+      items:
+        $ref: "#/MyProjectWeekHours"
+MyProjectWeekHours:
+  type: object
+  additionalProperties: false
+  required: [weekStart, hours]
+  properties:
+    weekStart:
+      type: string
+      format: date
+      description: The Monday.
+    hours:
       type: number
       minimum: 0
 TimesheetProjectList:

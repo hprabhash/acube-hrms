@@ -29,7 +29,7 @@ How it is kept isolated:
 
 - `scripts/generate.mjs` refuses to run unless `openapi-typescript` resolves exactly 5.9.3.
 - `scripts/tsc7.mjs` runs the repository's TypeScript 7 for the package's own `check-types`, because a bare `tsc` there would find 5.9.3.
-- `scripts/check-typescript-isolation.mjs` (part of `openapi/scripts/check.sh`) fails if any other workspace declares or resolves TypeScript 5, if the generator resolves anything but 5.9.3, if the package's type check is not TypeScript 7, or if the lockfile shows TypeScript 5 outside this package. Verified on 2026-12-06 by temporarily declaring 5.9.3 in `packages/ui`, which made the check fail.
+- `scripts/check-typescript-isolation.mjs` (part of `openapi/scripts/check.sh`) fails if any other workspace declares or resolves TypeScript 5 (the one exception, by owner decision D-69 of 2026-12-26, is `packages/eslint-config`, whose development dependency 5.9.3 is for ESLint parsing only), if the generator resolves anything but 5.9.3, if the package's type check is not TypeScript 7, or if the lockfile shows TypeScript 5 outside this package. Verified on 2026-12-06 by temporarily declaring 5.9.3 in `packages/ui`, which made the check fail.
 - The generator runs with `defaultNonNullable: false`, so request fields with defaults (for example `billable` on new projects) stay optional in the types.
 
 Installing `openapi-typescript` also moved the workspace's shared copy of `supports-color`, an optional peer of `debug` used by ESLint and Babel, from 7.2.0 to 10.2.2. Lint passes across the workspace.

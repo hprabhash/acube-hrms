@@ -47,6 +47,33 @@ EmployeeSummary:
       oneOf:
         - $ref: "#/PositionSummary"
         - type: "null"
+    joiningDate:
+      type: string
+      format: date
+      description: >-
+        Present only when the caller can read this person's record (`employees.records.view`
+        covering their branch today), exactly as `GET /employees/{employeeId}` decides; left out
+        otherwise.
+EmployeeStatusCounts:
+  type: object
+  description: How many people have each status.
+  required: [onboarding, probation, active, on_notice, exited]
+  properties:
+    onboarding:
+      type: integer
+      minimum: 0
+    probation:
+      type: integer
+      minimum: 0
+    active:
+      type: integer
+      minimum: 0
+    on_notice:
+      type: integer
+      minimum: 0
+    exited:
+      type: integer
+      minimum: 0
 PositionSummary:
   type: object
   required: [branch, department, designation, reportingManager]
@@ -57,10 +84,28 @@ PositionSummary:
       $ref: "./common.yaml#/schemas/Ref"
     designation:
       $ref: "./common.yaml#/schemas/Ref"
+    grade:
+      description: >-
+        UX-B-019: the grade of the current designation (its code and name), null when the
+        designation has none.
+      oneOf:
+        - $ref: "#/GradeRef"
+        - type: "null"
     reportingManager:
       oneOf:
         - $ref: "./common.yaml#/schemas/PersonRef"
         - type: "null"
+GradeRef:
+  type: object
+  required: [id, code, name]
+  properties:
+    id:
+      type: string
+      format: uuid
+    code:
+      type: string
+    name:
+      type: string
 Employee:
   type: object
   description: >-
@@ -115,6 +160,11 @@ Employee:
     birthDate:
       type: [string, "null"]
       format: date
+      x-acube-restricted: employees.records.view at branch or all scope
+    about:
+      type: [string, "null"]
+      maxLength: 500
+      description: UX-B-019 (00274) the person's About paragraph, written by themself on My profile.
       x-acube-restricted: employees.records.view at branch or all scope
     gender:
       oneOf:
@@ -298,6 +348,16 @@ EmployeePage:
         $ref: "#/EmployeeSummary"
     page:
       $ref: "./common.yaml#/schemas/PageInfo"
+    total:
+      type: integer
+      minimum: 0
+      description: >-
+        How many people match the filters (`q`, `status`, `branchId`, `departmentId`), whatever
+        the page or cursor. Counts the rows this list can return to the caller.
+    statusCounts:
+      description: >-
+        How many people have each status under the same filters, leaving out the `status` filter.
+      $ref: "#/EmployeeStatusCounts"
 PositionInput:
   type: object
   additionalProperties: false

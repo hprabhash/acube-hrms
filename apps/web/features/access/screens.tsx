@@ -7,13 +7,25 @@ import { PeoplePanel, RolesPanel, type AssignScope } from "./users-roles";
 import { SecurityRequestsPanel } from "./security-requests";
 import { LiveSessionsPanel } from "./live-sessions";
 import { SecondAdminPanel } from "./second-admin";
+import { InviteUserButton, UsersTabs } from "./users-header";
+import type { TabLink } from "@/components/app/kit";
 
 function useApi(csrfToken: string) {
   return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
 }
 
-export function RolesScreen({ csrfToken, canEdit }: { csrfToken: string; canEdit: boolean }) {
-  return <RolesPanel api={useApi(csrfToken)} canEdit={canEdit} />;
+export function RolesScreen({
+  csrfToken,
+  canEdit,
+  canSeeHolders = false,
+  timeZone,
+}: {
+  csrfToken: string;
+  canEdit: boolean;
+  canSeeHolders?: boolean;
+  timeZone?: string;
+}) {
+  return <RolesPanel api={useApi(csrfToken)} canEdit={canEdit} canSeeHolders={canSeeHolders} timeZone={timeZone} />;
 }
 
 export function PeopleScreen({
@@ -57,4 +69,12 @@ export function SecondAdminScreen({ csrfToken, timeZone }: { csrfToken: string; 
 
 export function LiveSessionsScreen({ csrfToken, timeZone, canManage, canSignOutAll }: { csrfToken: string; timeZone: string; canManage: boolean; canSignOutAll: boolean }) {
   return <LiveSessionsPanel api={useApi(csrfToken)} timeZone={timeZone} canManage={canManage} canSignOutAll={canSignOutAll} />;
+}
+
+/** UX-B-033: the tabs with Signed in now's live count, and the header's Invite user. */
+export function UsersTabsScreen({ csrfToken, current, tabs, countSessions }: { csrfToken: string; current: string; tabs: TabLink[]; countSessions: boolean }) {
+  return <UsersTabs api={useApi(csrfToken)} current={current} tabs={tabs} countSessions={countSessions} />;
+}
+export function InviteUserScreen({ csrfToken }: { csrfToken: string }) {
+  return <InviteUserButton api={useApi(csrfToken)} />;
 }

@@ -264,6 +264,13 @@ AttendanceSettings:
   type: object
   required: [graceMinutes, halfDayMinutes, absentFlagEnabled, earlyLeaveMinutes, missedCheckOutFlagDays, correctionDays, flagReviewDay, overtimeWeeklyMinutes, overtimeRatePercent, overtimeDayDivisor, overtimeDailyMinutes, devicesEnabled, source, safeguards, rules, version]
   properties:
+    policyDocument:
+      oneOf:
+        - $ref: "#/AttendancePolicyDocument"
+        - type: "null"
+      description: >-
+        UX-C-032 (owner decision D-82; IMP-401): the policy document the attendance pages link as the
+        attendance policy, versioned and locked with the attendance area; null for none (the default).
     correctionDays:
       type: integer
       minimum: 1
@@ -783,3 +790,69 @@ DeviceUserPut:
     employeeId:
       type: string
       format: uuid
+
+AttendancePolicyDocument:
+  type: object
+  description: The policy document chosen as the attendance policy (UX-C-032, D-82).
+  required: [id, title, archived, published]
+  properties:
+    id:
+      type: string
+      format: uuid
+    title:
+      type: string
+    archived:
+      type: boolean
+      description: Archived since it was chosen; the attendance pages then link nothing.
+    published:
+      type: boolean
+      description: Whether it has a published version; until then the attendance pages link nothing.
+AttendancePolicyDocumentPut:
+  type: object
+  additionalProperties: false
+  required: [documentId]
+  description: The attendance policy to link (UX-C-032, D-82), or null for none.
+  properties:
+    documentId:
+      type: [string, "null"]
+      format: uuid
+      description: One of the company's policy documents, not archived and with a published version (422 /documentId otherwise).
+AttendancePolicyLink:
+  type: object
+  required: [policy]
+  description: >-
+    UX-C-032 (owner decision D-82; IMP-401): the attendance policy for the attendance pages, when HR
+    chose one and the caller may read it in Policies (published, not archived, in the version's
+    audience); null otherwise.
+  properties:
+    policy:
+      oneOf:
+        - $ref: "#/AttendancePolicyVersionLink"
+        - type: "null"
+AttendancePolicyVersionLink:
+  type: object
+  required: [documentId, title, versionId, versionNumber, label, chapterCount, fileId]
+  description: >-
+    The version in force: read in the app when it has chapters (Policies, ?document=), and as a PDF,
+    the uploaded file (fileId, through getDownloadLink) or else the rendered one (downloadPolicyVersionPdf).
+  properties:
+    documentId:
+      type: string
+      format: uuid
+    title:
+      type: string
+    versionId:
+      type: string
+      format: uuid
+    versionNumber:
+      type: integer
+      minimum: 1
+    label:
+      type: [string, "null"]
+    chapterCount:
+      type: integer
+      minimum: 0
+    fileId:
+      type: [string, "null"]
+      format: uuid
+      description: The uploaded PDF; null for a version published as chapters only.

@@ -3,9 +3,11 @@
 // administrators set them by hand with a reason (there is no billing in the product, X-24): the
 // trial's last day (30 days from today suggested), and the seat limit (blank for none). The
 // server works out the state: the trial, 14 days of grace, then read-only.
+import { fullLoad } from "@/lib/full-load";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { CircleAlert } from "lucide-react";
 import { Busy, buttonClass, inputClass, primaryClass, TextField } from "@/components/app/kit";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -50,7 +52,7 @@ export function TrialSeats({ company, actions }: { company: Tenant; actions: Lim
     void actions.getLimits(company.id).then((r) => {
       if (!live) return;
       if (r.kind === "ok") setLimitsState(r.limits);
-      else if (r.kind === "signed_out") window.location.assign("/platform/sign-in");
+      else if (r.kind === "signed_out") fullLoad("/platform/sign-in");
       else setFailed(true);
     });
     return () => {
@@ -66,7 +68,12 @@ export function TrialSeats({ company, actions }: { company: Tenant; actions: Lim
       {failed ? (
         <p className="text-[12px] text-ac-muted">The trial and seats couldn&apos;t be loaded.</p>
       ) : !limits ? (
-        <p className="text-[12px] text-ac-muted">Loading…</p>
+        // The shape of the two lines and the button that replace it (UX-F-044).
+        <div role="status" aria-label="Loading the trial and seats" className="grid gap-2">
+          <Skeleton className="h-4 w-3/5 rounded" />
+          <Skeleton className="h-4 w-2/5 rounded" />
+          <Skeleton className="h-8 w-28 rounded-xs" />
+        </div>
       ) : (
         <>
           <p className={cn("text-[13px]", limits.state === "read_only" ? "text-ac-error" : limits.state === "grace" ? "text-ac-warning" : "text-ac-fg")}>{planLine(limits)}</p>
@@ -134,7 +141,7 @@ function LimitsDialog({
     const out = await run(company.id, { trialEndsOn: trial || null, seatLimit: n, reason: reason.trim() });
     setBusy(false);
     if (out.kind === "ok") return onDone(out.limits);
-    if (out.kind === "signed_out") return window.location.assign("/platform/sign-in");
+    if (out.kind === "signed_out") return fullLoad("/platform/sign-in");
     setProblem(
       out.kind === "invalid"
         ? "Not saved. The trial can end at most ten years from today."
@@ -152,12 +159,6 @@ function LimitsDialog({
           After the trial&apos;s last day the company has 14 days of grace, then becomes read-only until you extend or clear the trial. Clear the date when the company converts. Data is never deleted.
         </DialogDescription>
         <form noValidate onSubmit={submit} className="grid gap-4">
-          {problem && (
-            <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
-              <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-              {problem}
-            </p>
-          )}
           <TextField label="Trial ends on" type="date" value={trial} onChange={(e) => setTrial(e.target.value)} disabled={busy} hint="Leave it blank for no trial." />
           <TextField
             label="Seat limit"
@@ -193,6 +194,12 @@ function LimitsDialog({
               </p>
             )}
           </div>
+          {problem && (
+            <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
+              <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+              {problem}
+            </p>
+          )}
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" className={buttonClass} disabled={busy} onClick={onClose}>
               Cancel

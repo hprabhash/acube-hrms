@@ -66,7 +66,30 @@ describe("CompOffSection", () => {
     await user.click(within(dialog).getByRole("button", { name: "Send to approver" }));
     await waitFor(() => expect(f.calls.some((c) => c.method === "POST" && c.url === "/me/comp-off")).toBe(true));
     expect(f.calls.find((c) => c.method === "POST")!.body).toEqual({ workDate: "2026-11-29", reason: "Data centre move" });
-    expect(await within(section).findByText("Your request for Sun 29 Nov went to your approver.")).toBeTruthy();
+    // The outcome is a toast (D-68): its title names it, the sentence says what happened.
+    expect((await screen.findByRole("status", { name: "Request sent" })).textContent).toContain("Your request for Sun 29 Nov went to your approver.");
+  });
+
+  it("withdraws a request just sent from its toast", async () => {
+    const user = userEvent.setup();
+    const pending = co("c4", { workDate: "2026-11-29", status: "pending", workedMinutes: 600, days: null, creditedOn: null, expiresOn: null });
+    const f = routedApi((c) => {
+      if (c.url === "/me/comp-off" && c.method === "GET") return [200, LIST()];
+      if (c.url === "/me/comp-off" && c.method === "POST") return [201, pending];
+      if (c.url === "/me/comp-off/c4/cancel") return [200, { ...pending, status: "cancelled" }];
+      return [500];
+    });
+    render(<CompOffSection api={f.api} today="2026-12-21" />);
+    const section = await screen.findByRole("region", { name: "Compensatory off" });
+    await user.click(await within(section).findByRole("button", { name: "Ask for compensatory off" }));
+    const dialog = await screen.findByRole("dialog", { name: "Ask for compensatory off" });
+    await user.type(within(dialog).getByLabelText(/^Day worked/), "2026-11-29");
+    await user.type(within(dialog).getByLabelText(/^What did you work on\?/), "Data centre move");
+    await user.click(within(dialog).getByRole("button", { name: "Send to approver" }));
+    const toast = await screen.findByRole("status", { name: "Request sent" });
+    await user.click(within(toast).getByRole("button", { name: "Withdraw" }));
+    expect((await screen.findByRole("status", { name: "Request withdrawn" })).textContent).toContain("Your request for Sun 29 Nov is withdrawn.");
+    expect(f.calls.some((c) => c.method === "POST" && c.url === "/me/comp-off/c4/cancel")).toBe(true);
   });
 
   it("puts the API's refusals on the day and withdraws a pending request", async () => {
@@ -159,7 +182,7 @@ describe("HR", () => {
     await user.clear(expiry);
     await user.type(expiry, "60");
     await user.click(within(section).getByRole("button", { name: "Save leave policy" }));
-    await screen.findByRole("status");
+    await screen.findByRole("status", { name: "Leave policy saved" });
     const put = f.calls.find((c) => c.method === "PUT")!;
     expect(put.body).toMatchObject({ compOffEnabled: true, compOffFullDayMinutes: 450, compOffHalfDayMinutes: 240, compOffExpiryDays: 60 });
   });

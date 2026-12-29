@@ -8,11 +8,11 @@
 // follows the choice, Edit and "Publish now" on drafts and scheduled posts, the status segment
 // (so an archived post can be found and restored), "Email requested" (KL-108), and each card
 // button named with its post (the candidate's accessibility rules win over L1049).
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Check, Plus } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { useFirstErrorFocus } from "@/components/app/first-error-focus";
-import { buttonClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, primaryClass } from "@/components/app/kit";
+import { Busy, buttonClass, cardClass, EmptyState, ErrorState, IconTip, inputClass, LoadingRows, PageHeader, primaryClass } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
@@ -20,7 +20,6 @@ import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listBranches, listDepartments, type Branch, type Department } from "@/features/organization/org-client";
-import { Kpi, Kpis } from "@/features/payroll/payroll-reports";
 import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import {
   archivePost,
@@ -50,7 +49,8 @@ import {
   type Field,
   type When,
 } from "./announcement-logic";
-import { FlashMessage, ghostSmall, PinnedChip, PostIcon, postCardClass, Problem, Segment, StatusBadge, type Flash } from "./announcement-parts";
+import { ghostSmall, PinnedChip, POST_ICONS, PostIcon, postCardClass, Problem, Segment, segOptionClass, segTrackClass, StatusBadge } from "./announcement-parts";
+import { toasts } from "@/components/app/toast";
 
 // IMP-136: a post published now notifies its readers (IMP-135); one that comes out on its own at
 // its scheduled time does not yet, so the words promise the notification only for publishing now.
@@ -89,31 +89,22 @@ export function HrAnnouncements({ api, timeZone, now }: { api: ApiClient; timeZo
   const [pins, setPins] = useState<{ of: unknown; map: Record<string, Post> }>({ of: null, map: {} });
   const pinned = pins.of === state ? pins.map : {};
   const [form, setForm] = useState<{ post: Post | null } | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const undo = useRef<HTMLButtonElement>(null);
   const clock = () => now ?? new Date();
 
-  // After Archive the card and its button are gone: focus moves to Undo.
-  useEffect(() => {
-    if (flash?.action) undo.current?.focus();
-  }, [flash]);
-
-  function say(f: Flash) {
-    setProblem(null);
-    setFlash(f);
+  // Outcomes are toasts (D-68): archived posts can be restored from the toast (Undo); toasts are
+  // reachable with Alt+T, so focus is not moved.
+  function say(f: { title: string; detail?: string; action?: { label: string; run: () => void } }) {
+    toasts.success({ title: f.title, description: f.detail, actions: f.action ? [{ label: f.action.label, onClick: f.action.run }] : undefined });
   }
 
   async function act(p: Post, action: Action) {
     setBusy(p.id);
-    setProblem(null);
     const r = await ACTIONS[action](api, p.id);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") {
-      setFlash(null);
-      setProblem(refusal(r));
+      toasts.error({ title: "Couldn't update the announcement", description: refusal(r) });
       return;
     }
     if (action === "pin" || action === "unpin") {
@@ -135,12 +126,13 @@ export function HrAnnouncements({ api, timeZone, now }: { api: ApiClient; timeZo
     const [emptyTitle, emptyText] = EMPTY[shown];
     body = (
       <>
-        <Kpis label="Announcements at a glance">
-          <Kpi label="Published" value={kpis.publishedLast30Days} detail="Last 30 days" />
-          <Kpi label="Scheduled" value={kpis.scheduled} detail="Goes out automatically" />
-          <Kpi label="Average read rate" value={kpis.readRate === null ? "—" : `${kpis.readRate}%`} detail="Within 48 hours" tone={kpis.readRate === null ? undefined : "success"} />
-          <Kpi label="Drafts" value={kpis.drafts} detail="Not visible yet" />
-        </Kpis>
+        {/* .np4 (L1039, CSS L822, L842-843; UX-E-213): four cards of their own. */}
+        <section aria-label="Announcements at a glance" className="grid grid-cols-4 gap-3.5 max-[1100px]:grid-cols-2 max-[720px]:grid-cols-1">
+          <KpiCard label="Published" value={kpis.publishedLast30Days} detail="Last 30 days" />
+          <KpiCard label="Scheduled" value={kpis.scheduled} detail="Goes out automatically" />
+          <KpiCard label="Average read rate" value={kpis.readRate === null ? "—" : `${kpis.readRate}%`} detail="Within 48 hours" good={kpis.readRate !== null} />
+          <KpiCard label="Drafts" value={kpis.drafts} detail="Not visible yet" />
+        </section>
         <Segment label="Status" options={SEGMENTS} value={shown} onChange={setShown} />
         {posts.length === 0 ? (
           <EmptyState title={emptyTitle}>{emptyText}</EmptyState>
@@ -162,13 +154,11 @@ export function HrAnnouncements({ api, timeZone, now }: { api: ApiClient; timeZo
         description={SUBTITLE}
         actions={
           <button type="button" className={cn(primaryClass, "h-8 px-3.5")} onClick={() => setForm({ post: null })}>
-            <Plus aria-hidden="true" className="size-[15px]" />
+            <Plus aria-hidden="true" className="size-4" />
             New announcement
           </button>
         }
       />
-      {flash && <FlashMessage flash={flash} actionRef={undo} />}
-      {problem && <Problem>{problem}</Problem>}
       {body}
       {form && (
         <AnnouncementForm
@@ -196,13 +186,25 @@ export function HrAnnouncements({ api, timeZone, now }: { api: ApiClient; timeZo
 
 // ---- A post (L1042-1050) ----
 
+/** One of the four figures (L1039): its own card, the figure 22px/700; `good` colours the line
+ * under it as the design does for the read rate. */
+function KpiCard({ label, value, detail, good = false }: { label: string; value: ReactNode; detail: string; good?: boolean }) {
+  return (
+    <div className={cn(cardClass, "min-w-0 px-4 py-3.5")}>
+      <p className="text-[12px] text-ac-muted">{label}</p>
+      <p className="mt-0.5 text-[22px] leading-tight font-bold tracking-[-.01em] text-ac-fg num">{value}</p>
+      <p className={cn("text-[12px]", good ? "text-ac-success" : "text-ac-muted")}>{detail}</p>
+    </div>
+  );
+}
+
 function PostCard({ post: p, timeZone, now, busy, onAct, onEdit }: { post: Post; timeZone: string; now: Date; busy: boolean; onAct: (a: Action) => void; onEdit: () => void }) {
   const id = useId();
   const read = readWords(p);
   const open = p.status === "draft" || p.status === "scheduled";
   return (
     <article aria-labelledby={id} className={cn(postCardClass, "max-sm:flex-wrap")}>
-      <PostIcon />
+      <PostIcon icon={p.icon} />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
           <h2 id={id} className="text-[14px] font-semibold break-words text-ac-fg">
@@ -337,11 +339,8 @@ function AnnouncementForm({
   );
   const label = "text-[13px] font-semibold text-ac-fg";
   const field = cn(inputClass, "h-[38px] bg-ac-surface-2");
-  const chip = (on: boolean) =>
-    cn(
-      "h-8 rounded-lg border px-2.5 text-[12.5px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-      on ? "border-ac-primary bg-ac-primary-soft font-semibold text-ac-primary-soft-fg" : "border-ac-border-strong bg-ac-card text-ac-fg-2 hover:text-ac-fg",
-    );
+  // The design's joined choice control (.seg; UX-E-208).
+  const chip = segOptionClass;
   const aud = draft.audience;
   const whens: [When, string][] = [
     ["now", "Publish now"],
@@ -359,7 +358,6 @@ function AnnouncementForm({
         </div>
         <form ref={formRef} noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <div className="grid min-h-0 flex-1 content-start gap-x-3 gap-y-4 overflow-y-auto px-5 pt-[18px] pb-5">
-            {problem && <Problem>{problem}</Problem>}
             <div className="grid gap-1.5">
               <label htmlFor={ids.title} className={label}>
                 Title{req}
@@ -390,7 +388,7 @@ function AnnouncementForm({
                 aria-labelledby={ids.who}
                 aria-invalid={aud.kind !== "department" && shown.audience ? true : undefined}
                 aria-describedby={aud.kind !== "department" ? described("audience") : undefined}
-                className="flex flex-wrap gap-1.5"
+                className={segTrackClass}
               >
                 <button type="button" role="radio" aria-checked={aud.kind === "all"} onClick={() => set({ audience: { kind: "all" } })} className={chip(aud.kind === "all")}>
                   All branches
@@ -445,7 +443,7 @@ function AnnouncementForm({
               <span id={ids.when} className={label}>
                 When{req}
               </span>
-              <RadioGroup aria-labelledby={ids.when} className="flex flex-wrap gap-1.5">
+              <RadioGroup aria-labelledby={ids.when} className={segTrackClass}>
                 {whens.map(([w, words]) => (
                   <button key={w} type="button" role="radio" aria-checked={draft.when === w} onClick={() => set({ when: w })} className={chip(draft.when === w)}>
                     {words}
@@ -472,6 +470,35 @@ function AnnouncementForm({
                 {err("publishAt")}
               </div>
             )}
+            {/* UX-E-214 (D-79): the post's icon, drawn on its tile in every list. */}
+            <div className="grid gap-1.5">
+              <span id={`${ids.pin}-icon`} className={label}>
+                Icon
+              </span>
+              <RadioGroup aria-labelledby={`${ids.pin}-icon`} className="flex flex-wrap gap-1.5">
+                {POST_ICONS.map((i) => {
+                  const on = draft.icon === i.id;
+                  const Icon = i.icon;
+                  return (
+                    <IconTip key={i.id} tip={i.label}>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        aria-label={i.label}
+                        onClick={() => set({ icon: i.id })}
+                        className={cn(
+                          "ac-hit grid size-9 place-items-center rounded-[9px] border outline-none transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                          on ? "border-ac-primary bg-ac-primary-soft text-ac-primary-soft-fg" : "border-ac-border bg-ac-card text-ac-fg-2 hover:bg-ac-surface-2",
+                        )}
+                      >
+                        <Icon aria-hidden="true" className="size-4" strokeWidth={1.9} />
+                      </button>
+                    </IconTip>
+                  );
+                })}
+              </RadioGroup>
+            </div>
             <label htmlFor={ids.pin} className="flex cursor-pointer items-center gap-3 rounded-lg border border-ac-border bg-ac-surface-2 px-3 py-2.5">
               <span className="flex-1 text-[13px] text-ac-fg">Pin to the top</span>
               <Switch id={ids.pin} checked={draft.pinned} onCheckedChange={(v) => set({ pinned: v })} />
@@ -484,14 +511,22 @@ function AnnouncementForm({
               With the notification, where email delivery is set up.
             </p>
           </div>
+          {/* The refusal sits over the footer, by the button just pressed (UX-F-047). */}
+          {problem && (
+            <div className="px-5 pb-3">
+              <Problem>{problem}</Problem>
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-2 border-t border-ac-border bg-ac-card/90 py-3 pr-4 pl-5">
-            <p className="min-w-0 flex-1 text-[12px] text-ac-muted max-sm:basis-full sm:truncate">Pinned posts stay at the top of everyone&apos;s dashboard.</p>
+            <p className="min-w-0 flex-1 text-[12px] text-ac-muted max-sm:basis-full">Pinned posts stay at the top of everyone&apos;s dashboard.</p>
             <button type="button" className={cn(buttonClass, "h-8")} disabled={busy} onClick={onClose}>
               Cancel
             </button>
-            <button type="submit" className={cn(primaryClass, "h-8 px-3.5")} disabled={busy}>
-              <Check aria-hidden="true" className="size-3.5" strokeWidth={2.25} />
-              {busy ? (draft.when === "now" ? "Publishing…" : draft.when === "schedule" ? "Scheduling…" : "Saving…") : submitLabel}
+            {/* aria-disabled, not disabled, while busy: the button keeps its size, label and focus (UX-F-038, UX-F-040). */}
+            <button type="submit" className={cn(primaryClass, "h-8 px-3.5")} aria-disabled={busy || undefined}>
+              <Busy busy={busy} icon={Check} iconStroke={2.25} label={draft.when === "now" ? "Publishing" : draft.when === "schedule" ? "Scheduling" : "Saving"}>
+                {submitLabel}
+              </Busy>
             </button>
           </div>
         </form>

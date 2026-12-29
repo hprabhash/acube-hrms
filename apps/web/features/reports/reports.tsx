@@ -4,10 +4,10 @@
 // with bars and a CSV export. Provisional rules (IMP-070): a report shows only what the
 // viewer's module access also shows; people are grouped by their position on the last day.
 // The report on screen can be saved with its period and filters (IMP-181; RPT-002).
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { ApiClient, Schemas } from "@acube/api-client";
-import { Bookmark } from "lucide-react";
+import { Bookmark, ChevronLeft, ChevronRight } from "lucide-react";
 import {
   EmptyState,
   ErrorState,
@@ -17,7 +17,8 @@ import {
   buttonClass,
   cardClass,
 } from "@/components/app/kit";
-import { useLoad } from "@/components/app/use-load";
+import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { ExportFormats } from "./export-formats";
 import { Count, DrillContext, DrillDialog, rowOf, type DrillAsk } from "./drill";
 import { failMessage } from "@/lib/api-result";
@@ -60,6 +61,9 @@ import {
 import { money, paise, rupees } from "@/features/payroll/payroll-logic";
 import { dayLabel } from "@/features/policy-settings/policy-settings-logic";
 import { SaveReportDialog } from "./save-report-dialog";
+import { PeriodControl, ReportLibrary, type LibraryGroupId, type LibraryItem, type LibraryLink } from "./report-library";
+import { listFavourites, listSaved, setFavourite, type ReportKey } from "./saved-reports-client";
+import { ReportRequestDrawer } from "./report-request";
 
 export type ReportId =
   | "headcount"
@@ -90,19 +94,45 @@ export const TITLES: Record<ReportId | "project_income", string> = {
   access_review: "Access review",
 };
 
-function Bar({ value, max }: { value: number; max: number }) {
+/** The words of a table cell, for the chart's labels and its summary. */
+function textOf(node: ReactNode): string {
+  if (node == null || typeof node === "boolean") return "";
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join("");
+  if (typeof node === "object" && "props" in node) {
+    const props = (node as { props: { children?: ReactNode; n?: number } }).props;
+    // The drill-down count (drill.tsx Count) shows its number, not children.
+    if (props.children === undefined && typeof props.n === "number") return num(props.n);
+    return textOf(props.children);
+  }
+  return "";
+}
+
+const CHART_ROWS = 8;
+
+/** UX-E-417: the bar block above a report's table (Reports.dc.html L1104-1112): a label, a 12px bar
+ * on the surface-2 track with the --c2 fill and the value, for the largest rows. One image with a
+ * summary; the labels are drawn from attributes so the table stays the only text of each row. */
+function ReportChart<T>({ label, rows, name, measure, measureText }: { label: string; rows: T[]; name: (r: T) => string; measure: (r: T) => number; measureText: (r: T) => string }) {
+  const top = [...rows].sort((a, b) => measure(b) - measure(a)).slice(0, CHART_ROWS).filter((r) => measure(r) > 0);
+  if (top.length === 0) return null;
+  const max = Math.max(...top.map(measure));
+  const summary = `${label}${rows.length > top.length ? `, the largest ${top.length} of ${rows.length}` : ""}: ${top.map((r) => `${name(r)} ${measureText(r)}`).join(", ")}`;
   return (
-    <span
-      aria-hidden="true"
-      className="block h-2 w-full min-w-[80px] overflow-hidden rounded-full bg-ac-hover"
-    >
-      <span
-        className="block h-full rounded-full bg-ac-primary"
-        style={{
-          width: `${max > 0 && value > 0 ? Math.max(2, Math.round((value / max) * 100)) : 0}%`,
-        }}
-      />
-    </span>
+    <div role="img" aria-label={summary} className="grid gap-2.5 border-t border-ac-border px-5 py-[18px]">
+      {top.map((r, i) => (
+        <div key={i} aria-hidden="true" className="grid grid-cols-[minmax(0,170px)_minmax(0,1fr)_90px] items-center gap-3 text-[13px] max-sm:grid-cols-[minmax(0,110px)_minmax(0,1fr)_64px]">
+          <span data-label={name(r)} className="break-words text-ac-fg before:content-[attr(data-label)]" />
+          <span className="h-3 overflow-hidden rounded-[3px] bg-ac-surface-2">
+            <span
+              className="block h-full rounded-[3px] bg-ac-c2 transition-[width] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none"
+              style={{ width: `${Math.max(2, Math.round((measure(r) / max) * 100))}%` }}
+            />
+          </span>
+          <span data-label={measureText(r)} className="text-right font-semibold text-ac-fg tabular-nums before:content-[attr(data-label)]" />
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -119,6 +149,21 @@ const longDate = (d: string) =>
 
 const group = (g: { name: string } | null | undefined) =>
   g?.name ?? "Not recorded";
+
+/** UX-E-414: each report's place and one-line description in the library. */
+export const LIBRARY: Record<ReportId, { group: LibraryGroupId; desc: string }> = {
+  headcount: { group: "people", desc: "Who is employed on a day, by branch and department" },
+  movement: { group: "people", desc: "Joiners, leavers and attrition by month" },
+  attendance: { group: "attendance", desc: "Days with a web check-in, by branch and department" },
+  leave: { group: "leave", desc: "Approved days and waiting requests by leave type" },
+  timesheets: { group: "timesheets", desc: "Approved and waiting hours by project" },
+  utilisation: { group: "timesheets", desc: "Billable hours against available hours" },
+  billable_expenses: { group: "payroll", desc: "Claims billable to client projects" },
+  claims_advances: { group: "payroll", desc: "Claims, salary advances and loans" },
+  assets: { group: "assets", desc: "Assets held, handed over and returned" },
+  helpdesk: { group: "helpdesk", desc: "Tickets and their times by queue" },
+  access_review: { group: "access", desc: "Sign-in accounts and the roles they hold" },
+};
 
 /** A report month (YYYY-MM) as "Nov 2026". */
 const monthLabel = (m: string) =>
@@ -147,6 +192,45 @@ export function Reports({
   // Z-40d2 (D-24 (8)): the count whose people are shown, with this page's period and filters.
   const [drilling, setDrilling] = useState<{ label: string; query: DrillQuery } | null>(null);
   const [savedNote, setSavedNote] = useState<string | null>(null);
+  // UX-E-415: the viewer's saved reports head the library (the design's favourites); a failure
+  // only leaves the group out, the full list is on /reports/saved.
+  const [savedList, setSavedList] = useState<LibraryLink[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    void listSaved(api).then((r) => {
+      if (!live || r.kind !== "ok") return;
+      setSavedList(r.data.data.map((x) => ({ id: x.id, name: x.name, desc: TITLES[x.reportKey as ReportId] ?? "Saved report", href: `/reports/saved/${x.id}` })));
+    });
+    return () => {
+      live = false;
+    };
+  }, [api, savedNote]);
+  // UX-E-415 (D-79): the viewer's starred reports; a failure to read them leaves the stars out.
+  const [favourites, setFavourites] = useState<string[] | null>(null);
+  const [requesting, setRequesting] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void listFavourites(api).then((r) => {
+      if (live && r.kind === "ok") setFavourites([...r.data.data]);
+    });
+    return () => {
+      live = false;
+    };
+  }, [api]);
+  // Optimistic: the star changes at once and goes back, with a toast, if the change fails.
+  async function star(id: string, on: boolean) {
+    const before = favourites ?? [];
+    setFavourites(on ? [id, ...before.filter((f) => f !== id)] : before.filter((f) => f !== id));
+    const r = await setFavourite(api, id as ReportKey, on);
+    if (r.kind === "signed_out") return goToSignIn();
+    const name = TITLES[id as ReportId] ?? "The report";
+    if (r.kind !== "ok") {
+      // Undo this change only; another star changed meanwhile stays.
+      setFavourites((now) => (on ? (now ?? []).filter((f) => f !== id) : [...(now ?? []).filter((f) => f !== id), id]));
+      return void toasts.error({ title: on ? "Not added to favourites" : "Not removed from favourites", description: failMessage(r) });
+    }
+    toasts.success({ title: on ? "Added to favourites" : "Removed from favourites", description: name });
+  }
   const [branches, setBranches] = useState<
     { value: string; label: string }[] | null
   >(null);
@@ -209,44 +293,47 @@ export function Reports({
       )
     : null;
 
+  const items: LibraryItem[] = available.map((id) => ({ id, name: TITLES[id], ...LIBRARY[id] }));
+  const saveButton = (
+    <button
+      type="button"
+      className={buttonClass}
+      onClick={() => {
+        setSavedNote(null);
+        setSaving(true);
+      }}
+    >
+      <Bookmark aria-hidden="true" className="size-4" />
+      Save this report
+    </button>
+  );
+  const periodControl =
+    tab === "access_review" || tab === "headcount" ? undefined : (
+      <PeriodControl
+        from={from}
+        to={to}
+        today={today}
+        onPick={(r) => {
+          setFrom(r.from);
+          setTo(r.to);
+        }}
+      />
+    );
+
   return (
-    <div className="grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          role="group"
-          aria-label="Report"
-          className="flex w-fit max-w-full flex-wrap gap-1 rounded-lg border border-ac-border p-0.5"
-        >
-          {available.map((id) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={tab === id}
-              onClick={() => setTab(id)}
-              className={cn(
-                "rounded-md px-3 py-1.5 text-[13px] font-medium",
-                tab === id
-                  ? "bg-ac-primary-soft text-ac-fg"
-                  : "text-ac-muted hover:text-ac-fg",
-              )}
-            >
-              {TITLES[id]}
-            </button>
-          ))}
-        </div>
-        <button
-          type="button"
-          className={buttonClass}
-          disabled={problem !== null}
-          onClick={() => {
-            setSavedNote(null);
-            setSaving(true);
-          }}
-        >
-          <Bookmark aria-hidden="true" className="size-4" />
-          Save this report
-        </button>
-      </div>
+    <div className="flex flex-wrap items-start gap-5">
+      <ReportLibrary
+        items={items}
+        current={tab}
+        onPick={(id) => setTab(id as ReportId)}
+        saved={savedList}
+        favourites={favourites}
+        onStar={(id, on) => void star(id, on)}
+        onRequest={() => setRequesting(true)}
+        sub={`${items.length} ${items.length === 1 ? "report" : "reports"} for your access`}
+      />
+      {requesting && <ReportRequestDrawer api={api} onClose={() => setRequesting(false)} />}
+      <div className="grid min-w-0 flex-[999_1_620px] gap-4">
       {savedNote && (
         <p
           role="status"
@@ -255,21 +342,22 @@ export function Reports({
           {savedNote}{" "}
           <Link
             href="/reports/saved"
-            className="font-medium text-ac-primary underline"
+            className="font-medium text-ac-link underline"
           >
             Open saved reports
           </Link>
         </p>
       )}
+      {/* UX-E-416: custom dates, branch and department stay as an extra filter row. */}
       <section
         aria-label="Filters"
         className={cn(
           cardClass,
-          "grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4",
+          "grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4",
         )}
       >
         {tab === "access_review" ? (
-          <p className="text-[13px] text-ac-muted sm:col-span-2 lg:col-span-4">
+          <p className="text-[13px] text-ac-muted sm:col-span-2 xl:col-span-4">
             As of today. The access review has no period or filters: role grants keep no history.
           </p>
         ) : tab === "headcount" ? (
@@ -332,6 +420,7 @@ export function Reports({
         </>
         )}
       </section>
+      <ReportCardExtras.Provider value={{ header: periodControl, footer: problem === null ? saveButton : undefined }}>
       <DrillContext.Provider
         value={(ask: DrillAsk) =>
           setDrilling({
@@ -376,6 +465,7 @@ export function Reports({
         <BillableExpenseView api={api} period={period} exportFor={exportFor} />
       )}
       </DrillContext.Provider>
+      </ReportCardExtras.Provider>
       {drilling && (
         <DrillDialog api={api} label={drilling.label} query={drilling.query} onClose={() => setDrilling(null)} />
       )}
@@ -393,9 +483,14 @@ export function Reports({
           }}
         />
       )}
+      </div>
     </div>
   );
 }
+
+/** What the live report page adds to each report card (UX-E-416, UX-E-418): the period control in the
+ * header and the save action in the footer. A saved report's card has neither. */
+export const ReportCardExtras = createContext<{ header?: ReactNode; footer?: ReactNode }>({});
 
 function ReportCard({
   title,
@@ -408,25 +503,40 @@ function ReportCard({
   exportButton?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const extra = useContext(ReportCardExtras);
   return (
-    <section aria-label={title} className={cn(cardClass, "min-w-0")}>
-      <div className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
-        <div className="grid gap-0.5">
-          <h2 className="text-[15px] font-semibold text-ac-fg">{title}</h2>
-          <p className="text-[12px] text-ac-muted">{note}</p>
+    // An empty report is part of this card, not a card inside it.
+    <section aria-label={title} className={cn(cardClass, "min-w-0 overflow-hidden [&_[data-empty-state]]:rounded-none [&_[data-empty-state]]:border-0 [&_[data-empty-state]]:shadow-none")}>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+        <div className="grid min-w-0 flex-[1_1_240px] gap-0.5">
+          <h2 className="text-[15px] leading-[22px] font-semibold text-ac-fg">{title}</h2>
+          <p className="text-[12px] leading-[18px] text-ac-muted">{note}</p>
         </div>
-        {exportButton}
+        {extra.header}
       </div>
       {children}
+      {/* UX-E-418: the export bar along the card's foot (Reports.dc.html L1317-1321). */}
+      {(exportButton || extra.footer) && (
+        <div className="flex flex-wrap items-start justify-end gap-2 border-t border-ac-border bg-ac-surface-2 px-5 py-3">
+          <p className="mr-auto self-center text-[12px] text-ac-muted">
+            {exportButton ? "Exports are made for you alone and deleted after 24 hours." : "Save the report to share or schedule it."}
+          </p>
+          {extra.footer}
+          {exportButton}
+        </div>
+      )}
     </section>
   );
 }
+
+const PAGE_ROWS = 25;
 
 function GroupTable<T>({
   label,
   rows,
   columns,
   measure,
+  measureText,
 }: {
   label: string;
   rows: T[];
@@ -436,52 +546,78 @@ function GroupTable<T>({
     numeric?: boolean;
   }[];
   measure: (r: T) => number;
+  /** The chart's value for a row; the measure as a number when absent. */
+  measureText?: (r: T) => string;
 }) {
-  const max = Math.max(0, ...rows.map(measure));
+  const [page, setPage] = useState(0);
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_ROWS));
+  const at = Math.min(page, pages - 1);
+  const shown = rows.slice(at * PAGE_ROWS, (at + 1) * PAGE_ROWS);
+  const name = (r: T) =>
+    columns
+      .filter((c) => !c.numeric)
+      .map((c) => textOf(c.cell(r)))
+      .filter(Boolean)
+      .join(" · ");
   return (
-    <ScrollRegion label={`${label}, scrollable`}>
-      <table
-        aria-label={label}
-        className="w-full min-w-[640px] border-t border-ac-border text-[13px]"
-      >
-        <thead>
-          <tr className="border-b border-ac-border">
-            {columns.map((c) => (
-              <th
-                key={c.head}
-                scope="col"
-                className={cn(thClass, c.numeric && "text-right")}
-              >
-                {c.head}
-              </th>
-            ))}
-            <th scope="col" className={cn(thClass, "w-[28%]")}>
-              <span className="sr-only">Share</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={i} className="border-b border-ac-border last:border-0">
+    <>
+      <ReportChart label={label} rows={rows} name={name} measure={measure} measureText={measureText ?? ((r) => num(measure(r)))} />
+      <ScrollRegion label={`${label}, scrollable`}>
+        <table
+          aria-label={label}
+          className="w-full min-w-[560px] border-t border-ac-border text-[13px]"
+        >
+          <thead>
+            <tr className="border-b border-ac-border">
               {columns.map((c) => (
-                <td
+                <th
                   key={c.head}
-                  className={cn(
-                    tdClass,
-                    c.numeric && "text-right tabular-nums",
-                  )}
+                  scope="col"
+                  className={cn(thClass, c.numeric && "text-right")}
                 >
-                  {c.cell(r)}
-                </td>
+                  {c.head}
+                </th>
               ))}
-              <td className={tdClass}>
-                <Bar value={measure(r)} max={max} />
-              </td>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </ScrollRegion>
+          </thead>
+          <tbody>
+            {shown.map((r, i) => (
+              <tr key={at * PAGE_ROWS + i} className="border-b border-ac-border last:border-0">
+                {columns.map((c) => (
+                  <td
+                    key={c.head}
+                    className={cn(
+                      tdClass,
+                      c.numeric && "text-right tabular-nums",
+                    )}
+                  >
+                    {c.cell(r)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ScrollRegion>
+      {/* UX-E-419: the previous and next footer for a long report (Reports.dc.html L1310-1315). */}
+      {pages > 1 && (
+        <nav aria-label={`${label} pages`} className="flex flex-wrap items-center justify-between gap-3 border-t border-ac-border px-5 py-2.5 text-[12px] text-ac-muted">
+          <span className="tabular-nums">
+            {`${at * PAGE_ROWS + 1}–${at * PAGE_ROWS + shown.length} of ${rows.length}`}
+          </span>
+          <span className="flex gap-1.5">
+            <button type="button" className={buttonClass} disabled={at === 0} onClick={() => setPage(at - 1)}>
+              <ChevronLeft aria-hidden="true" className="size-4" />
+              Previous
+            </button>
+            <button type="button" className={buttonClass} disabled={at >= pages - 1} onClick={() => setPage(at + 1)}>
+              Next
+              <ChevronRight aria-hidden="true" className="size-4" />
+            </button>
+          </span>
+        </nav>
+      )}
+    </>
   );
 }
 
@@ -531,11 +667,9 @@ export function HeadcountResult({ r, exportButton }: Shown<HeadcountReport>) {
       exportButton={exportButton}
     >
       {rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="Nobody to count">
+        <EmptyState inCard title="Nobody to count">
             No one you can report on was employed that day.
           </EmptyState>
-        </div>
       ) : (
         <GroupTable
           label="Headcount by branch and department"
@@ -685,11 +819,9 @@ export function LeaveResult({ r, exportButton }: Shown<LeaveReport>) {
       exportButton={exportButton}
     >
       {rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No leave">
+        <EmptyState inCard title="No leave">
             No approved or waiting leave falls in this period.
           </EmptyState>
-        </div>
       ) : (
         <GroupTable
           label="Leave by type"
@@ -758,11 +890,9 @@ export function AttendanceResult({
       exportButton={exportButton}
     >
       {rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No check-ins">
+        <EmptyState inCard title="No check-ins">
             No one you can report on checked in during this period.
           </EmptyState>
-        </div>
       ) : (
         <GroupTable
           label="Attendance by branch and department"
@@ -826,11 +956,9 @@ export function TimesheetResult({ r, exportButton }: Shown<TimesheetReport>) {
       exportButton={exportButton}
     >
       {rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No hours">
+        <EmptyState inCard title="No hours">
             No submitted or approved hours fall in this period.
           </EmptyState>
-        </div>
       ) : (
         <GroupTable
           label="Timesheet hours by project"
@@ -897,11 +1025,9 @@ export function BillableExpenseResult({ r, exportButton }: Shown<BillableExpense
       exportButton={exportButton}
     >
       {rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No billable expenses">
+        <EmptyState inCard title="No billable expenses">
             No claim billable to a client project falls in this period.
           </EmptyState>
-        </div>
       ) : (
         <GroupTable
           label="Billable expenses by project"
@@ -990,11 +1116,9 @@ export function UtilisationResult({ r, exportButton }: Shown<UtilisationReport>)
         ]}
       />
       {people.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No one in this period">
+        <EmptyState inCard title="No one in this period">
             No one you can report on was employed in this period.
           </EmptyState>
-        </div>
       ) : (
         <GroupTable
           label="Utilisation by person"
@@ -1080,11 +1204,9 @@ export function AssetResult({ r, exportButton }: Shown<AssetReport>) {
         ]}
       />
       {categories.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No assets held or moved">
+        <EmptyState inCard title="No assets held or moved">
             No asset was held, handed over or returned in this period.
           </EmptyState>
-        </div>
       ) : (
         <GroupTable
           label="Assets by category"
@@ -1126,6 +1248,7 @@ const QUEUE: Record<HelpdeskReport["categories"][number]["category"], string> = 
   hr: "HR",
   payroll: "Payroll",
   facilities: "Facilities",
+  reports: "Reports",
 };
 
 function HelpdeskView({ api, period, exportFor }: { api: ApiClient; period: Period; exportFor: ExportFor }) {
@@ -1166,11 +1289,9 @@ export function HelpdeskResult({ r, exportButton }: Shown<HelpdeskReport>) {
         ]}
       />
       {categories.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No help desk queues">
+        <EmptyState inCard title="No help desk queues">
             This report counts the queues you handle. Ask an administrator if you should handle one.
           </EmptyState>
-        </div>
       ) : (
         <GroupTable
           label="Help desk by queue"
@@ -1237,11 +1358,9 @@ export function ClaimsAdvancesResult({ r, exportButton }: Shown<ClaimsAdvancesRe
         ]}
       />
       {claims.length + advances.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No claims or advances">
+        <EmptyState inCard title="No claims or advances">
             No claim, advance or loan falls in this period.
           </EmptyState>
-        </div>
       ) : (
         <>
           {claims.length > 0 && (

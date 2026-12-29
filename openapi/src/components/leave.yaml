@@ -19,8 +19,20 @@ Weekday:
   description: ISO weekday, 1 is Monday and 7 is Sunday.
 LeaveSettings:
   type: object
-  required: [weeklyOffDays, version]
+  required: [weeklyOffDays, crowdWarnPercent, longLeaveDays, version]
   properties:
+    crowdWarnPercent:
+      type: integer
+      minimum: 1
+      maximum: 100
+      description: >-
+        D-78 (2): the HR dashboard warns when this share (percent) or more of a branch's active people are
+        on approved leave on one day. Default 25.
+    longLeaveDays:
+      type: integer
+      minimum: 2
+      maximum: 365
+      description: D-78 (8) - approved leave within a stretch of this many consecutive days or more counts as long leave. Default 30.
     weeklyOffDays:
       type: array
       maxItems: 6
@@ -35,6 +47,16 @@ LeaveSettingsUpdate:
   additionalProperties: false
   required: [weeklyOffDays]
   properties:
+    crowdWarnPercent:
+      type: integer
+      minimum: 1
+      maximum: 100
+      description: Left out, it keeps its value.
+    longLeaveDays:
+      type: integer
+      minimum: 2
+      maximum: 365
+      description: Left out, it keeps its value.
     weeklyOffDays:
       type: array
       maxItems: 6
@@ -352,6 +374,11 @@ LeaveRequest:
       format: uuid
     employee:
       $ref: "./common.yaml#/schemas/PersonRef"
+    branch:
+      description: >-
+        The branch of the employee's position today (the company's date); left out when they have no
+        position today. Shown wherever the request itself is.
+      $ref: "./common.yaml#/schemas/Ref"
     leaveType:
       $ref: "#/LeaveTypeRef"
     startDate:

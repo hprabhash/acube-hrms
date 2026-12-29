@@ -109,6 +109,9 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-00000000d7a1` | Tenant A's policy document Employee handbook (IMP-176) | category handbook, acknowledgement required |
 | `00000000-0000-7000-8000-00000000d7a2` | Version 2 of that document (IMP-176) | effective 2027-01-01, published by HR |
 | `00000000-0000-7000-8000-00000000d7a3` | That version's PDF Employee-handbook-v2.pdf (IMP-176) | purpose policy_document, ready |
+| `00000000-0000-7000-8000-00000000d7a4` | Version 3 (label 4.2) of that document, published as chapters only (D-66) | effective 2027-02-01, no PDF, 9 chapters |
+| `00000000-0000-7000-8000-00000000d7c1` | Chapter 1, Welcome, of that version (D-66) | not changed |
+| `00000000-0000-7000-8000-00000000d7c2` | Chapter 2, Leave, of that version (D-66) | changed: annual leave is now 20 days |
 | `00000000-0000-7000-8000-00000000e180` | Tenant A's saved report Monthly headcount (IMP-180) | headcount, last month, head office, shared with one role, scheduled monthly |
 | `00000000-0000-7000-8000-00000000e181` | The role it is shared with, HR (IMP-180) | a role of tenant A |
 | `00000000-0000-7000-8000-00000000a7c1` | Tenant A's 2026 appraisal cycle (IMP-182) | 2026-01-01 to 2026-12-31, self-reviews due 2027-01-15, ratings due 2027-01-31, open |
@@ -133,5 +136,16 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-000000038311` | Asha A's previous employment at Zentrix Systems, 2015 to 2021 (HR-016) | kept by HR |
 | `00000000-0000-7000-8000-0000000052a1` | A change of the reimbursement settings dated ahead (Z-52a) | bill threshold 5000 from 1 Jan 2027, pending |
 | `00000000-0000-7000-8000-0000000000e9` | Asha A's request to encash earned leave (Z-92c, D-43) | 5 days of 2026, pending |
+| `00000000-0000-7000-8000-000000000f01` | A job opening for two Senior Engineers at Head office A (UX-B-026, D-80 (5)) | open, target 1 Feb 2027 |
+| `00000000-0000-7000-8000-0000000002f1` | Asha A's issued Form 16 Part A for 2025-26 (UX-D-014, D-81 (4)) | issued 10 Jun 2026 |
+| `00000000-0000-7000-8000-0000000002f2` | The signed PDF of that Part A, purpose tax_certificate | ready |
+| `00000000-0000-7000-8000-0000000002f3` | Asha A's voluntary PF request for 10% of basic plus DA (UX-D-021) | pending, then approved from 2026-12 |
+| `00000000-0000-7000-8000-00000000f501` | Kavya Iyer's custody of laptop LAP-0042, not returned (UX-E-110) | open |
+| `00000000-0000-7000-8000-00000000f502` | Laptop LAP-0042, Dell Latitude 5440 | held |
+| `00000000-0000-7000-8000-00000000f503` | HR's recovery of 30,000 for that laptop on Kavya Iyer's exit (UX-E-110, D-78 (5)) | active, then withdrawn |
+| `00000000-0000-7000-8000-00000000f601` | An afternoon on duty at a client's office (UX-A-034, D-82) | pending, approved, then cancelled |
+| `00000000-0000-7000-8000-00000000f602` | The approval request behind that on-duty request | approved |
+| `00000000-0000-7000-8000-00000000f611` | The attendance policy document HR links on the attendance pages (UX-C-032, D-82) | published |
+| `00000000-0000-7000-8000-00000000f612` | That document's version in force | published |
 
 Values such as passwords, tokens and recovery codes in examples (for example `example-password`, `rc-example-0001`) are placeholders, never real secrets.

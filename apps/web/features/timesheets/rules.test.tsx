@@ -142,8 +142,8 @@ describe("MyTimesheet: deadline, note, Done % and reopening", () => {
     render(<MyTimesheet api={api} today="2026-12-01" timeZone={TZ} />);
     expect(await screen.findByText("A day over 9 h needs a note on one of its entries: Mon 30 Nov.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Submit week" }));
-    const dialog = screen.getByRole("dialog", { name: /Submit timesheet/ });
-    await user.click(within(dialog).getByRole("button", { name: "Submit week" }));
+    const dialog = screen.getByRole("alertdialog", { name: /Submit timesheet/ });
+    await user.click(within(dialog).getByRole("button", { name: "Submit for approval" }));
     expect(within(dialog).getByRole("alert").textContent).toContain("Add a note to an entry on Mon 30 Nov");
     expect(calls.some((c) => c.url.endsWith("/submit"))).toBe(false);
   });
@@ -153,8 +153,8 @@ describe("MyTimesheet: deadline, note, Done % and reopening", () => {
     const user = userEvent.setup();
     render(<MyTimesheet api={api} today="2026-12-01" timeZone={TZ} />);
     await user.click(await screen.findByRole("button", { name: "Submit week" }));
-    const dialog = screen.getByRole("dialog", { name: /Submit timesheet/ });
-    await user.click(within(dialog).getByRole("button", { name: "Submit week" }));
+    const dialog = screen.getByRole("alertdialog", { name: /Submit timesheet/ });
+    await user.click(within(dialog).getByRole("button", { name: "Submit for approval" }));
     expect((await within(dialog).findByRole("alert")).textContent).toContain("A day over 9 h needs a note");
   });
 
@@ -167,11 +167,11 @@ describe("MyTimesheet: deadline, note, Done % and reopening", () => {
     expect(await screen.findByText("Cut-over night")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Edit “Tender reconciliation” on Mon 30 Nov" }));
     const dialog = screen.getByRole("dialog", { name: "Edit entry" });
-    expect(within(dialog).queryByLabelText(/Done %/)).toBeNull();
+    expect(within(dialog).queryByRole("radiogroup", { name: "Task completion" })).toBeNull();
     const note = within(dialog).getByLabelText("Note (optional)");
     await user.clear(note);
     await user.type(note, "Cut-over night, with the vendor");
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save entry" }));
     await screen.findByRole("status");
     const body = calls.find((c) => c.method === "PUT")?.body as Record<string, unknown>;
     expect(body.note).toBe("Cut-over night, with the vendor");
@@ -180,23 +180,21 @@ describe("MyTimesheet: deadline, note, Done % and reopening", () => {
 
   it("shows Done % only when the company turns it on, and sends it", async () => {
     const { api, calls } = myApi({ rules: rules({ donePercentEnabled: true }), entries: [entry("x1", { donePercent: 60 })] }, (c) =>
-      c.method === "PUT" ? [200, entry("x1", { donePercent: 80 })] : null,
+      c.method === "PUT" ? [200, entry("x1", { donePercent: 75 })] : null,
     );
     const user = userEvent.setup();
     render(<MyTimesheet api={api} today="2026-12-01" timeZone={TZ} />);
-    expect(await screen.findByText("60% done")).toBeTruthy();
+    // UX-C-005: the Done column shows the value with its bar.
+    expect(await screen.findByRole("cell", { name: "60% complete" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Edit “Tender reconciliation” on Mon 30 Nov" }));
     const dialog = screen.getByRole("dialog", { name: "Edit entry" });
-    const done = within(dialog).getByLabelText("Done % (optional)");
-    await user.clear(done);
-    await user.type(done, "101");
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect(within(dialog).getByText("Give a Done % from 0 to 100.")).toBeTruthy();
-    await user.clear(done);
-    await user.type(done, "80");
-    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    // UX-C-013: Task completion is a segmented radio group; a saved value off the steps stays chosen.
+    const group = within(dialog).getByRole("radiogroup", { name: "Task completion" });
+    expect((within(group).getByRole("radio", { name: "60%" }) as HTMLInputElement).checked).toBe(true);
+    await user.click(within(group).getByRole("radio", { name: "75%" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save entry" }));
     await screen.findByRole("status");
-    expect((calls.find((c) => c.method === "PUT")?.body as Record<string, unknown>).donePercent).toBe(80);
+    expect((calls.find((c) => c.method === "PUT")?.body as Record<string, unknown>).donePercent).toBe(75);
   });
 });
 
@@ -240,7 +238,8 @@ describe("TimesheetWeeks: late weeks and reopening", () => {
     expect(within(dialog).getByText("Give a reason of 3 to 500 characters.")).toBeTruthy();
     await user.type(within(dialog).getByLabelText("Reason for reopening"), "Split Monday by project");
     await user.click(within(dialog).getByRole("button", { name: "Reopen week" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Reopened Asha A's week of 30 Nov – 6 Dec 2026. Asha A can correct it and submit it again.");
+    // The outcome is a toast (D-68): its title names it, the sentence says what happened.
+    expect((await screen.findByRole("status", { name: "Week reopened" })).textContent).toContain("Reopened Asha A's week of 30 Nov – 6 Dec 2026. Asha A can correct it and submit it again.");
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ reason: "Split Monday by project" });
   });
 
@@ -296,7 +295,7 @@ describe("TimesheetSettingsForm", () => {
     await user.click(await screen.findByRole("radio", { name: "From a later day" }));
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2027-01-04" } });
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Timesheet settings saved. It applies from 4 Jan 2027");
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toContain("Timesheet settings saved. It applies from 4 Jan 2027");
     expect(calls.find((c) => c.method === "PUT")?.headers.get("Effective-From")).toBe("2027-01-04");
   });
 
@@ -313,7 +312,7 @@ describe("TimesheetSettingsForm", () => {
     });
     const user = userEvent.setup();
     const { container } = render(<TimesheetSettingsForm api={api} canManage />);
-    expect(await screen.findByText(/Source: Owner decision 2026-12-16 \(item 15\)/)).toBeTruthy();
+    expect(await screen.findByText(/Source: Default set on 16 Dec 2026/)).toBeTruthy();
     expect(screen.getByText("Provisional")).toBeTruthy();
     expect(screen.getByText(/Changes apply to weeks from 21 Dec 2026/)).toBeTruthy();
     expect((screen.getByLabelText("Deadline day") as HTMLSelectElement).value).toBe("1");
@@ -323,7 +322,7 @@ describe("TimesheetSettingsForm", () => {
     await user.type(note, "10");
     await user.click(screen.getByLabelText(/Show Done %/));
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Timesheet settings saved");
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toContain("Timesheet settings saved");
     const put = calls.find((c) => c.method === "PUT");
     expect(put?.headers.get("If-Match")).toBe('"1"');
     expect(put?.body).toEqual({

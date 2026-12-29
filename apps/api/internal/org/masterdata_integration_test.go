@@ -62,7 +62,8 @@ func TestMasterValues(t *testing.T) {
 	if strings.Join(keys, ",") != "employee_statuses,separation_types,family_relations,document_types,banks,bank_account_types,visa_types,countries,helpdesk_categories" {
 		t.Fatalf("lists %v", keys)
 	}
-	if len(lists.Routing) != 4 || lists.Routing[0].Queue != "it" {
+	// Five queues since 00263 (UX-E-414, D-81): Reports is the fifth.
+	if len(lists.Routing) != 5 || lists.Routing[0].Queue != "it" || lists.Routing[4].Queue != "reports" {
 		t.Fatalf("routing %+v", lists.Routing)
 	}
 

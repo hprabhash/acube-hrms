@@ -37,7 +37,7 @@ test("the org admin enters the company's legal details", async ({ browser }, inf
   await main.getByLabel("EPF establishment code", { exact: true }).fill("KN/BNG/0012345/000");
   await main.getByLabel("Authorised signatory", { exact: true }).fill(`Asha A ${Date.now() % 100000}`);
   await main.getByRole("button", { name: "Save legal details" }).click();
-  await expect(main.getByRole("status")).toContainText(/Saved as version \d+/, { timeout: 15_000 });
+  await expect(page.getByRole("status").filter({ hasText: /Saved as version \d+/ })).toBeVisible({ timeout: 15_000 });
   await expect(main.getByLabel("PAN", { exact: true })).toHaveValue("AAACF1234E");
   await expect(main.getByLabel("EPF establishment code", { exact: true })).toHaveValue("KNBNG0012345000");
 });

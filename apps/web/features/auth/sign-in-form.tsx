@@ -128,7 +128,7 @@ function Credentials({
         <FormTile>
           <LogIn size={19} strokeWidth={1.75} />
         </FormTile>
-        <h1 className="text-[22px] leading-7 font-bold text-ac-fg">Sign in</h1>
+        <h1 className="text-[22px] leading-7 font-[650] tracking-[-.015em] text-ac-fg">Sign in</h1>
         <p id="sign-in-lede" className="mt-[3px] text-[13px] text-ac-muted">
           Use your ACUBE work account.
         </p>
@@ -247,7 +247,7 @@ function TwoStep({
         <FormTile>
           <KeyRound size={19} strokeWidth={1.75} />
         </FormTile>
-        <h1 className="text-[22px] leading-7 font-bold text-ac-fg">Two-step verification</h1>
+        <h1 className="text-[22px] leading-7 font-[650] tracking-[-.015em] text-ac-fg">Two-step verification</h1>
         <p className="mt-[3px] text-[13px] text-ac-muted">
           {totp ? "Enter the 6-digit code from your authenticator app." : "Enter one of the recovery codes you saved. Each code works once."}
         </p>

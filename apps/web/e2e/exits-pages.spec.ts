@@ -41,6 +41,11 @@ test("HR's exits page", async ({ page }, info) => {
   await expect(clearance).toContainText("Flagged", { timeout: 15_000 });
   await expect(sheet.getByRole("button", { name: "Mark HR cleared" })).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Change terms" })).toBeVisible();
+  // UX-E-110 (D-78 (5)): the laptop not returned, with HR's recovery, and a withdrawn one on record.
+  const devices = sheet.getByRole("region", { name: "Devices not returned" });
+  await expect(devices).toContainText("Recovery ₹30,000");
+  await expect(devices).toContainText("Withdrawn: Pixel 8 (PH-0007)");
+  await expect(devices.getByRole("button", { name: "Withdraw the recovery for LAP-0101" })).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-hr-sheet.png` });
   await sheet.getByRole("tab", { name: "Details" }).click();
@@ -124,7 +129,7 @@ test("the exit settings", async ({ page }, info) => {
   await page.goto("/hr/exits/settings");
   const main = page.getByRole("main");
   await expect(main.getByRole("spinbutton", { name: "Confirmed" })).toHaveValue("60", { timeout: 15_000 });
-  await expect(main).toContainText("BR-EXT-001");
+  await expect(main).toContainText("Provisional default");
   await main.getByRole("spinbutton", { name: "On probation" }).fill("400");
   await main.getByRole("button", { name: "Save settings" }).click();
   await expect(main.getByText("Enter whole days from 0 to 365.")).toBeVisible();

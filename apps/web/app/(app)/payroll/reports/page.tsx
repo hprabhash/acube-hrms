@@ -17,10 +17,6 @@ export default async function PayrollReportsPage() {
     <>
       <AppHeader title="Payroll reports" />
       <PageMain>
-        <PageHeader
-          title="Payroll reports"
-          description="Approved payroll by month, department and employee, and today's salary structure. With the export permission, every report is a CSV file only you can download, for 24 hours; reading or exporting one is recorded in the audit log."
-        />
         {canRuns || canSalary ? (
           <PayrollReportsScreen
             csrfToken={session.csrfToken}
@@ -30,7 +26,11 @@ export default async function PayrollReportsPage() {
             today={businessDate(session.organization.timezone)}
           />
         ) : (
-          <NoAccess what="payroll reports" />
+          <>
+            {/* With access, the reports draw the header card with their tabs (UX-D-030). */}
+            <PageHeader title="Payroll reports" />
+            <NoAccess what="payroll reports" />
+          </>
         )}
       </PageMain>
     </>

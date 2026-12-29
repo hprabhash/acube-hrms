@@ -5,15 +5,15 @@
 // payroll months (a change applies after them, never rewriting them); the history; and, for org
 // admins, Lock and Unlock with a reason. No design exists for this page (IMP-074): it uses the
 // shared card, pill and dialog patterns. The server decides every right; the page only says them.
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import Link from "next/link";
 import type { ApiClient } from "@acube/api-client";
-import { ErrorState, FormDialog, LoadingRows, NoAccess, TextField, buttonClass, cardClass } from "@/components/app/kit";
+import { Busy, ErrorState, FormDialog, LoadingRows, NoAccess, TextField, buttonClass, cardClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
 import { formatDateTime } from "@/features/security/format";
 import {
   cancelScheduledChange,
@@ -27,6 +27,7 @@ import {
   type ScheduledPolicyChange,
 } from "./policy-settings-client";
 import { appliesFrom, changedLine, closedLine, dayLabel, fieldLabel, lockLine, reasonError, valueWords, versionRows } from "./policy-settings-logic";
+import { plainSource } from "@/lib/plain-source";
 
 const PILL = "inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full px-2 text-[11px] font-semibold whitespace-nowrap";
 
@@ -36,11 +37,13 @@ export function PolicySettingsPage({ api, timeZone }: { api: ApiClient; timeZone
   const [locking, setLocking] = useState<{ area: PolicySetting; lock: boolean } | null>(null);
   const [history, setHistory] = useState<PolicySetting | null>(null);
   const [ahead, setAhead] = useState<PolicySetting | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
 
-  useEffect(() => {
+  // Each load that arrives replaces the list; compared while rendering, not in an effect.
+  const [seeded, setSeeded] = useState<typeof state | null>(null);
+  if (seeded !== state) {
+    setSeeded(state);
     if (state.kind === "ok") setList(Array.from(state.data.data));
-  }, [state]);
+  }
 
   if (state.kind === "loading" || (state.kind === "ok" && !list)) return <LoadingRows rows={4} label="Loading policy settings" />;
   if (state.kind === "forbidden") return <NoAccess what="policy settings" />;
@@ -50,16 +53,16 @@ export function PolicySettingsPage({ api, timeZone }: { api: ApiClient; timeZone
   function done(updated: PolicySetting, lock: boolean) {
     setList((l) => l && l.map((x) => (x.area === updated.area ? updated : x)));
     setLocking(null);
-    setFlash(
+    // The outcome is a toast (D-68). No Undo: locking and unlocking each need their own reason.
+    toasts.success(
       lock
-        ? { title: `${updated.title} locked`, detail: "Its owners see it read-only until an org admin unlocks it." }
-        : { title: `${updated.title} unlocked`, detail: "Its owners can change it again. The lock stays in the history." },
+        ? { title: `${updated.title} locked`, description: "Its owners see it read-only until an org admin unlocks it." }
+        : { title: `${updated.title} unlocked`, description: "Its owners can change it again. The lock stays in the history." },
     );
   }
 
   return (
     <div className="grid gap-4">
-      {flash && <FlashMessage flash={flash} />}
       <p className="m-0 max-w-[72ch] text-[13px] leading-normal text-ac-fg-2">
         Each change is kept as a new version with who made it. A change never rewrites a closed payroll month: it applies from the day after.
       </p>
@@ -69,10 +72,7 @@ export function PolicySettingsPage({ api, timeZone }: { api: ApiClient; timeZone
             key={p.area}
             area={p}
             timeZone={timeZone}
-            onLock={(lock) => {
-              setFlash(null);
-              setLocking({ area: p, lock });
-            }}
+            onLock={(lock) => setLocking({ area: p, lock })}
             onHistory={() => setHistory(p)}
             onAhead={() => setAhead(p)}
           />
@@ -128,7 +128,7 @@ function AreaCard({
         <dd className="m-0 text-ac-fg">{lockLine(p.lock)}</dd>
       </dl>
       <p className="m-0 text-[12px] text-ac-muted">{changedLine(p, timeZone)}</p>
-      <p className="m-0 text-[12px] text-ac-muted">Source: {p.source}</p>
+      <p className="m-0 text-[12px] text-ac-muted">Source: {plainSource(p.source)}</p>
       {p.statutory && <p className="m-0 text-[12px] font-semibold text-ac-warning">Owner-approved; awaiting adviser confirmation</p>}
       {closed && <p className="m-0 text-[12px] text-ac-fg-2">{closed}</p>}
       {p.lock && !p.canLock && <p className="m-0 text-[12px] text-ac-fg-2">Read-only until an org admin unlocks it</p>}
@@ -238,14 +238,15 @@ const STATE_WORDS: Record<ScheduledPolicyChange["state"], string> = { pending: "
 function AheadDialog({ api, area, timeZone, onClose }: { api: ApiClient; area: PolicySetting; timeZone: string; onClose: () => void }) {
   const [state, reload] = useLoad(() => listScheduledChanges(api, area.area), [api, area.area]);
   const [busy, setBusy] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  // A refusal shows on the change just cancelled, not above the list (UX-F-047).
+  const [problem, setProblem] = useState<{ id: string; text: string } | null>(null);
   async function cancel(c: ScheduledPolicyChange) {
     setBusy(c.id);
     setProblem(null);
     const r = await cancelScheduledChange(api, area.area, c.id);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind !== "ok" && !(r.kind === "conflict" && r.code === "not_pending")) setProblem(failMessage(r));
+    if (r.kind !== "ok" && !(r.kind === "conflict" && r.code === "not_pending")) setProblem({ id: c.id, text: failMessage(r) });
     reload();
   }
   return (
@@ -255,11 +256,6 @@ function AheadDialog({ api, area, timeZone, onClose }: { api: ApiClient; area: P
         <DialogDescription>
           Changes saved to apply from a later day. Each becomes a new version on its day, unless the area is locked by then.
         </DialogDescription>
-        {problem && (
-          <p role="alert" className="m-0 text-[13px] text-ac-error">
-            {problem}
-          </p>
-        )}
         {state.kind === "loading" && <LoadingRows rows={2} label="Loading the changes dated ahead" />}
         {state.kind !== "loading" && state.kind !== "ok" && <ErrorState message={failMessage(state)} onRetry={reload} />}
         {state.kind === "ok" &&
@@ -294,8 +290,15 @@ function AheadDialog({ api, area, timeZone, onClose }: { api: ApiClient; area: P
                         aria-label={`Cancel change from ${dayLabel(c.applyOn)}`}
                         onClick={() => void cancel(c)}
                       >
-                        Cancel change
+                        <Busy busy={busy === c.id} label="Cancelling the change…">
+                          Cancel change
+                        </Busy>
                       </button>
+                      {problem?.id === c.id && (
+                        <p role="alert" className="mt-2 text-[13px] text-ac-error">
+                          {problem.text}
+                        </p>
+                      )}
                     </div>
                   )}
                 </li>
@@ -315,7 +318,7 @@ function VersionItem({ version: v, timeZone }: { version: PolicySettingVersion; 
         <span className="text-[12px] text-ac-muted">{appliesFrom(v.effectiveFrom)}</span>
       </div>
       <p className="m-0 text-[12px] text-ac-muted">{changedLine({ version: v.version, changedBy: v.changedBy, changedAt: v.changedAt }, timeZone)}</p>
-      <p className="m-0 text-[12px] text-ac-muted">Source: {v.source}</p>
+      <p className="m-0 text-[12px] text-ac-muted">Source: {plainSource(v.source)}</p>
       <dl className="m-0 grid grid-cols-[minmax(0,auto)_1fr] gap-x-3 gap-y-0.5 text-[12px]">
         {versionRows(v).map((r) => (
           <div key={r.label} className="contents">

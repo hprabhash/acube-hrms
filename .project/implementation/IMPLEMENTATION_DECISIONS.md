@@ -9064,3 +9064,353 @@ The same run found two more stale pinned lists, both updated with a comment:
   - It logs each row as it is measured.
   - `ACUBE_PERF_HOLD` keeps the seeded database for profiling.
   - Test 10's catalogue pins were brought up to date for 00242 to 00246.
+
+## IMP-395: Issued tax certificates (UX-D-014; owner decision D-81 (4))
+
+- **Decision (owner, D-81 (4)):** an employee downloads their own Form 16 / Form 130 once payroll issues it; every download is audited; drafts are never shown.
+- **What "issue" means here:** the certificate is generated and signed on the income-tax portal (TRACES), not by ACube. Payroll (payroll.filings.export for all branches, the permission of every statutory output) uploads each employee's signed PDF a part at a time on Statutory filings › Issued certificates. A new file purpose, `tax_certificate`, takes one PDF of up to 10 MB.
+- **Parts:** A and B for Form 16 (tax years to 2025-26); A, B and C for Form 130 (from 2026-27, Income-tax Rules 2026 rule 215, as the Form 130 Part B/C draft of IMP-178 already reads it). Provisional until the CA confirms (BR-TAX-002). A part C before 2026-27 is refused by the database and the API.
+- **Replacing:** issuing a part again replaces it; `tax_certificates` is append-only and the latest of a part is in force, so a corrected certificate never erases the first (tax records are kept, F7).
+- **Who is listed:** everyone with a line in an approved or paid run of the tax year, as for the Form 130 draft; issuing to someone not paid that year is 409 `not_paid`.
+- **Telling the employee:** a notification, `payroll.tax_certificate_issued`, in the app and by email, with no attachment; the title names the tax year by its first year ("the tax year from April 2025"), as notification parameters allow four-digit years only. The design's "notify me" button is not drawn: the notice is automatic.
+- **Reading:** the employee (row-level security and the file read rule) and payroll for all branches (`payroll.filings.export`, `payroll.salary.view` or `payroll.salary.manage`). A former employee keeps the Form 16 tab.
+- **Migration 00280:** while testing, db test 266 showed 11 policies written since 00255 (including 00277's and 00278's) calling a row-independent check per row. 00280 wraps them as `(SELECT app.f(...))`, generated from the catalog; each expression is unchanged once the wrap is removed.
+- **Tests:** db tests 289, 266, 10 and 16; Go TestTaxCertificates and the files package; web ux-d-014-form16, ux-d-014-issue-certificates and my-payroll-tabs; e2e my salary, year to date and Form 16, and Payroll › Statutory filings, on desktop and mobile.
+
+## IMP-396: The salary advance under D-81 (3) (UX-D-014, UX-D-020)
+
+- **Decision (owner, D-81 (3)):** up to one month's last net pay, a reason, 1 to 3 monthly recoveries, HR approves, paid outside payroll, recovered as a deduction like loans, one open at a time, limits editable in payroll settings.
+- **Already built (IMP-108, IMP-164):** the limit (advance_net_percent 100 of the latest paid net pay), the reason (the request's purpose, required), approval by payroll's salary managers, recovery in regular runs after tax, one advance open at a time, and every limit editable in Payroll settings › Loans. Advances are not paid in a run (only recovered), so they are paid outside payroll.
+- **Changed:** the recovery range default, 2 to 6 months, becomes 1 to 3 (migration 00281). A company still on the untouched defaults (never changed by a person, the area not locked) moves, recorded as a new version of the loans area with the decision as its source; a company that set its own range keeps it; requests already made keep their terms. The loan calculator's month chips gain 1.
+- **My payroll › Advance:** what the person may take and why not (open, no paid payslip, not offered), the Loans page's request form set to an advance, and their advances; personal loans and gratuity stay on Loans & gratuity. Hidden from a former employee.
+- **Not drawn from the design:** the amount cards (half or one month's gross), the reason chips with a supporting document, and approval by the manager and the CEO. D-81 sets one month's last net pay, a written reason and payroll's approval.
+- **Tests:** db tests 290 and 101 (the default's expectations follow the decision: 1 to 3, a 4-month advance refused); Go loan tests (the default range and the over-range refusals at 4 months); web ux-d-014-advance, loans, my-payroll-tabs and payroll (the Form 16 to-do item); e2e my payroll tabs and loan settings, desktop and mobile.
+
+## IMP-397: Voluntary PF (UX-D-021; D-78 (4); migration 00282)
+
+- **Decision (owner, D-78 (4)):** the employee asks for a percentage of basic plus DA (0-100%), HR approves, payroll deducts it from the next run, changed once a financial year; provisional, for the CA to confirm. The rule as built is in BUSINESS_RULE_DECISIONS (BR-PF-VPF).
+- **Data:** `employee_vpf_elections` (a request, then payroll's decision; nothing changed after it, nothing deleted; one pending per person and one approval per tax year by unique indexes; the start month and the tax year set by the trigger). `payroll_run_lines.pf_voluntary` holds the month's VPF. `app.payroll_input_marks` folds the approvals in force into the PF options mark, so an approval after computing shows the run's inputs changed and a company without VPF keeps its fingerprints. `app.my_pf_option()` gives the employee their PF option, which they cannot read from the statutory numbers.
+- **Basis:** the wages-class earnings, not the run's PF wages (the Code on Wages adds excluded allowances above half back into PF wages; the decision says basic plus DA). Found by TestVoluntaryPF, which first saw ₹5,000 for an expected ₹4,000.
+- **Where it counts:** the year's PF for 80C (YTD, this month and the projection), the employee's tax statement and the Form 16 draft, and the ECR's employee share remitted.
+- **Screens:** My payroll › Salary has the design's VPF card (not for a former employee; "Save" is "Ask payroll", and the choices run past the design's 20% to the decision's 100%). Declaration has the PF contribution card, read-only: the design lets the employee pick the PF base, but payroll records it (Z-21c, D-10), so it shows the option and says to ask payroll; the top row now goes to one column below 760px as the design's .pgrid2 does. Payroll's Loans & advances lists voluntary PF requests (the same approvers; the design draws no payroll view).
+- **Not built:** VPF in settlement and off-cycle runs; the payroll register shows VPF among other deductions.
+- **Tests:** db tests 291, 10 (+2 functions, to 807), 16; Go TestVoluntaryPF (payrun) and TestVoluntaryPF (integration); web ux-d-021-vpf; e2e my salary, my tax declaration and loans and advances, desktop and mobile. The demo seed's longer advance request became 3 months (U22c's default; found by the full Go payroll run).
+
+## IMP-398: Recovery for a device not returned (UX-E-110; D-78 (5); migration 00283)
+
+- **Decision (owner, D-78 (5)):** an unreturned asset goes on exit clearance; HR may add a recovery deduction by hand with a note on the settlement, never automatically. The rule as built is in BUSINESS_RULE_DECISIONS (BR-EXT-ASSET).
+- **Data:** `exit_asset_recoveries` (HR's value and note for a custody still open; the database sets the leaver and the device's name and tag; one in force per custody by a unique index; only withdrawn, once, and never deleted; refused on a withdrawn or cancelled exit and once the settlement is approved; never on one's own exit). `app.exit_assets_held(case)` lists the devices still held for those who handle the exit, as `app.exit_clearance_context` counts them, so HR need not read the asset register. `app.payroll_input_marks` folds the recoveries in force into a settlement's exit terms, so a change after computing shows the inputs changed.
+- **Settlement:** the engine recovers each after loans and advances within what is left of the deduction cap (the same cap as loans; statutory deductions inside it by default); the rest is a receivable line. The line's basis carries HR's note. The loader no longer treats every recovery line with a reference as a loan (only LOAN and ADV), found by the integration test.
+- **Screens:** the exit sheet's Clearance tab, for exit managers, lists the devices not returned with Add recovery (value, with the register's purchase value for reference only, and why) and Withdraw, and the withdrawn ones on record. The asset page's Initiate recovery (Undo2, as the design) links to the holder's open exit's sheet, and reads Recovery requested once one is in force; the API names the exit only to those who manage it, so it shows without assets.manage.
+- **Contract:** the value is named `value`, as settlement lines are (`amount` is kept for billing by the contract rules).
+- **Tests:** db tests 292, 10 (+2 functions, to 809), 16; Go TestAssetRecovery (settlement) and TestExitAssetRecovery (integration); web ux-e-110-asset-recovery and ux-e-assets; e2e exits and assets pages, desktop and mobile.
+
+## IMP-399: The payslip template (UX-D-027; D-79; migration 00284)
+
+- **Decision (owner, D-79, 2026-12-27):** build the design's features, payslip templates included. The rule as built is in BUSINESS_RULE_DECISIONS (BR-PAY-SLIP); provisional.
+- **Data:** `payslip_settings`, one row per company (added for each new tenant by trigger): eight switches, the five the PDF already printed on (PAN, bank, UAN, days, year to date) and three off (leave left, projected annual tax, signatory), so nothing changes until a company chooses. A policy settings area, `payslip_template` (IMP-152): versioned at commit, lockable by an org admin, read by settings managers and salary managers and viewers with all-branch grants, changed only by settings managers. `app.payslip_template()` (definer) lets the employee's own payslip read it. `payroll_run_lines.projected_tax` records the tax year's tax the engine worked out for the month (null for months computed before, and on lines that stopped before tax).
+- **PDF:** `payslipPDFWith` takes the switches: PAN, UAN and days in the facts grid; the account on the net pay line; the year to date section; the projected annual tax after the projected taxable salary; the leave left on the day the PDF is drawn (paid types with an allowance, as the employee's balances show them: `leave.LeftThisYear`); and the authorised signatory, with their signature image, from the legal details the run recorded. The design's "Company seal and signature" is drawn as the signatory and signature, because the company keeps no seal image.
+- **Sample:** GET `/payroll/settings/payslip-template/sample?show=…` draws the design's fictional payslip with the company's letterhead and the details named (none without `show`), so "Download sample PDF" shows the switches on screen before they are saved. Nothing is stored.
+- **Screen:** its own page, `/payroll/settings/payslip-template`, linked from the payroll settings header like loans and reimbursements (the app's pattern in place of the design's tab bar).
+- **Contract:** `PolicySettingArea` gains `payslip_template` (recorded in approved-breaking-changes.txt under D-79; no external clients). `Payslip.projectedTax` is optional and nullable.
+- **Also:** the idempotent-operation count test (contract_test.go) is raised to 88 for the three creating POSTs of IMP-396 to IMP-398 that it had not counted.
+- **Tests:** db tests 293, 10 (+2 functions, to 811), 16, 95, and 14 (three reserved names already written by the database added); Go TestPayslipTemplatePDF (unit) and TestPayslipTemplate (integration); web ux-d-027-payslip-template; e2e payslip-template, desktop and mobile.
+
+## IMP-400: On duty and early departures (UX-A-034; D-82; migration 00285)
+
+- **Decision (owner, D-82, 2026-12-27):** on-duty requests for a day or part of a day, with the place and the reason; the manager approves them as for work from home; approved on duty counts as present. Early departures are today's (the owner's word over the design's "yesterday"): the last check-out today before the shift's end less its early-going grace. The rule as built is BR-ATT-ONDUTY; provisional.
+- **Data:** `on_duty_requests` (whole days within one month, counting working days by the leave calendar, or one day's part with its times), row-level security on the attendance permissions, the leave status guard and the payroll lock. `app.attendance_on_duty_days` feeds the day view; `app.attendance_today_on_duty` counts today's on duty (all day, or part of it without a check-in, never with work from home). `app.payroll_unpaid_leave` no longer counts an approved on-duty day as unpaid. Notifications `on_duty.approved` and `on_duty.rejected`; audit actions `on_duty.requested` and `on_duty.cancelled`.
+- **Rules in the day view:** a whole on-duty day is worked without punches and raises no flag; a part day excuses lateness when it covers the shift's start and early leave when it covers its end, and its minutes outside the punches count towards the half-day threshold; no outside-office mark on an on-duty day. Never over leave, work from home or another on-duty request (409 overlapping_request); work from home refuses an on-duty day too.
+- **API:** GET and POST `/me/on-duty` (Idempotency-Key), POST `/me/on-duty/{id}/cancel` (pending, or approved and not started), GET `/on-duty/{id}` for the approver and attendance readers in scope. Approved in the approvals inbox as `on_duty.request`, in bulk too. `AttendanceDay.onDuty`, `AttendanceToday.onDuty` and `earlyDepartures` are optional.
+- **Screens:** My attendance has an On duty section with the request drawer (whole days or part of a day); the month reads "On duty" and the day panel says where; the approvals inbox has an On duty tab; the HR dashboard's Attendance today draws the design's "On duty / travel" part and the early departures fact.
+- **Also:** the idempotent-operation count is 89 (requestOnDuty).
+- **Tests:** db tests 294, 10, 16; Go TestOnDutyRequests, TestOnDutyCountsAsPresent, TestAttendanceTodayOnDutyAndEarly, and the attendance, approvals, leave, contract and payroll packages; web ux-a-034-on-duty, overview, z92d; e2e on-duty, people-overview-pages and attendance-pages, desktop and mobile.
+
+## IMP-401: The attendance policy link (UX-C-032; D-82; migration 00286)
+
+- **Decision (owner, D-82, 2026-12-27):** HR picks a published policy as the attendance policy, and the attendance page links it, as HTML and as a PDF.
+- **Data:** `attendance_settings.policy_document_id`, null by default, a foreign key on the company's own policy documents; versioned and locked with the attendance policy area (the store row).
+- **API:** PUT `/attendance-settings/policy-document` (attendance.manage for all branches; a published document, not archived; null for none; audited as `attendance.settings_updated`). `AttendanceSettings.policyDocument` names it, marked archived if it was archived since (Policies hides an archived document from people who do not manage policies, so one HR cannot read is archived). GET `/attendance/policy` gives every signed-in user the version in force when Policies shows it to them: not archived, in force today, everyone's or in the version's audience; null otherwise.
+- **Screens:** Read policy (Policies opens it at once from `?document=` when it has chapters) and Download policy (the uploaded PDF, else the rendered one, through the reader's own download) in the HR attendance header and on My attendance, last among the actions so their arrival moves nothing; HR's choice is a section of Shifts & rules, read-only when the area is locked. The page title stays "Attendance": the leave rules have their own page.
+- **Tests:** db test 295; Go TestAttendancePolicy; web ux-c-032-attendance-policy; e2e attendance-policy, desktop and mobile.
+
+## IMP-402: The inventory's Sort, Group and card view, and the IT assets figures (UX-E-104, UX-E-109; D-79)
+
+- **Decision (owner, D-79, 2026-12-27):** build the design's features.
+- **Sort:** `GET /assets` takes `sort` (tag, name, category, status, holder, purchaseDate, warrantyEnd; the tag by default) and `dir`, and pages in that order: the cursor carries the order, the value and whether the device had none; devices without the value come last in either direction, ties by tag; a cursor of another order, or an unknown order, is refused (422). The inventory's Sort is the kit's SortMenu.
+- **Group and cards:** Group (Type, Status, Branch) groups the rows on screen in the field's own order, as the help desk does, each group headed with its count (a row group in the table). The Table / Card view toggle is now a kit part (`components/app/view-toggle.tsx`, the help desk's, moved), its choice kept in the browser per list (`acube.view.assets`).
+- **Figures:** `AssetSummary` gains `byCategory` and `inStockByCategory`. The device page has the design's "IT assets" header card: tagged assets (with retired), assigned (with its share of the devices not retired), in stock (with the laptops ready) and under repair; the inventory's In stock tile says the laptops ready too; the directory's category chips carry their counts. Not drawn: "Awaiting recovery", because who is leaving is for the exits' readers, not every asset reader; and "with n vendors", because maintenance records have no open or closed state.
+- **Tests:** Go TestAssetSortAndCategories and the assets package; web ux-e-104-sort-group-cards, ux-e-summary (fixtures gain the contract's new fields; the In stock line is the design's), helpdesk; e2e assets and help desk, desktop and mobile.
+
+## IMP-403: Asset requests approved or rejected in bulk (UX-E-120; D-79)
+
+- **Decision (owner, D-79):** build the design's features; ITApprovals.dc.html selects requests and approves them, or rejects them with one reason.
+- **API:** `POST /asset-requests/bulk-advance` (advanceAssetRequestsInBulk) takes `approved` or `rejected`, an optional note (required to reject) and 1 to 50 request ids. The whole call is refused for a caller without assets.manage (403), another stage, a list out of range or a rejection without its note (422). Each request then moves exactly as one advance would, in its own transaction: the caller must cover the requester and not be them, the move must be allowed from its stage, the requester is told, and it is audited (asset_request.advanced). A refusal (bad_stage, not_found, forbidden) is returned for that request and never stops the others. The single advance and the bulk share one function. No idempotency key: a repeated call refuses what has already moved (bad_stage).
+- **Web:** a checkbox on each submitted request the caller may decide (never their own, never one past submitted) and Select all for those on screen; the kit's selection bar with Approve and Reject; one dialog for the note or the reason; a toast with the count and the names of any refused.
+- **Generated names:** the new `refused` outcome made oapi-codegen prefix the approvals bulk result's constants (`ApprovalBulkResultDataOutcomeDecided`, `...Refused`); approvals.go uses those names. No wire change.
+- **Tests:** Go TestAssetRequestBulkAdvance, the assets, approvals and contract packages; web ux-e-120-bulk-requests; e2e asset requests (the mock answers GETs only, so the browser step stops at the dialog), desktop and mobile.
+
+## IMP-404: Sort on the payroll tables (UX-D-036)
+
+- The kit's SortMenu now stands beside Filter on Declarations, the filing tracker, Proof verification and the reimbursement claims tables, as the design's `.tblbar` has it. Each table loads its rows in one answer, so the sort runs over the rows loaded, through a new kit helper `sortRows` (components/app/sort-menu.tsx): stable, text by natural, case-blind collation, numbers by size, blanks last in either direction.
+- The default is the order the API gives, named for what it is: Declarations by employee code, filings by due date, and "Queue order" / "List order" for proofs and claims, whose API order is not one field. Filing status sorts by what needs doing first (overdue, due, filed), ties by due date.
+- Tests: sort-menu (sortRows), declarations (Name, Descending); payroll web tests; e2e payroll, statutory filings and tax proofs, desktop and mobile.
+
+## IMP-405: This month's challans, and the kit's class names on server pages (UX-D-037)
+
+- **Challans card:** the statutory page's right column (Statutory.dc.html L1341, L2264) now has "This month's challans" under the Form 130 card: the latest wage month's challans up to today, each with its authority, whether it is paid (the recorded filing date) or when it is due, and what the approved runs deducted. It reads the tracker's own filings, because the tracker now draws the page's two columns (`side`), so there is one request. The design's member counts ("214 members") are not in the filings and are not drawn.
+- **Defect fixed (found while checking the card):** `components/app/kit.tsx` is a client module, so a server page receives its exports as client references. Passed straight to a client component they resolve, but combined on the server (`cn(cardClass, ...)`, `cn(buttonClass, ...)`) the class was lost. The statutory page's Form 130 card had no card styling and its links were not buttons; the employees page's header links had no button size. The class names now live in `components/app/classes.ts`, a plain module; the kit re-exports them for client code, and every server file imports them from there. A guard test (`components/app/classes.test.ts`) fails when a server file imports them from the kit; it was seen failing on such an import before passing.
+- **Tests:** filing-tracker (two columns, one request, the card's rows, no challans yet), classes; component, payroll, employees, reports and security web tests; e2e statutory filings and employees, desktop and mobile.
+
+## IMP-406: Payroll reports as Excel or PDF (UX-D-031; D-79)
+
+- **Decision (owner, D-79):** build the design's features; PayrollReports.dc.html offers Excel, PDF and CSV.
+- **API:** `POST /payroll/reports/exports` takes an optional `format` (the Reports page's ReportFileFormat: csv, xlsx, pdf; csv when left out). The table is laid out as before, as CSV, and for Excel or PDF it is read back from that CSV and written by the same writer the Reports page uses, so the three files hold the same rows. The PDF is headed by the table's name (Payroll register, Payroll journal, Cost by department, Salary structure, Year to date, Tax declarations, Gratuity) and what it covers (the month, the off-cycle run's label, the day, the employee and tax year, or the tax year). The format is audited with the export's parameters; the figures never are.
+- **Refactor:** the table-file writer (CSV, Excel, A4 PDF) moved from the reports package to `internal/platform/tablefile`, so payroll uses it without importing another feature package; the PDF writer's own tests moved with it.
+- **Web:** the payroll reports' context card has the Reports page's three buttons (Export CSV, Export Excel, Export PDF; Excel the primary one) through `ExportFormats`, which now passes `disabled` and `rows` to each button.
+- **Limit kept:** the PDF uses the standard fonts, as the Reports page's PDFs do (characters outside Western European text print as "?"); UX-D-011 covers the font.
+- **Tests:** Go TestPayrollReportExportFormats (Excel and PDF of the register, rows as the CSV's, an unknown format refused, the format audited) and TestPayrollReportExport; the reports, contract, archtest and tablefile packages; web payroll-reports; e2e payroll reports, desktop and mobile.
+- **Figures in the context card (same unit):** the payroll reports' figures moved from a card of their own into the report's context card, under its filters and downloads, as the design's `.rp-ctx .rp-stats` (two a row on phones, four wider; 12px label, 18px/700 figure, 11.5px line). The card holds a slot and each report's figures render into it, so the reports' code is unchanged; while a report is read the slot shows a placeholder of the figures' height, so nothing moves when they arrive. The design's charts beside the figures (pay mix and the like) are not drawn: no report API returns them.
+
+## IMP-407: the audit log's total and Previous / Next pages, the directory's too (UX-B-009; D-79)
+
+- **What:** GET /audit-events sends, with its first page only (no cursor), `total`: the events that match its filters, counted up to 10,000, and `totalCapped` when there are more. The count shares the page's filter text and arguments (one `where` for both) and stops at 10,001 rows, so a large log is never counted in full; later pages skip it. The audit log's foot reads "Showing 51–100 of 1,284" ("of 10,000+" past the cap) with Previous page and Next page; the employees directory's foot does the same from the total GET /employees already gave. Both keep the pages already read: Previous shows them again without asking the API, Next reads the next page by cursor only once. A new search or filter starts again at page 1.
+- **Why:** the design's table foot (Employees.dc.html L1307-1312, Audit.dc.html .tfoot) is "Showing n of N" with previous and next; the cursor API had kept a single Show more and the audit log said no total.
+- **Tests:** Go TestAuditLogTotal (count, capped past 10,000 with 10,001 events, no total on a later page, another company's events never counted); web ux-b-009-audit-pages, the directory's ux-b-009-directory-counts, employees and ux-b-014-cards tests now page both ways; e2e audit log and employees, desktop and mobile. TestPolicySettingsList now expects the payslip_template area (26 areas since migration 00284; the list was out of date).
+
+## IMP-408: the Holiday policy panel on both holiday pages (UX-B-032; D-79)
+
+- **What:** the aside's "Holiday policy" card (Holidays.dc.html L1216-1240) under Year at a glance, on the HR calendar editor and on My holidays. Every line is a rule the product enforces: the optional-holiday limit from the leave policy (D-25 (2); HR sees limit / optional days of the year, the employee their chosen / limit), company-wide calendars observed by every branch including new ones (a calendar with no branch applies to all), holidays not counted as leave (leave.go) or loss of pay (IMP-095), and tentative dates confirmed or moved by HR with leave counted again (D-25 (3), D-20 (4)). HR reads the limit with GET /leave/policy (leave.view) and gets a pencil link to the leave policy where it is set; without that read the panel shows the rules alone.
+- **Left out (IMP-074):** the design's "Holiday on a weekend: no substitute day off": no owner decision says so, and no rule is invented. Per-branch detail for the employee: GET /me/holidays is already the viewer's own branch and organisation list.
+- **Also:** Year at a glance's common-holiday day numbers were white on the dark theme's light c2 (#7DA6E7), failing contrast in dark mode (found by the e2e axe check); they take the dark c5 there (5.7:1). tokens.css is unchanged (a copy of the approved design).
+- **Tests:** ux-b-holidays (panel for the viewer, not set up, HR with the limit and link, HR without the policy; read counts now include the one policy read); e2e holidays desktop and mobile-dark.
+
+## IMP-409: the timesheet review's last 6 weeks, median turnaround and Filter (UX-C-019; D-79)
+
+- **What:** GET /timesheets/review-summary (team=true for an approver, else the timesheets.view grant, as GET /timesheets) gives the approved weeks' actual hours in each of the last 6 weeks (Mondays in the company's time zone, the current week last, empty weeks 0), how many were approved, and the median hours from submission to approval. The Approvals page's timesheet review draws it as the design's fifth tile: bars scaled to the busiest week (an empty week a 2px line, the current week in the primary colour), the period, and "median turnaround 1.2 days" (hours under a day). It is read once there are weeks to review, with a placeholder of its size while read, and left out when it cannot be read. The queue's Filter (kit FilterMenu) keeps the weeks over their estimate or overdue; the four figures stay those of the whole queue.
+- **Security:** approval requests are readable only by their requester and approvers (row security, migration 00024), and that is kept: the median counts only the approvals the caller may read, so a timesheets.view holder who approved none of them gets the hours and no median ("no approvals of yours to time yet").
+- **Tests:** Go TestTimesheetReviewSummary (six Mondays, hours by week, the 20 h median of 10 h and 30 h, a submitted week not counted, HR's hours without a median, 403 without the grant, an employee's own weeks not their team's, another company none); web timesheets tests (bars and heights, placeholder, failure, no median, filter); e2e approvals desktop and mobile.
+
+## IMP-410: the Settings header's figures on every section (UX-B-035; D-79)
+
+- **What:** the header card's tiles come from GET /policy-settings on every settings section (Security, Organisation, Notifications, Network, Retention, Legal), not only Security: Settings, the company's versioned settings areas (and how many are locked), and Last change, the latest change across them with who made it and the area ("Divya Natarajan · Leave settings and types"; "None yet / Every area is at its default" before any change). Each tile shows a skeleton of its size while read; the strip is left out when the list cannot be read. Every section's header has the Audit log action for an all-branch audit reader (SettingsHeader, a server component).
+- **Left out (IMP-074):** "Branch overrides" (no setting has a branch override; every setting applies company-wide) and "Security checks" (the design counts two-step for privileged users and for everyone, single sign-on and a short session; the first two are not settings the product has, so a "n of 4" would be invented).
+- **Also:** the branch card's "Make head office" button had the accessible name "Make Chennai the head office", which does not contain its visible words (WCAG 2.5.3, found by the e2e axe check); it is now "Make head office: Chennai".
+- **Tests:** settings-glance (counts, latest change, locked, skeletons, default, failure), settings-form header test; head-office test; e2e organisation, network, notifications, legal details and privacy, desktop and mobile.
+
+## IMP-411: PDFs in embedded Inter, with the rupee sign (UX-D-011; D-79, D-83)
+
+- **What:** the platform PDF writer (standard library only, IMP-100) draws text in Inter regular and bold, the design's typeface, embedded as TrueType subsets (Type0 / CIDFontType2, Identity-H, CIDToGIDMap Identity, FlateDecode font file, ToUnicode map so the text copies and searches). Each document embeds only the glyphs it drew, plus the parts of composite glyphs, with Inter's own glyph numbers (unused outlines left empty); a payroll register PDF is about 57 KB. Widths come from Inter's advances, so alignment and wrapping follow the font drawn. Every PDF the API makes uses it: payslips, Form 130, full and final statements, exit letters, report and payroll table exports, the handbook. Money in PDFs prints as "₹1,23,456.50" (was "Rs 1,23,456.50"), as on screen.
+- **Font:** Inter 4.1, the official release (github.com/rsms/inter, downloaded 2026-12-28 with the owner's permission, D-83), its static Inter-Regular.ttf (SHA-256 40d692fc…0c82) and Inter-Bold.ttf (288316…947f), SIL Open Font License 1.1 (fonts/OFL.txt, kept beside them as the licence requires); embedding is unrestricted (OS/2 fsType 0). The release zip was about 34 MB; only the two font files (about 410 KB each) and the licence are kept.
+- **Not covered:** Indian scripts (Tamil, Devanagari and others) have no glyphs in Inter and still print as "?"; a Noto font can be added later if the owner chooses (not chosen in D-83). Inter is wider than Helvetica, so a long payslip item name may wrap onto a second line in its column; the writer wraps, never cuts.
+- **Tests:** pdf package (glyph encoding, ₹ in both fonts, Tamil as "?", ToUnicode, subset parses back with glyphs and composite parts, unused glyphs empty, widths, determinism); pdf.PlainText (and apitest.PDFText) reads the drawn text back as "(…) Tj", so the existing PDF assertions check the same words; their "Rs " became "₹" and the WinAnsi octal escapes the characters themselves. Rendered with pdfium to check: a register and a payslip.
+
+## IMP-412: gates after D-79 to D-83, and the review hardening (migrations 00287 and 00288)
+
+- **Database gates found:** `payroll_report_schedules` (00278) lacked the unique (tenant_id, id) key every tenant table has: added by 00287. Five Down sections (00278, 00282, 00283, 00284, 00286) lacked the local-only guard of 00008: added (Down only; their Up is unchanged). Stale pins after this round's migrations, each updated to what the migration deliberately added: the audit actions of 00273 (test 105) and 00283 (test 80), the worker function of 00278 (test 39), the mandatory payslip link email of 00276 (test 84), HR's recruitment.manage of 00272 (test 25), the once-a-statement policy text of 00280 (test 288), and four export permissions seeded sensitive in 00258 and 00268 (the permission code check). Runs inserted in replica mode now give their reference (00277 numbers runs in a trigger replica mode skips): tests 64, 65, 156 to 159, 172, 175, 264 and the two-connection script. Test 126 unlocks September before approving its correction, as HR must since 00277, after checking the lock refuses it.
+- **Review hardening (00288):** `app.attendance_locked` refuses a bound caller asking about another company (42501); the exit asset recovery guard reads the settlement run FOR SHARE, so a recovery and the settlement's approval do not interleave. The review's other Low findings are recorded in the refinement tracker with the reason each is kept.
+- **Web:** the primary-hover guard names `components/app/classes.ts` (c5208bd4).
+
+## IMP-413: the provisional privacy notice (D-84, migration 00289)
+
+- **What:** every company whose privacy text was empty gets a provisional privacy notice, and a new company starts with it (`app.add_legal_texts`). A company's own text is never replaced. The legal area's default source names the notice, so the settings screen and the first version say where it came from. The acceptable use text is unchanged (still the company's to supply).
+- **Content:** written from what the product stores and does: the data held, why it is used, who can see it, retention by the company's settings, the person's rights, complaints, security, cookies and changes. Facts checked in the schema: Aadhaar kept as the last four digits only, after consent; punches record inside or outside the geofence, never coordinates; sessions keep the IP address and browser; the web app has no analytics or tracking scripts and only the session cookie. The company's name, contacts, other recipients and retention periods are left in square brackets. It is not legal advice and claims no compliance.
+- **How:** the text is held once, in a DO block that fills the empty rows and rewrites the trigger function with the same literal; no new function, so the catalogue fingerprint (db test 10) is unchanged. In a migration there is no bound user, so a locked legal area does not stop the backfill, and the version takes the area's default source.
+- **Tests:** db test 297 (new; red before 00289); db test 249 and Go TestLegalTexts updated for the new starting text, the isolation checks kept (another company reads only its own row). Round trip 289 → 288 → 289 checked. A probe confirmed the backfill keeps a company's own text.
+- **Data dictionary:** regenerated at 289. It also drops `asset_requests.loaner_return_by`, which no committed migration ever created: the dictionary had been generated from a draft database at 00267.
+
+## IMP-414: common data for a new company and demo companies (D-85, D-86; migration 00290)
+
+- **Common data (D-85):** `app.load_common_data(tenant)`, owner only, runs inside `app.platform_create_tenant`, so only a company the platform admin creates gets it (the test fixtures and migrations do not). It adds eight departments, six grades (G1 Associate to G6 Director) and twelve designations each linked to a grade: a starter list chosen by ACUBE HRMS, as the design export's samples are not in extractable form. It also adds the editable master lists' suggested values, in their order, and the owner's claim types of 2026-12-16, with that set's source; Go `TestDemoCompaniesAndCommonData` checks them against `claimplan.SuggestedOn`. Draft holiday calendars for this year and the next carry Republic Day, Independence Day and Gandhi Jayanti, marked national.
+- **Names only:** eight leave types (CL, SL, EL regular at 0 days; ML, PL, BL and CO per event; LOP unpaid) and five earnings (Basic, HRA, Special, LTA, Conveyance), all inactive. HR sets the rules, then turns each on. The table constraints need a value, so earnings are stored as wages and taxable, the inclusive choice, until HR changes them. Not loaded, because it already exists: the onboarding checklist falls back to its suggested template, help desk categories are a fixed list, and a new company already gets its settings, a general shift and three accessory categories.
+- **Demo (D-86):** `tenants.demo`, set only through `p_demo` on `app.platform_create_tenant` (default false). A trigger (`app.tenant_demo_fixed`, ACB04) refuses any later change. The platform log of the creation records it, and `platform_get_tenant` and `platform_list_tenants` return it. In the API, `TenantCreate.demo` (optional, default false) and `Tenant.demo` (always present). On the web, a "Demo company" checkbox on Add company, with its hint, and a Demo pill on the row, the card and the company sheet.
+- **Tests:** db test 298 (new, red first); db test 10 (+2 functions, fingerprint 815); db tests 86, 130 and 133 pass. Go: platformadmin package, with the new test. Web: platform tests (66), with a new screen test and the client test checking the demo field. Contract checks pass, including breaking changes; the e2e mock carries demo false.
+
+
+## IMP-415: demo data for a demo company (D-86; migration 00291)
+
+- **What it does:** in a demo company's sheet the platform admin types one password and starts the load. It runs in the API process, in twelve steps shown as they finish, and takes about 20 seconds on the development computer. It makes one demo user for each standard role and 28 fictional people, with three paid payroll months, attendance, leave, projects, claims, loans, assets, tickets, policies, appraisals, joiners, exits and a settlement.
+- **Through the product's own paths:** the loader (`internal/demodata`) calls the API handler in process, signed in as the demo users, so every rule, permission, approval and audit record is the real one. Only the users themselves are made by database functions, bound to a run credential that names one demo company. An unmarked company answers 404 or `not_demo`.
+- **A second organization admin** (Anita Rao): sensitive role grants need another admin's approval, so one is not enough.
+- **Password and two-step:** the password is checked by the normal rules, kept only as its hash, never logged or returned. During the load the admins' authenticators are the loader's; they are removed at the end, and each person sets up their own at first sign-in.
+- **No email:** the company's notification email stays off, so its deliveries are recorded as suppressed.
+- **Stopping and starting again:** answers are kept in `app.demo_data_answers` until the load ends, so a stopped load goes on where it was. A note is kept before each change; if its answer was lost and the repeat is refused (409, 412 or 422), the change had been made. A refusal seen before is a real one and stops the load. Role grants go by what the person holds, since starting again resets the demo users' sign-in and so invalidates a waiting grant. Checked with a temporary test that lost answers at regular intervals: complete loads at every 17th, 19th, 23rd, 29th, 31st and 37th; the acceptance test keeps three stops and one lost answer. A load another start took over, or whose company was suspended, stops within 20 seconds and does not sign in again.
+- **Left empty on purpose:** 27 of 236 company tables, each with its reason in the acceptance test's `noRows`. The statutory and retention confirmations are among them: the values stay provisional until the owner approves them. Any other empty table fails the test.
+- **Tests:** db test 299; db test 10's lists; Go `TestDemoDataLoad`; web `platform-demo-data.test.tsx` and a screen test; `e2e/platform-pages.spec.ts`. `e2e/real-api/platform.spec.ts` loads a demo company from the browser against the real API and signs in as a demo user.
+- **Found and fixed on the way:** setting a project's billing rates (BR-PRJ-001) answered 404 to an organization admin without the assignment permission, because the query locked the assignment row, which needs the update right. It now takes a transaction advisory lock for the assignment (IMP-417).
+- **Known limits:** the attendance devices' push secrets are among the kept answers, readable by the database owner only, until the load is done; they are deleted then, and belong to a demo company. If an answer was lost and the replay window has passed, a step that needs that answer's id can stop the load for good; a new demo company is the way out.
+
+- **Review:** Codex was asked on 2026-12-28 and refused: its usage limit is reached until 2027-01-11. An independent agent reviewed the change instead (CODE_REVIEW_LOG.md).
+
+## IMP-416: leave days count from a type's first use (migration 00292)
+
+- **Problem, since D-85:** a new company's leave types are loaded inactive at 0 days. When HR set the days and turned a type on, the entitlement still counted the inactive version from January, so people had no leave until the next year.
+- **Now:** `app.leave_entitlement_of` and `app.leave_accrued_to` use only the versions from the first one that gave the type days or turned it on, and only for that year and later. A type that had days or was in use from the start is unchanged, and so is a year before the first use.
+- **Tests:** db test 300 (expected 12.0, got 0.0 before the change); db tests 96, 170 and 190; the Go leave package. The down and up round trip leaves the same functions.
+
+## IMP-417: billing rates and the billing permission (BR-PRJ-001; migration 00293)
+
+- **Problem:** setting a rate locked the assignment's row, which row-level security allows only with the permission to change assignments. The standard organization admin, who has the billing permission alone, got 404.
+- **Now:** setting a rate takes a transaction advisory lock for the assignment. `app.close_rates_when_unbillable` (00191) takes the same one first, so a rate set while the assignment or its project is made non-billable waits, then is refused with 409.
+- **Tests:** `TestBillingRateWithoutAssignmentPermission` and `TestBillingRateWhileMadeUnbillable`, both failing first.
+
+## Two database tests out of date since D-84 and D-85
+
+The full database suite had not finished on fc53876e. Run now, it showed two tests to correct, with no product fault: 132 added a department "Engineering" that a new company now has, and 112 took the word "appraisals" in the provisional privacy notice for a function that reads appraisals. The notice's text alone is left out of that match.
+
+## Full gates on 8ecabf1e (2026-12-28)
+
+- **Database:** 301 of 301 tests, run in three shards, plus the Down guards, migrations up, down to zero and up at 293, the two-connection checks and 100 parallel creations. Three tests failed in the first run because the shard runner gave two files the same database; run one after another they pass.
+- **Go:** `go vet` and every package with the integration tests, in batches of two packages, as the machine ran out of memory with three. The payroll package ran in six parts, 140 of 140 tests.
+- **Web:** 344 test files, 2,719 tests.
+- **Not run again:** the full browser suites. Only the platform pages (desktop and phone, light) and the real-API platform journey ran on this change.
+
+## Browser suites and security scans before the push (2026-12-28)
+
+- **Browser, mock API:** 540 tests on desktop-light and mobile-light, in 14 parts: 526 passed, 14 skipped by the tests themselves, 0 failed. The dark, tablet and extra-width runs were not repeated. Video and trace were off; two parts at once overloaded the laptop, and those results were discarded.
+- **Browser, real API:** all 128 journeys pass (desktop-light and mobile-dark, in batches). `employees.spec.ts` failed once: it listed the toasts to dismiss and one closed itself first. The test now reads the list afresh until none is left; it passes on both sizes.
+- **Scans:** govulncheck none; Semgrep 0 findings; OSV-Scanner none beyond the 9 accepted development-only advisories (F-11). The last two ran on an export of the commit, as CI checks out. `pnpm audit` lists the same 9. Gitleaks found one new false positive, a statutory format key in `mock-api.mjs`, recorded in `.gitleaksignore` (F-14).
+
+## First full CI run of the branch (PR 1, run 52357105388) and its fixes (2026-12-29)
+
+- **Skipped jobs:** `printf | grep -q` under pipefail reads a match as "no match" when the list is long. The changed-areas step skipped the Go, database and browser jobs while the CI gate stayed green. The same pattern failed `check-down-guards.sh` on 00255, whose guard is present. All copies in the CI workflow, `test.sh` and `run-attack-baseline.sh` now use a here-string.
+- **Dark theme contrast (axe):** three text links and a number badge use `--ac-link`; the project tiles' initials are black or white, whichever passes 4.5:1 on each colour. Failing tests: pay-cycle, payroll-setup-pages, projects-pages in desktop-dark.
+- **Visual comparisons** run on Windows only, where the baselines were taken. They are skipped in CI.
+- **CI time:** the browser job is split in four and records no video in CI; the database job's limit is 120 minutes.
+- **Local runs:** desktop-dark, tablet-light, tablet-dark and mobile-dark, 1,080 tests: 1,042 passed, 34 skipped, 4 failed. The four are visual comparisons of the dashboard and timesheet with baselines of 2026-12-28, run after midnight; the images differ in the current day only. Unit tests of the changed features: 681 passed.
+- **Not yet proven on Linux:** the database suite after its first step, the Go integration tests, and mobile sizes in the browser suite. KL-182 records an outdated attack script.
+
+## IMP-418: dashboard refinements from the live design session (2026-12-29)
+
+The owner approved these three changes on 2026-12-29. They depart from the 2026-12-12 design export, which stays the source for the rest of the page.
+
+- **Today card:** before the first check-in the card says what is known of the day (first check-in, worked today, the shift or that none is scheduled, the office), instead of leaving the height it shares with the hero empty. On a day with no shift the facts are rows across the card, before and after the check-in. Below the desktop layout the card is only as tall as its content, so those rows wait for the first check-in. If the month cannot be read, nothing is said of the shift.
+- **Data retention reminder (Z-42, D-19):** one slim row after every card, for the same people and under the same condition. The advice to review the periods with the legal adviser stays.
+- **Leave balance:** shown once, by the hero's tile. The export's Leave balance card (UX-A-024) is left out, and the allowance of each type is on Leave. "Apply for leave" is on the "Timesheets & requests" card.
+- **CI:** `check-sqlc.sh` stopped at 00290: six function bodies had no semicolon before `-- +goose StatementEnd`. PostgreSQL accepts that, sqlc does not. The semicolons are added; the functions are unchanged.
+- **Checked:** 52 dashboard unit tests; `dashboard-pages` and `shell` on all six browser projects (48 passed; the skips are the tests' own); web vitals for the dashboard on three sizes, layout shift 0.002 at most. The dashboard's Windows visual baselines are to be retaken when the design session ends.
+
+## IMP-419: holidays once, projects beside notifications, and the 2027 holiday list (2026-12-29)
+
+- **Dashboard (owner, 2026-12-29):** holidays are shown once, by the holiday card under the hero (the next one and the one after it; the rest is on Holidays). The export's Upcoming holidays card is left out. "Assigned projects" and "Pinned announcements" share a column beside "Recent notifications", so no card is stretched mostly empty. If next year's list cannot be read, the card says so rather than "Not published yet".
+- **2027 holidays:** the owner gave the company's list ("Holiday List 2027 … BDC & CDC/WFH"): 15 Jan Makara Sankranthi / Pongal, 26 Jan Republic Day of India, 10 Mar Ramzan, 26 Mar Good Friday, 7 Apr Ugadi, 8 Oct Ayudha Pooja / Dussehra, 28 Oct Diwali, 1 Nov Kannada Rajyotsava, 24 Dec Christmas Eve. Each weekday on the list matches its date. The demo publishes it for every branch; 2028 is the demo's draft now. The list gives no types: the festival, national and regional labels are ours and change no rules (D-25).
+- **Not a product default:** other companies' calendars are unchanged. The real company's calendar is entered by HR when production exists.
+- **Checked:** 54 dashboard unit tests (the new and changed ones fail on the previous version); the demo seed and every `serve` Demo and `reports` Go test; the dashboard on all six browser projects; layout shift 0.004 at most.
+- **Response time, open:** the desktop web-vitals check of the theme button (limit 200 ms) does not pass reliably on this machine with the live demo running. Six runs each: previous version 144 to 264 ms, this one 160 to 256 ms, and My team's leave, unchanged, 104 to 208 ms. No clear difference between versions; measure again on an idle machine.
+- **CI:** run 2 of PR 1 (`6fe9a360`) passed every job, including, for the first time on Linux, the full database job with the Go integration tests and all four browser parts.
+
+## IMP-420: Attendance and Leave refinements from the live design session (2026-12-29)
+
+- **Attendance, month:** today reads "Not checked in yet" (its cell "Today", with its number marked) instead of "Upcoming". On a phone the whole week fits: each day is its number, its mark and a short word, and the day's panel has the rest; this replaces the sideways scroll of UX-C-027. Leave's mark is a square, since its blue is too near work from home's. The comma before "correction pending" is for screen readers only.
+- **Attendance, figures:** each has its own icon and its whole note, two to a row on a phone (changes UX-C-025's shared chart icon).
+- **Leave:** the maternity benefits are last and folded under "See the benefits"; the text is unchanged and every employee can still read it (Z-29b). A decision's comment is left out when it only repeats the status. Holiday names wrap.
+- **Both:** on a phone, a person's request tables show each row as a small card (`.ac-stack`), so the status and the action are on the screen. An empty list inside a titled card is one line (`EmptyLine`).
+- **Dashboard follow-up to IMP-418:** "Timesheet" and "Apply for leave" were 22px apart, under WCAG 2.2's 24px target size; CI's `announcements-pages` found it. They are 26px apart now.
+- **Development only:** Next.js's indicator is off; the page's security policy blocked its styles and left a grey box under every page in `next dev`.
+- **Checked:** new unit tests and phone-width browser checks failed first. Attendance, leave, on-duty and team browser specs on all six projects: 137 passed, 1 failed on a connection the test server dropped (`on-duty`, tablet-light), and that test then passed 4 of 4. Dashboard and announcements: 18 passed. Unit tests: dashboard 54, attendance 105, leave 110, all passed in small batches; run together on this busy machine, a few passed their 5-second limit.
+
+## IMP-421: Timesheet refinements from the live design session (2026-12-29)
+
+- **Entries table:** a day without entries is one row; its words ("No entries yet" today, "Not logged yet" ahead, "No entries" otherwise) stand where the day total would. This departs from Timesheet.dc.html, which gives each empty day a second row. The week total is written as its columns are ("8.50").
+- **Before you submit:** days still to come are named apart ("Wed, Thu, Fri are still to come") instead of as days without entries. The checks and what blocks a submission are unchanged.
+- **Header band:** the Draft badge has an edge, since its grey was the band's own.
+- **Phone:** each day tile shows its hours whole; they ran past the tile's lower edge.
+- **Checked:** four unit tests failed first and pass now, with the other Timesheets unit tests (48 passed). Types pass. The new phone browser check was not seen failing first, and the browser specs were not run on this computer: a full antivirus scan was using most of the processor and the runs timed out. CI runs them.
+
+## IMP-422: Timesheet days, projects and Add, from the owner's comments (2026-12-29)
+
+- **Add** is a rounded pill that fills on hover; today's is filled already. The words for an empty day are smaller, after a small hollow dot, in the muted text colour (anything fainter fails contrast).
+- **Dates in the list** are a number tile with the weekday and month beside it; today's tile is filled.
+- **Project colours:** each project keeps one colour through the week, as a dot on the day strip, the phone's day tabs, the entries and the summary. Four dots at most (three on a phone), then a count. The design's `--ac-c*` are shades of one blue, too alike as dots, so six new tokens `--ac-p1` to `--ac-p6` are used (in `tokens-extra.css`; `tokens.css` stays the approved copy, as CI pointed out). The project names are written or read out too.
+- **Holidays** are the person's own (`GET /me/holidays`; an optional one once chosen and approved), rose with the holiday's name. "Before you submit" no longer lists a holiday as a day without entries. If the list can't be read, the days stay plain. The submit dialog still names every weekday with zero hours.
+- **Weekends** are the quiet grey surface with fine diagonal lines; the owner found a first, purple version too strong.
+- **Checked:** the project-dot tests failed first; the holiday, weekend and phone-limit tests were written with the code. Timesheets unit tests and types pass, lint has no errors; seen in light, dark and phone on the demo, with several projects simulated in the browser. Browser specs left to CI.
+
+## IMP-423: My profile refinements from the live design session (2026-12-29)
+
+- **Header (My profile and HR's record):** the Online dot sits on the photo; it hung below it on a desktop and at the card's edge on a phone.
+- **Header (My profile):** the eleven section tabs have no icons, so they all fit a desktop (Profile.dc.html draws icons; the last two were cut off). On a phone the current section's tab scrolls into view. Without a mobile number, the fact links to where it is added.
+- **"Request a change"** is on the band only; the About card repeated it.
+- **Profile strength:** on the person's own page, what is missing comes first and links to where it is filled in. HR's view keeps the company's order, without links.
+- **Overview (both views):** Coming up is in the first column, since the second ran far below it. Today is marked in the month, and days to come are plain instead of dashed like days without a record. Holidays are rose, as on the timesheet (IMP-422). Leave bars share one colour; a type without an allowance has no bar. On a phone the four figures are two to a row.
+- **Checked:** the changed and new unit tests failed first; profile, employees, colour and timesheet tests pass (99); types and lint are clean. Seen on desktop and phone, in light. Browser specs left to CI, with a new check for the dot and the tabs.
+
+## IMP-424: A compact profile card (owner request, 2026-12-29)
+
+- The card on My profile and HR's record is 189px tall with its tabs on a desktop; it was about 325px ("too big in height"). The photo (64px, was 96px), the name with its status, the role, the actions and the key facts are all on the blue band, with the tabs under it. This departs from the composition of Profile.dc.html, where a 92px band sits above a white block.
+- White words need contrast, so the light band ends at `--ac-c2` (5.9:1); the brighter `--ac-c3` is only a corner glow. The dots fade in to the right of the words.
+- The email's and mobile's labels are read out, not drawn: their icons say it. Every other fact keeps its label.
+- HR's tabs lost their icons as My profile's did (IMP-423), so they fit a desktop.
+- Long details wrap: with a long email, a long role and a cleared verification it is 245px, and the browser check allows 250 (a first limit of 230 had not counted that case and failed in CI).
+- The card keeps its height while loading (measured: 189px before and after on My profile).
+- **Checked:** profile and employees unit tests, types and lint pass; seen on desktop in light and dark, and on a phone in light. The band test was written with the change, not before it. Browser specs, with a new height limit, are left to CI.
+
+## IMP-425: The other My profile tabs (design session, 2026-12-29)
+
+- **Separation:** the terms said "Source: … BR-EXT-001 … not owner-approved" to every employee. They now say, in plain words, that the terms are provisional until the company confirms them. The rule's code and source stay on the exit settings, for HR. The test that required the code on the employee's page now requires the plain note and no code.
+- **Bank & IDs:** PAN beside Aadhaar and Passport beside Visas on a wide screen, then the change requests; no requests is one line instead of a large empty box. HR's Passport & visas tab shares the two columns.
+- **Personal:** three columns on a wide screen; a missing detail says "Not added yet" ("Not on record" for what HR holds) instead of a dash; "Ask HR to change" sits at the right, as the other cards' actions do.
+- **Employment:** the role and the work location side by side.
+- **Education:** "Only HR changes these" is not shown to someone who can edit their own entries there.
+- **Security:** the page uses the same frame as the other tabs, so the card no longer moves 4px; an ordinary session is two lines, not three.
+- Skills, Family, Documents and Notifications are unchanged.
+- **Checked:** the tests of each changed card, types and lint pass. Seen in light: Personal, Employment, Bank & IDs, Separation and Security on desktop; Bank & IDs on a phone. Not seen: dark mode, Education after the change, HR's Passport & visas tab. Browser specs are left to CI.
+
+## IMP-426: My payroll, as employees see it (design session, 2026-12-29)
+
+- **Every tab strip (TabLinks):** on a phone the current tab scrolls into view; it was hidden past the edge.
+- **Overview:** what is still to do comes before what is done; the year's four figures are one strip, two to a row on a phone; no dot on the tax ring at 0%; up to six months, each bar shows its amount; the trend card is as tall as the to-do card.
+- **Payslip:** Print, Email to me and Download PDF are in the header; Payslips.dc.html draws them in the footer, below a page of details. Deductions keep their own height beside longer earnings (they were stretched; payroll's run dialog shares this). The company's share and the tax note sit side by side. On a phone the months are a strip that scrolls sideways, so the payslip is not pushed down a year's list.
+- **YTD:** the tax year is offered only when there is more than one; paid bars show their amount on a wide screen, unpaid months a faint base line.
+- **Proofs:** the proofs waiting on the employee come first; the open card takes two rows, so no card is stretched around empty space; undeclared sections are two to a row.
+- **Tax statement, corrected:** a past month without a payslip said "₹0 Projected" and now says "No payslip"; the note names the year's certificate (Form 130 from 2026-27) instead of always Form 16.
+- Salary, Declaration, Form 16 and Advance are unchanged. No figure is computed differently.
+- **Seen, not changed:** loading pages very fast reaches the API's request limit (429), which the page shows as "That didn't work on our side".
+- **Checked:** the seven new tests failed first; the payroll tests around the change, types and lint pass. Seen on desktop and phone in light, and Overview, Payslips and Proofs on desktop in dark. Not seen: the printed page, and payroll's run dialog. Browser specs, with a new check that the current tab is in view, are left to CI.
+
+## IMP-427: Approvals and the team pages (design session, 2026-12-29)
+
+- **Approvals tabs:** all ten request types fit a 1440px desktop. No icons; four long names are short on the tab (Corrections, Bank, PAN, Details) and full in the button's name; a count is drawn only above zero, and zero is still read out. On a phone the current tab scrolls into view.
+- **One request waiting:** no checkbox, "Select all" or bulk bar; it is decided on its own row (or in the week's pane). Two or more keep them, with the same rules on what may go in bulk.
+- **A week's entries, a departure from Approvals.dc.html:** four columns (Date, Work, Est., Actual) instead of six. Client, project and Jira reference are the line under the work, so the hours are in view on a phone without sideways scrolling. The sentence "Timesheet for ..." is said once, in the header. The days are a seven-cell row.
+- **Figures:** two to a row on a phone, the six-week trend across the full width.
+- **Resource planner:** the note says the target and limits are provisional until the company sets them; it named a design file. This amends X-32 for this page: the setting's source stays on the project settings page. The number of people moved to the allocation heading, where it is not cut off.
+- **Reports:** an empty report is part of its card, not a card inside it (company reports share this).
+- **Team attendance and My team:** names, codes and emails no longer break on a phone; no hours reads "0 h".
+- **Test expectations changed:** the planner's note (component and real-API spec), and the on-duty inbox test now has two requests waiting, since one has no checkbox; its checks are the same.
+- **Not changed:** the planner's figures are still one to a row on a phone; ten pages share that strip.
+- **Checked:** the new approvals tests failed first; the tests around the change, types and lint pass. Seen on desktop and phone in light; Approvals on desktop in dark. Not seen: a queue of several requests in the live demo. Browser specs are left to CI.
+
+**Correction to IMP-427 (same day):** the first version gave the short tabs a separate label ("PAN corrections 1" over the drawn "PAN 1"), which the browser specs' accessibility check refused (label in name). The hidden words are now part of the button's own text.
+
+## IMP-428: The employee list, HR's view of a profile and People overview (design session, 2026-12-29)
+
+- **Employee list, a departure from Employees.dc.html:** the ID is beside the name and the email has its own line; the export draws "ID · email" on one line, which broke emails mid-word. A long email is cut with an ellipsis, whole in its tooltip and on the profile. Cells have 12px side padding instead of 16px, so no row is taller than two lines at 1440px.
+- **Cards on a phone:** someone without a position yet shows no Department, Branch and Reports to dashes. Wider screens keep them, so cards in a row line up.
+- **HR's view of a profile:** Profile strength counts what is missing instead of telling HR to complete it "so HR can verify faster"; no mobile number is said in words; statutory IDs are three to a row; no leave adjustments is one line, not a card in a card.
+- **People overview, corrected:** a viewer without organization.structure.view was told the branch list "could not be loaded" and to reload, which could never help. They now see no branch choice and no such note; a real failure still says so. No permission changed. "Open positions are not built yet" is no longer shown.
+- **Checked:** the four new checks failed first; the employee, reports and leave tests, types and lint pass. Seen on desktop and phone in light, and the list on desktop in dark. Browser specs are left to CI.
+
+## IMP-429: Every screen checked, with fixes (2026-12-29)
+
+The owner asked for every screen to be checked and fixed without asking page by page. About 125 screens in both companies and the platform area, and about 50 dialogs and sheets, were opened on desktop and phone widths; the screens were also checked with axe in light and dark.
+
+- **Sources in plain words, a display change only (X-32 still holds):** settings pages printed the project's own references ("Owner decision 2026-12-16 (item 14); provisional default (BR-APR-001)"). `lib/plain-source.ts` drops decision numbers, rule codes and design file names when a source is shown. The date, "provisional", who still confirms a value, and every law and notification stay. The API, the database and the audit log keep the full source.
+- **"Until the owner approves them"** now names who confirms a value for the company reading it: the company, or its payroll adviser. No value and no approval state changed.
+- **Integrations, a departure from IMP-153's wording:** a card that is not available says so and why, without "by the owner's decision" and without a reference.
+- **Help desk queue:** the Status column has a fixed width; its label ran under Open at 1440px.
+- **Statutory filings:** the period is under the filing's name, so Mark filed is visible without scrolling sideways; where the due dates come from opens on request.
+- **Holidays without access:** someone without `holidays.view` saw "could not be loaded. You don't have permission" on the dashboard, Leave and My profile. The holiday part is left out for them; a real failure still says so. No permission changed.
+- **Gratuity chart:** years before eligibility read as 0 with a line saying nothing is payable yet, where "0.00L" after today's bar looked like a loss. The figures are the API's, unchanged.
+- **Shared parts:** fields side by side stay level when only one has a hint; the settings menu shows its descriptions whole; an empty list in a titled card is not a second card; lines under figures and names wrap instead of being cut; emails and codes are not broken mid-word.
+- **Header actions:** Import opening balances, Import year-to-date figures and Import salaries are buttons in the page header; they were loose links.
+- **Printed settlement statement:** its footer no longer carries a rule code. It still says the rules are provisional and that it is no statement of statutory compliance.
+- **Project page:** the project's name is the page heading; the tile shows its initials, where it cut the code ("BP-TR" for BP-TRACK); empty lists are not a second card; the header fits a phone.
+- **Checked:** the six screen tests and the project page's failed first; the wording rule's first cases were written together with it. The full web run passed 2,757 tests and failed 19, all of them on the old source wording or the rule's last change; those are corrected and pass, and each still checks that a source is shown.
+- **After the first push:** GitHub's browser run found a very long email pushing a person's access card past a phone's edge (caused by this unit's change to email wrapping); fixed. The picture review found three more: a leave request with three actions squeezed its dates on a phone, a rejection reason ran past the card, and the dashboard's project tile ended in a hyphen ("NW-"); fixed. 60 of the 102 Windows baselines changed with the design session and were retaken after a look at each.
+
+## IMP-430: Buttons that trembled under the pointer (2026-12-29)
+
+- **Found by** the journey against the real API in which a second administrator approves a grant: its last button never came to rest. Buttons lift by 1px on hover; with the pointer on the bottom edge the lift took the button out from under it, so it dropped and lifted without end. It affected the shared normal, primary and danger buttons, and three kinds of card.
+- **Fix:** `ac-lift` (`app/motion.css`) keeps a 3px strip under the lifted edge, so the pointer stays on it. The look and the lift are unchanged; with reduced motion nothing lifts and there is no strip.
+- **Checked:** the new check in `e2e/shell.spec.ts` failed first.

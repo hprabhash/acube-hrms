@@ -4,7 +4,7 @@
 // and the statutory output settings (NCP rounding) with their source and the org admin's lock.
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { routedApi, type Call, type Reply } from "@/lib/fake-api";
 import { axeViolations } from "@/test/axe";
 
@@ -446,7 +446,7 @@ describe("StatutoryOutputSettingsForm", () => {
     await user.click(await screen.findByRole("radio", { name: "From a later day" }));
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2027-01-01" } });
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Statutory output settings saved. It applies from 1 Jan 2027");
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toContain("Statutory output settings saved. It applies from 1 Jan 2027");
     expect(calls.find((c) => c.method === "PUT")?.headers.get("Effective-From")).toBe("2027-01-01");
   });
 
@@ -463,7 +463,7 @@ describe("StatutoryOutputSettingsForm", () => {
     });
     const user = userEvent.setup();
     const { container } = render(<StatutoryOutputSettingsForm api={api} canManage />);
-    expect(await screen.findByText(/Source: Owner decision 2026-12-16 \(item 25, F5\)/)).toBeTruthy();
+    expect(await screen.findByText(/Source: Default set on 16 Dec 2026/)).toBeTruthy();
     expect((screen.getByLabelText(/Round half days up/) as HTMLInputElement).checked).toBe(true);
     const formats = screen.getByRole("list", { name: "Formats" });
     expect(formats.textContent).toContain("EPFO ECR 2.0, regular return, member lines");
@@ -472,7 +472,7 @@ describe("StatutoryOutputSettingsForm", () => {
     expect(await axeViolations(container)).toEqual([]);
     await user.click(screen.getByLabelText(/Round half days down/));
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/runs approved from now on/);
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toMatch(/runs approved from now on/);
     expect(put?.headers.get("If-Match")).toBe('"1"');
     expect(put?.body).toEqual({
       ecrNcpRounding: "down",
@@ -502,7 +502,7 @@ describe("StatutoryOutputSettingsForm", () => {
     expect(await axeViolations(container)).toEqual([]);
     await user.click(screen.getByLabelText(/In a separate arrear return/));
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/runs approved from now on/);
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toMatch(/runs approved from now on/);
     expect(put?.body).toMatchObject({ ecrNcpRounding: "up", ecrArrears: "separate" });
   });
 
@@ -570,7 +570,7 @@ describe("StatutoryOutputSettingsForm", () => {
     await user.selectOptions(screen.getByLabelText("Statement period"), "quarterly");
     expect((screen.getByLabelText(/Quarterly at or below/) as HTMLInputElement).disabled).toBe(true);
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/runs approved from now on/);
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toMatch(/runs approved from now on/);
     expect(put?.body).toEqual({
       ecrNcpRounding: "up",
       epsAgeLimit: 60,
@@ -623,7 +623,7 @@ describe("StatutoryOutputSettingsForm", () => {
     await user.clear(from);
     await user.type(from, "2027-04-11");
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/runs approved from now on/);
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toMatch(/runs approved from now on/);
     expect(put?.body).toEqual({
       ecrNcpRounding: "up",
       epsAgeLimit: 58,

@@ -71,6 +71,28 @@ export function branchStats(
   return [...out.values()];
 }
 
+/**
+ * UX-A-038: the people on leave today per branch, each person once, from the leave requests that
+ * cover today (the branch is that of the person's position today; a person without one is in no
+ * branch). `known` is false when people are on leave and no request carries a branch: an API that
+ * does not give it, so the screen shows no figure by branch.
+ */
+export function onLeaveByBranch(
+  rows: readonly { employee: { id: string }; branch?: { id: string } | null }[],
+): { known: boolean; by: Map<string, number> } {
+  const people = new Map<string, Set<string>>();
+  for (const r of rows) {
+    if (!r.branch) continue;
+    const set = people.get(r.branch.id) ?? new Set<string>();
+    set.add(r.employee.id);
+    people.set(r.branch.id, set);
+  }
+  return {
+    known: rows.length === 0 || people.size > 0,
+    by: new Map([...people].map(([id, set]) => [id, set.size])),
+  };
+}
+
 /** Approved days and waiting requests across leave types. */
 export function leaveTotals(rows: readonly LeaveRow[]): {
   approvedDays: number;
@@ -132,4 +154,38 @@ export function attritionDelta(now: string | null | undefined, before: string | 
   const d = Math.round((Number(now) - Number(before)) * 10) / 10;
   if (d === 0) return "No change vs last month";
   return `${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(1)} pts vs last month`;
+}
+
+/** UX-A-033: the tone of a KPI's comparison ("+4 vs Nov"); with lowerIsBetter a fall is good. */
+export function deltaTone(delta: string, lowerIsBetter: boolean): "success" | "warning" | "muted" {
+  const up = delta.startsWith("+");
+  const down = delta.startsWith("−");
+  if (!up && !down) return "muted";
+  return up !== lowerIsBetter ? "success" : "warning";
+}
+
+/** UX-A-035: each leave type's share of the approved days, in whole percent, largest first. */
+export function leaveShares(rows: readonly LeaveRow[]): { id: string; name: string; days: number; pct: number }[] {
+  const total = rows.reduce((s, r) => s + r.approvedDays, 0);
+  if (total <= 0) return [];
+  return rows
+    .filter((r) => r.approvedDays > 0)
+    .map((r) => ({ id: r.leaveType.id, name: r.leaveType.name, days: r.approvedDays, pct: Math.round((r.approvedDays / total) * 100) }))
+    .sort((a, b) => b.days - a.days || a.name.localeCompare(b.name));
+}
+
+/** UX-A-036: undecided inbox items by kind, with how many are overdue and the oldest submission. */
+export function pendingDetail(
+  items: readonly { requestType: string; decidedAt?: string | null; overdue?: boolean; submittedAt: string }[],
+): { label: string; count: number; overdue: number; oldest: string }[] {
+  const by = new Map<string, { label: string; count: number; overdue: number; oldest: string }>();
+  for (const i of items) {
+    if (i.decidedAt) continue;
+    const k = by.get(i.requestType) ?? { label: KINDS[i.requestType] ?? i.requestType, count: 0, overdue: 0, oldest: i.submittedAt };
+    k.count += 1;
+    if (i.overdue) k.overdue += 1;
+    if (i.submittedAt < k.oldest) k.oldest = i.submittedAt;
+    by.set(i.requestType, k);
+  }
+  return [...by.values()];
 }

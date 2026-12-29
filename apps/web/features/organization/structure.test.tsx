@@ -242,6 +242,59 @@ describe("DepartmentsPanel", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it("finds departments by name and by what they are part of (UX-B-027)", async () => {
+    const user = userEvent.setup();
+    const ops = { id: "d3", name: "Operations", parentDepartmentId: null, status: "active", version: '"5"' };
+    const { api } = store("/departments", [qa, eng, ops]);
+    render(<DepartmentsPanel api={api} canManage />);
+    const table = await screen.findByRole("table", { name: "Departments" });
+    const names = () => within(table).queryAllByRole("rowheader").map((r) => r.textContent);
+    // UX-B-009: the footer says how many of the whole list are shown (the list is not paged).
+    expect(screen.getByText("Showing 3 of 3 departments")).toBeTruthy();
+    await user.type(screen.getByRole("searchbox", { name: "Search departments" }), "qual");
+    expect(names()).toEqual(["Quality Assurance"]);
+    expect(screen.getByText("Showing 1 of 3 departments")).toBeTruthy();
+    await user.clear(screen.getByRole("searchbox", { name: "Search departments" }));
+    const filter = screen.getByRole("button", { name: "Filter" });
+    filter.focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("menuitem", { name: /Part of/ });
+    await user.keyboard("{ArrowRight}");
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: /Top level/ }));
+    await user.keyboard("{Escape}{Escape}");
+    expect(names()).toEqual(["Engineering", "Operations"]);
+    await user.type(screen.getByRole("searchbox", { name: "Search departments" }), "zzz");
+    expect(within(table).getByText("No department matches")).toBeTruthy();
+  });
+
+  it("shows each department's headcount with a meter against the largest (UX-B-027)", async () => {
+    const ops = { id: "d3", name: "Operations", parentDepartmentId: null, status: "active", version: '"5"' };
+    const { api } = store("/departments", [{ ...qa, headcount: 3 }, { ...eng, headcount: 12 }, { ...ops, headcount: 0 }, { id: "d4", name: "Payroll", parentDepartmentId: null, status: "active", version: '"6"', headcount: 1 }]);
+    const { container } = render(<DepartmentsPanel api={api} canManage />);
+    const table = await screen.findByRole("table", { name: "Departments" });
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Department", "Part of", "Headcount", "Status", "Actions"]);
+    const cell = (name: string) => within(within(table).getAllByRole("row").find((r) => within(r).queryByRole("rowheader")?.textContent === name)!).getAllByRole("cell")[1]!;
+    const meter = (name: string) => cell(name).querySelector<HTMLElement>("span[style]")?.style.width;
+    expect(cell("Engineering").textContent).toBe("12 people");
+    expect(meter("Engineering")).toBe("100%");
+    expect(cell("Quality Assurance").textContent).toBe("3 people");
+    expect(meter("Quality Assurance")).toBe("25%");
+    expect(cell("Payroll").textContent).toBe("1 person");
+    expect(cell("Operations").textContent).toBe("0 people");
+    expect(meter("Operations")).toBe("0%");
+    // The figure is the department's own people: the list does not add sub-departments in.
+    expect(screen.getByText(/sub-departments are counted on their own rows/)).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("has no headcount column when the list gives none", async () => {
+    const { api } = store("/departments", [qa, eng]);
+    render(<DepartmentsPanel api={api} canManage />);
+    const table = await screen.findByRole("table", { name: "Departments" });
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Department", "Part of", "Status", "Actions"]);
+    expect(screen.queryByText(/sub-departments/)).toBeNull();
+  });
+
   it("adds a sub-department", async () => {
     const user = userEvent.setup();
     const { api, calls } = store("/departments", [eng]);

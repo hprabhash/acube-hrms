@@ -5,6 +5,7 @@
 import type { ApiClient, Schemas } from "@acube/api-client";
 import { call } from "@/lib/api-result";
 import { dayLabel } from "@/features/policy-settings/policy-settings-logic";
+import { safeHref } from "./handbook-markup";
 
 export type PolicyCategory = Schemas["PolicyCategory"];
 export type PolicyVersion = Schemas["PolicyVersion"];
@@ -20,6 +21,15 @@ export type PolicyVersionInput = Schemas["PolicyVersionInput"];
 export type TeamPolicyItem = Schemas["TeamPolicyItem"];
 export type PolicyAudience = Schemas["PolicyAudience"];
 export type PolicyAudienceKind = Schemas["PolicyAudienceKind"];
+// D-66, D-67: the handbook as chapters, its versions, the reader's own progress and HR's draft.
+export type PolicyVersionEntry = Schemas["PolicyVersionEntry"];
+export type PolicyVersionStatus = Schemas["PolicyVersionStatus"];
+export type PolicyVersionText = Schemas["PolicyVersionText"];
+export type PolicyChapter = Schemas["PolicyChapter"];
+export type PolicyChapterInput = Schemas["PolicyChapterInput"];
+export type PolicyDraft = Schemas["PolicyDraft"];
+export type PolicyDraftInput = Schemas["PolicyDraftInput"];
+export type PolicyDraftSummary = Schemas["PolicyDraftSummary"];
 
 export const CATEGORIES: { value: PolicyCategory; label: string }[] = [
   { value: "handbook", label: "Handbook" },
@@ -36,6 +46,19 @@ const doc = (documentId: string) => ({ path: { documentId } });
 export const myPolicies = (api: ApiClient) => call<PolicyFeed>(() => api.GET("/policies"));
 export const acknowledgePolicy = (api: ApiClient, documentId: string, versionId: string) =>
   call<PolicyFeedItem>(() => api.POST("/policies/{documentId}/acknowledge", { params: doc(documentId), body: { versionId } }));
+// D-66: a document's versions, a version's text with the caller's own progress (D-67), recording a
+// chapter as read (once; again changes nothing), and a version's PDF drawn from its chapters.
+const ver = (documentId: string, versionId: string) => ({ path: { documentId, versionId } });
+export const listPolicyVersions = (api: ApiClient, documentId: string) =>
+  call<Schemas["PolicyVersionList"]>(() => api.GET("/policies/{documentId}/versions", { params: doc(documentId) }));
+export const getPolicyVersionText = (api: ApiClient, documentId: string, versionId: string) =>
+  call<PolicyVersionText>(() => api.GET("/policies/{documentId}/versions/{versionId}", { params: ver(documentId, versionId) }));
+export const recordPolicyChapterRead = (api: ApiClient, documentId: string, versionId: string, chapterId: string) =>
+  call<void>(() =>
+    api.POST("/policies/{documentId}/versions/{versionId}/chapters/{chapterId}/read", { params: { path: { documentId, versionId, chapterId } } }),
+  );
+export const downloadPolicyVersionPdf = (api: ApiClient, documentId: string, versionId: string) =>
+  call<Blob>(() => api.GET("/policies/{documentId}/versions/{versionId}/pdf", { params: ver(documentId, versionId), parseAs: "blob" }));
 // ---- A manager's (Z-38a) ----
 export const teamPolicies = (api: ApiClient) => call<Schemas["TeamPolicyList"]>(() => api.GET("/team/policies"));
 
@@ -49,9 +72,17 @@ export const updateDocument = (api: ApiClient, documentId: string, version: stri
   call<PolicyDocument>(() => api.PUT("/hr/policies/{documentId}", { params: { ...doc(documentId), header: { "If-Match": version } }, body }));
 export const publishVersion = (api: ApiClient, documentId: string, body: PolicyVersionInput) =>
   call<PolicyDocument>(() => api.POST("/hr/policies/{documentId}/versions", { params: { ...doc(documentId), header: key() }, body }));
+// D-66: the next version's draft (one per document; replacing it needs its ETag).
+export const getPolicyDraft = (api: ApiClient, documentId: string) =>
+  call<PolicyDraft>(() => api.GET("/hr/policies/{documentId}/draft", { params: doc(documentId) }));
+export const savePolicyDraft = (api: ApiClient, documentId: string, etag: string | undefined, body: PolicyDraftInput) =>
+  call<PolicyDraft>(() => api.PUT("/hr/policies/{documentId}/draft", { params: { ...doc(documentId), header: etag ? { "If-Match": etag } : {} }, body }));
+export const discardPolicyDraft = (api: ApiClient, documentId: string) =>
+  call<void>(() => api.DELETE("/hr/policies/{documentId}/draft", { params: doc(documentId) }));
 export const audienceOptions = (api: ApiClient) => call<Schemas["PolicyAudienceOptions"]>(() => api.GET("/hr/policy-audiences"));
-export const remindPending = (api: ApiClient, documentId: string) =>
-  call<Schemas["PolicyReminderResult"]>(() => api.POST("/hr/policies/{documentId}/remind", { params: doc(documentId) }));
+// UX-E-008 (D-80 (7)): with employeeIds, only those people, each once a day whoever sends it.
+export const remindPending = (api: ApiClient, documentId: string, employeeIds?: string[]) =>
+  call<Schemas["PolicyReminderResult"]>(() => api.POST("/hr/policies/{documentId}/remind", { params: doc(documentId), body: employeeIds ? { employeeIds } : undefined }));
 export const getSettings = (api: ApiClient) => call<PolicySettings>(() => api.GET("/policy-document-settings"));
 export type PolicySettingsPut = Schemas["PolicySettingsPut"];
 export const saveSettings = (api: ApiClient, body: PolicySettingsPut, etag: string) =>
@@ -162,4 +193,60 @@ export const CONFLICTS: Record<string, string> = {
   reminded_recently: "These people were reminded in the last 24 hours. Try again tomorrow.",
   nothing_to_acknowledge: "This document has no version waiting for acknowledgement.",
   setting_locked: "An org admin has locked the policies settings.",
+  chapters_unread: "Read every updated chapter first, then acknowledge.",
+  version_label_taken: "This document already has a version with this number. Choose another.",
+  use_file_download: "This version is an uploaded PDF: open it instead.",
 };
+
+// ---- The handbook as chapters (D-66) ----
+
+/** "Version 4.2", or "Version 3" for a version published without a label. */
+export const versionName = (v: { label?: string | null; versionNumber: number }) => `Version ${v.label || v.versionNumber}`;
+
+export const VERSION_STATUS: Record<PolicyVersionStatus, { label: string; pill: string }> = {
+  current: { label: "Current", pill: "approved" },
+  upcoming: { label: "Upcoming", pill: "pending" },
+  superseded: { label: "Superseded", pill: "archived" },
+};
+
+/** The file name of a version's PDF: "Employee-handbook-v4.2.pdf". */
+export function pdfName(title: string, v: { label?: string | null; versionNumber: number }): string {
+  const base = title.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "Policy";
+  return `${base}-v${v.label || v.versionNumber}.pdf`;
+}
+
+const LABEL = /^[0-9]{1,4}(\.[0-9]{1,4}){0,2}$/;
+/** Why a version label is refused ("4.2"; empty is none), or undefined. */
+export function labelError(label: string): string | undefined {
+  const l = label.trim();
+  return l && !LABEL.test(l) ? 'Write the version as numbers and dots, such as "4.2".' : undefined;
+}
+
+export type ChapterForm = { key: string; title: string; body: string; changed: boolean; changeNote: string };
+export type ChapterErrors = Partial<Record<"title" | "body" | "changeNote", string>>;
+
+const RAW_TAG = /<[A-Za-z/!?]/;
+const LINK_TARGETS = /\[[^\]\n]*\]\(([^)\n]*)\)/g;
+/** A chapter's problems, checked as the API does (PolicyChapterInput), and links stricter: the
+ * reader draws only https and the app's own paths as links, so the editor asks for those. */
+export function chapterErrors(c: Pick<ChapterForm, "title" | "body" | "changeNote">): ChapterErrors {
+  const e: ChapterErrors = {};
+  const title = Array.from(c.title.trim()).length;
+  if (title < 1 || title > 150) e.title = "Give the chapter a title of 1 to 150 characters.";
+  const body = c.body.trim();
+  if (!body || Array.from(c.body).length > 100000) e.body = "Write the chapter's text, up to 100,000 characters.";
+  else if (RAW_TAG.test(c.body)) e.body = 'The text is plain: remove the HTML ("<" followed by a letter). Use the markup instead.';
+  else if (Array.from(c.body.matchAll(LINK_TARGETS)).some((m) => !safeHref((m[1] ?? "").trim()))) e.body = "Links go to an https address, or to a page of the app starting with /.";
+  if (Array.from(c.changeNote.trim()).length > 500) e.changeNote = "Keep the note on what changed to 500 characters.";
+  return e;
+}
+
+/** The chapters as the API takes them. */
+export const chapterInputs = (cs: ChapterForm[]): PolicyChapterInput[] =>
+  cs.map((c) => ({ title: c.title.trim(), body: c.body, changed: c.changed, changeNote: c.changed && c.changeNote.trim() ? c.changeNote.trim() : null }));
+
+/** The API's pointer /chapters/{i}/{field} as [i, field], or null. */
+export function chapterPointer(pointer: string): [number, keyof ChapterErrors] | null {
+  const m = /^chapters\/(\d+)\/(title|body|changeNote)$/.exec(pointer);
+  return m ? [Number(m[1]), m[2] as keyof ChapterErrors] : null;
+}

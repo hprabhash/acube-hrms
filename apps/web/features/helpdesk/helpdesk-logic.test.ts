@@ -82,12 +82,13 @@ describe("statuses, priorities and categories (STT, PRT, CI: L2288, L2309)", () 
     expect(matches(ticket({ category: "facilities" }), "facil")).toBe(true);
   });
 
-  it("filters by category, priority and status, with is and is not", () => {
-    const list = [ticket({ id: "a" }), ticket({ id: "b", category: "hr", priority: "low", status: "waiting" })];
-    expect(applyFilters(list, []).map((t) => t.id)).toEqual(["a", "b"]);
-    expect(applyFilters(list, [{ field: "category", value: "hr", not: false }]).map((t) => t.id)).toEqual(["b"]);
-    expect(applyFilters(list, [{ field: "category", value: "hr", not: true }]).map((t) => t.id)).toEqual(["a"]);
-    expect(applyFilters(list, [{ field: "priority", value: "high", not: false }, { field: "status", value: "open", not: false }]).map((t) => t.id)).toEqual(["a"]);
+  it("filters by category, priority and status, with is and is not, several values a field (UX-E-202)", () => {
+    const list = [ticket({ id: "a" }), ticket({ id: "b", category: "hr", priority: "low", status: "waiting" }), ticket({ id: "c", category: "facilities" })];
+    expect(applyFilters(list, []).map((t) => t.id)).toEqual(["a", "b", "c"]);
+    expect(applyFilters(list, [{ field: "category", values: ["hr"], not: false }]).map((t) => t.id)).toEqual(["b"]);
+    expect(applyFilters(list, [{ field: "category", values: ["hr"], not: true }]).map((t) => t.id)).toEqual(["a", "c"]);
+    expect(applyFilters(list, [{ field: "category", values: ["hr", "facilities"], not: false }]).map((t) => t.id)).toEqual(["b", "c"]);
+    expect(applyFilters(list, [{ field: "priority", values: ["high"], not: false }, { field: "status", values: ["open"], not: false }]).map((t) => t.id)).toEqual(["a", "c"]);
   });
 });
 
@@ -245,6 +246,8 @@ describe("titles, topics and confirmations", () => {
     expect(queueTitle(["hr"])).toBe("HR help desk");
     expect(queueTitle(["payroll"])).toBe("Payroll help desk");
     expect(queueTitle(["it", "hr", "payroll", "facilities"])).toBe("Help desk queue");
+    expect(queueTitle(["reports"])).toBe("Reports help desk");
+    expect(queueTitle(["it", "hr", "payroll", "facilities", "reports"])).toBe("Help desk queue");
     expect(queueTitle([])).toBe("Help desk queue");
   });
 

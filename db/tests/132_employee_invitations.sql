@@ -28,7 +28,7 @@ RESET ROLE;
 \set dep '00000000-0000-7000-8000-000000000d23'
 \set des '00000000-0000-7000-8000-000000000d24'
 INSERT INTO branches (id, tenant_id, code, name) VALUES (:'chn', :'tx', 'CHN', 'Chennai'), (:'blr', :'tx', 'BLR', 'Bengaluru');
-INSERT INTO departments (id, tenant_id, name) VALUES (:'dep', :'tx', 'Engineering');
+INSERT INTO departments (id, tenant_id, name) VALUES (:'dep', :'tx', 'Field Engineering');
 INSERT INTO designations (id, tenant_id, name) VALUES (:'des', :'tx', 'Engineer');
 -- hc: HR limited to Chennai (employees.invitations.create through a custom role); h0: no invite right.
 \set hc '00000000-0000-7000-8000-000000000d11'

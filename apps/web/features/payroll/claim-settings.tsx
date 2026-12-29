@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { createApiClient, type ApiClient } from "@acube/api-client";
-import { CircleAlert, Lock } from "lucide-react";
+import { CircleAlert, Lock, Save } from "lucide-react";
 import {
   Busy,
   ErrorState,
@@ -19,6 +19,7 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
@@ -33,6 +34,7 @@ import {
   saveClaimSettings,
   type ClaimSettingsDraft,
 } from "./claim-settings-client";
+import { plainSource } from "@/lib/plain-source";
 
 function Toggle({
   label,
@@ -80,7 +82,6 @@ export function ClaimSettingsForm({
   const [area] = useLoad(() => listPolicySettings(api), [api]);
   const [draft, setDraft] = useState<ClaimSettingsDraft | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   if (state.kind === "loading")
@@ -101,7 +102,6 @@ export function ClaimSettingsForm({
   const set = (p: Partial<ClaimSettingsDraft>) => setDraft({ ...d, ...p });
 
   async function save() {
-    setMessage(null);
     setProblem(null);
     const e = claimSettingsErrors(d);
     const fromError = schedulable ? applyFromError(from, today, setting?.closedThrough) : undefined;
@@ -115,11 +115,12 @@ export function ClaimSettingsForm({
     if (r.kind === "ok") {
       setDraft(null);
       setErrors({});
-      setMessage(
-        from && schedulable
+      toasts.success({
+        title: "Settings saved",
+        description: from && schedulable
           ? `Reimbursement settings saved. They apply from ${dayLabel(from)}; today's values stay until then. Admin › Policy settings lists the change.`
           : `Reimbursement settings saved. They apply to claims submitted from ${dayLabel(r.data.changesApplyFrom)}; claims already submitted keep their terms.`,
-      );
+      });
       setFrom("");
       return reload();
     }
@@ -156,7 +157,7 @@ export function ClaimSettingsForm({
             Provisional
           </span>
         </h2>
-        <p className="text-[12px] text-ac-muted">Source: {s.source}.</p>
+        <p className="text-[12px] text-ac-muted">Source: {plainSource(s.source)}.</p>
         <p className="text-[12px] text-ac-muted">
           How employees claim expenses on Reimbursements. Verified claims are
           paid with the next salary. Changes apply to claims submitted from{" "}
@@ -184,26 +185,6 @@ export function ClaimSettingsForm({
           <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           {lockLine(setting.lock)}. An org admin unlocks it in Admin › Policy
           settings.
-        </p>
-      )}
-      {message && (
-        <p
-          role="status"
-          className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg"
-        >
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p
-          role="alert"
-          className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg"
-        >
-          <CircleAlert
-            aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0 text-ac-error"
-          />
-          {problem}
         </p>
       )}
       <form
@@ -257,10 +238,22 @@ export function ClaimSettingsForm({
         {editable && schedulable && (
           <ApplyFrom value={from} onChange={setFrom} today={today} closedThrough={setting?.closedThrough} error={errors.applyFrom} disabled={busy} />
         )}
+        {problem && (
+          <p
+            role="alert"
+            className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg"
+          >
+            <CircleAlert
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 text-ac-error"
+            />
+            {problem}
+          </p>
+        )}
         {editable && (
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryClass} disabled={busy}>
-              <Busy busy={busy} label="Saving…">
+              <Busy busy={busy} label="Saving" icon={Save}>
                 Save
               </Busy>
             </button>

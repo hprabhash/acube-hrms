@@ -1,17 +1,17 @@
 # Project Status (master)
 
-Updated on 2026-12-15. Living record: rewritten at the end of each unit. **No production deployment, legal sign-off or statutory compliance is claimed.**
+Updated on 2026-12-29. Living record: rewritten at the end of each unit. **No production deployment, legal sign-off or statutory compliance is claimed.**
 
 ## Where things stand
 
 | Item | Status |
 | --- | --- |
-| Mode | Autonomous product completion under the owner's directives of 2026-12-11 and 2026-12-14. No phase gates; defaults are recorded, never silent |
-| Branch | `security/threat-model`, local commits only. Push, merge, deploy, real data and real payroll need separate explicit permission |
-| Last unit | IMP-119, uploads and employee documents API (download only when attached); before it IMP-124, exits and the end of sign-in (HR-010, AUTH-013), the help desk (IMP-117, IMP-118), the settlement calculation (IMP-125a) and the onboarding scope fix (IMP-128) |
-| Next unit | IMP-121 onboarding API and database, then the announcement screens, help desk, exits (HR-011 on researched provisional defaults) and the rest (see `implementation/SESSION_HANDOFF.md`, section 4) |
-| Built modules | Identity, organisation, users and roles, employees (no documents), audit and notifications, clients and projects, leave, attendance (no shifts), timesheets, assets, reports, dashboards, payroll setup, salary revisions, monthly and off-cycle runs, holds and releases, variance, arrears, mid-month revisions, loss of pay from unpaid leave, PAN with TDS at the higher rate without one, professional tax for women, unlocking an approved run, salary register, journal, bank advice, payslips, payroll reports, gratuity liability and the employee gratuity estimate, tax declarations, loans and advances, reimbursement claims |
-| Not built | Exits and final settlement, onboarding, announcements, help desk, the PM dashboard, the client directory, platform admin, Google sign-in, email delivery, document uploads, shifts, tax proofs; see `implementation/PRODUCT_COMPLETION_PLAN.md` |
+| Mode | Release preparation, under the owner's request of 2026-12-29. Defaults are recorded, never silent |
+| Branch | `security/threat-model`, pushed; pull request 1 to `develop` is open and not merged. Merge, deploy, real data and real payroll need separate explicit permission |
+| Last unit | IMP-429, every screen checked with fixes; before it the design session of 2026-12-29 (IMP-418 to IMP-428) |
+| Next unit | The release checklist, `docs/operations/RELEASE_CHECKLIST.md` |
+| Built modules | Every module of the design, with the limits in `implementation/KNOWN_LIMITATIONS.md`; per requirement in `implementation/REQUIREMENTS_IMPLEMENTATION_MATRIX.csv` |
+| Not built | No deployment exists. Terraform, the images, SES, the real virus scanner and a real biometric device have never been run; see the checklist |
 | Business rules | HR, attendance, leave, payroll and statutory rules are **provisional defaults** under the owner's directive, each a row in `BUSINESS_RULE_DECISIONS.md`, awaiting confirmation by the owner or a CA |
 
 ## Map of records
@@ -32,6 +32,6 @@ The 2026-12-14 directive names records under `docs/project-status/`. Their equiv
 
 ## Standing limits
 
-- Never push, merge or deploy, touch production, send real communications or process real payroll without separate explicit permission.
+- Never merge or deploy, touch production, send real communications or process real payroll without separate explicit permission.
 - Never invent HR, payroll, tax or statutory rules: each is a configurable, versioned, sourced default until the owner approves it.
 - Every data path enforces tenant isolation in the backend and the database.

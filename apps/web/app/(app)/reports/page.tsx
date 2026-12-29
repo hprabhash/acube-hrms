@@ -3,12 +3,9 @@
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import Link from "next/link";
-import {
-  NoAccess,
-  PageHeader,
-  PageMain,
-  buttonClass,
-} from "@/components/app/kit";
+import { Bookmark } from "lucide-react";
+import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";
+import { buttonClass } from "@/components/app/classes";
 import type { ReportId } from "@/features/reports/reports";
 import { ReportsScreen } from "@/features/reports/screens";
 import { businessDate, pageSession } from "@/lib/page-access";
@@ -64,10 +61,12 @@ export default async function ReportsPage() {
       <PageMain>
         <PageHeader
           title="Reports"
-          description="Headcount, joiners and leavers, leave, attendance, timesheet hours and utilisation, billable expenses, assets, help desk, claims and advances, and an access review, exported as CSV, Excel or PDF. Open a count to see the people behind it. Save a report with its period and filters to open it again, share it or schedule it."
+          // UX-E-420: the export's one-line description (Reports.dc.html L1004-1016).
+          description="Ready-made reports for your role. Preview, filter, export or schedule them."
           actions={
             can("reports.view") ? (
               <Link href="/reports/saved" className={buttonClass}>
+                <Bookmark aria-hidden="true" className="size-[15px]" strokeWidth={1.75} />
                 Saved reports
               </Link>
             ) : undefined

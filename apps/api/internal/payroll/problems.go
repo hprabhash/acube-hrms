@@ -61,13 +61,30 @@ func (x problem) VisitReleasePayrollRunSalaryResponse(w http.ResponseWriter) err
 func (x problem) VisitReleaseHeldPayrollSalaryResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }
-func (x problem) VisitComputePayrollRunResponse(w http.ResponseWriter) error    { return x.Write(w) }
-func (x problem) VisitApprovePayrollRunResponse(w http.ResponseWriter) error    { return x.Write(w) }
-func (x problem) VisitDisbursePayrollRunResponse(w http.ResponseWriter) error   { return x.Write(w) }
-func (x problem) VisitListMyPayslipsResponse(w http.ResponseWriter) error       { return x.Write(w) }
-func (x problem) VisitGetMyPayslipResponse(w http.ResponseWriter) error         { return x.Write(w) }
-func (x problem) VisitGetMyPayslipPdfResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitComputePayrollRunResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitApprovePayrollRunResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitDisbursePayrollRunResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitListMyPayslipsResponse(w http.ResponseWriter) error     { return x.Write(w) }
+func (x problem) VisitGetMyPayslipResponse(w http.ResponseWriter) error       { return x.Write(w) }
+func (x problem) VisitGetMyPayslipPdfResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitEmailMyPayslipLinkResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitListMyPayrollReportSchedulesResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitSetPayrollReportScheduleResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitRemovePayrollReportScheduleResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
 func (x problem) VisitListPayrollEmployeesResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitGetMyTaxCertificatesResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitListPayrollTaxCertificatesResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitIssuePayrollTaxCertificateResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
 
 // IMP-098: unlocking an approved run.
 func (x problem) VisitRequestPayrollRunUnlockResponse(w http.ResponseWriter) error { return x.Write(w) }
@@ -109,3 +126,15 @@ func (x problem) VisitPushTaxProofsToPayrollResponse(w http.ResponseWriter) erro
 func (x problem) VisitListGradeBandsResponse(w http.ResponseWriter) error         { return x.Write(w) }
 func (x problem) VisitSetGradeBandResponse(w http.ResponseWriter) error           { return x.Write(w) }
 func (x problem) VisitClearGradeBandResponse(w http.ResponseWriter) error         { return x.Write(w) }
+func (x problem) VisitExportTaxDeclarationsResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitExportLoanRecoveryScheduleResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+
+// UX-D-021: voluntary PF.
+func (x problem) VisitGetMyVpfResponse(w http.ResponseWriter) error          { return x.Write(w) }
+func (x problem) VisitRequestMyVpfResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitCancelMyVpfResponse(w http.ResponseWriter) error       { return x.Write(w) }
+func (x problem) VisitListPayrollVpfResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitApprovePayrollVpfResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitRejectPayrollVpfResponse(w http.ResponseWriter) error  { return x.Write(w) }

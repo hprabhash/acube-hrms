@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { taxYearName } from "./declaration";
 import { money, paise, rupees } from "./payroll-logic";
 import { myTaxStatement, type TaxStatement } from "./payroll-client";
+import { certificateForm } from "./tax-certificates-client";
 
 const DECL = "/me/payroll?tab=decl";
 const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -168,9 +169,9 @@ export function MyTaxStatement({ api }: { api: ApiClient }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <section aria-label="Tax summary" className={cn(cardClass, "grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] overflow-hidden p-0")}>
+      <section aria-label="Tax summary" className={cn(cardClass, "grid grid-cols-2 gap-px overflow-hidden bg-ac-border p-0 md:grid-cols-5")}>
         {kpis.map(([label, value, tone]) => (
-          <div key={label} className="border-r border-b border-ac-border px-[18px] py-3.5">
+          <div key={label} className="bg-ac-card px-[18px] py-3.5 last:max-md:col-span-2">
             <div className="text-xs text-ac-muted">{label}</div>
             <div className={cn("mt-0.5 text-xl font-bold tabular-nums", tone)}>{value}</div>
           </div>
@@ -180,13 +181,13 @@ export function MyTaxStatement({ api }: { api: ApiClient }) {
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <section aria-labelledby="stmt-calc" className={cn(cardClass, "overflow-hidden p-0")}>
           <div className="flex flex-wrap items-center gap-2.5 border-b border-ac-border px-5 py-3.5">
-            <div className="flex-1">
+            <div className="flex-[1_1_240px]">
               <h2 id="stmt-calc" className="text-[15px] leading-[22px] font-semibold">
                 Income tax computation
               </h2>
               <p className="mt-0.5 text-xs leading-[18px] text-ac-muted">
                 {regime} · Tax Year {taxYearName(s.taxYear)} · a provisional estimate by the configured rates, which updates as you change your
-                declaration. Form 16 is the record.
+                declaration. {certificateForm(s.taxYear)} is the record.
               </p>
             </div>
             <button
@@ -217,7 +218,7 @@ export function MyTaxStatement({ api }: { api: ApiClient }) {
           {!s.regimeDeclared && (
             <p className="border-t border-ac-border px-5 py-3 text-[13px] text-ac-fg-2">
               You haven&apos;t declared a regime for this year, so the new regime is shown.{" "}
-              <Link href={DECL} className="font-medium text-ac-primary underline-offset-2 hover:underline">
+              <Link href={DECL} className="font-medium text-ac-link underline-offset-2 hover:underline">
                 Declare your investments
               </Link>
             </p>
@@ -230,7 +231,10 @@ export function MyTaxStatement({ api }: { api: ApiClient }) {
           </h2>
           <p className="mt-0.5 text-xs text-ac-muted">Months paid show the TDS deducted; the months left show the projection.</p>
           <ul className="mt-3 grid grid-cols-3 gap-2">
-            {s.months.map((m) => (
+            {s.months.map((m, i) => {
+              // Before the months left and not deducted: a past month without a payslip, not a projection.
+              const none = !m.deducted && i < 12 - s.monthsLeft;
+              return (
               <li
                 key={m.period}
                 className={cn(
@@ -239,10 +243,11 @@ export function MyTaxStatement({ api }: { api: ApiClient }) {
                 )}
               >
                 <div className="text-[11.5px] text-ac-muted">{monthShort(m.period)}</div>
-                <div className="text-[13px] font-semibold tabular-nums">{money(m.tds)}</div>
-                <div className="text-[11px] text-ac-muted">{m.deducted ? "Deducted" : "Projected"}</div>
+                <div className="text-[13px] font-semibold tabular-nums">{none ? "—" : money(m.tds)}</div>
+                <div className="text-[11px] text-ac-muted">{m.deducted ? "Deducted" : none ? "No payslip" : "Projected"}</div>
               </li>
-            ))}
+              );
+            })}
           </ul>
         </section>
       </div>

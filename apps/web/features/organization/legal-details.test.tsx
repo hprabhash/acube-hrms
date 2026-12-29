@@ -183,14 +183,14 @@ describe("LegalDetailsForm", () => {
     });
     const user = userEvent.setup();
     const { container } = render(<LegalDetailsForm api={api} />);
-    expect(await screen.findByText(/Source: Owner decision 2026-12-16 \(item 28\)/)).toBeTruthy();
+    expect(await screen.findByText(/Source: Default set on 16 Dec 2026/)).toBeTruthy();
     expect(screen.getByText(/Version 1 is in force from the start/)).toBeTruthy();
     expect(screen.getByText(/not verified with any department/)).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
     await user.type(screen.getByLabelText("PAN"), "aaacf 1234 e");
     await user.type(screen.getByLabelText("Registered name"), "Fictional Example Technologies Private Limited");
     await user.click(screen.getByRole("button", { name: "Save legal details" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Saved as version 2, from 17 Dec 2026");
+    expect((await screen.findByRole("status", { name: "Legal details saved" })).textContent).toContain("Saved as version 2, from 17 Dec 2026");
     const put = calls.find((c) => c.method === "PUT");
     expect(put?.headers.get("If-Match")).toBe('"1"');
     expect(put?.body).toMatchObject({ pan: "AAACF1234E", legalName: "Fictional Example Technologies Private Limited", tan: null });

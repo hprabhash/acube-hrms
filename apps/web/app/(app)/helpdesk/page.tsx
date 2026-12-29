@@ -9,13 +9,18 @@ import { pageSession } from "@/lib/page-access";
 
 export const metadata: Metadata = { title: "Help desk" };
 
-export default async function HelpdeskPage() {
+const TEAMS = ["it", "hr", "payroll", "facilities", "reports"] as const;
+
+export default async function HelpdeskPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { session } = await pageSession();
+  // UX-D-013: ?raise=<team> opens Raise a ticket preset to that team (My payroll's Ask payroll).
+  const asked = (await searchParams).raise;
+  const raise = TEAMS.find((t) => t === asked);
   return (
     <>
       <AppHeader title="Help desk" />
       <PageMain>
-        <MyTicketsScreen csrfToken={session.csrfToken} timeZone={session.organization.timezone} />
+        <MyTicketsScreen csrfToken={session.csrfToken} timeZone={session.organization.timezone} raise={raise} />
       </PageMain>
     </>
   );

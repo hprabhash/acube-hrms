@@ -107,8 +107,9 @@ SELECT pg_temp.assert_eq(pg_temp.value_as(repeat('6', 64), 'SELECT count(*)::tex
 -- by tests 25, 136 and 138; the adviser's payroll.statutory.confirm, 00122, by test 144).
 SELECT pg_temp.assert_eq((SELECT string_agg(role_key || ':' || permission_code || ':' || grant_kind, ',' ORDER BY role_key, permission_code, grant_kind) FROM app.default_role_permissions WHERE permission_code LIKE 'payroll.%' AND permission_code NOT LIKE 'payroll.runs.%'
   AND permission_code NOT IN ('payroll.bank_advice.export', 'payroll.filings.export', 'payroll.reports.export', 'payroll.statutory.confirm')),
-  'finance_viewer:payroll.salary.view:use,hr:payroll.salary.manage:use,org_admin:payroll.salary.manage:may_assign,org_admin:payroll.salary.view:may_assign,org_admin:payroll.settings.manage:may_assign,payroll:payroll.salary.manage:use,payroll:payroll.settings.manage:use', 'the matrix''s payroll setup roles');
+  -- 00258 (D-75, D-08): the organisation administrator may assign the list export codes; no role uses them by default.
+  'finance_viewer:payroll.salary.view:use,hr:payroll.salary.manage:use,org_admin:payroll.declarations.export:may_assign,org_admin:payroll.loans.export:may_assign,org_admin:payroll.reimbursements.export:may_assign,org_admin:payroll.salary.manage:may_assign,org_admin:payroll.salary.view:may_assign,org_admin:payroll.settings.manage:may_assign,payroll:payroll.salary.manage:use,payroll:payroll.settings.manage:use', 'the matrix''s payroll setup roles');
 SELECT pg_temp.assert_eq((SELECT string_agg(code || ':' || sensitive, ',' ORDER BY code) FROM app.permission_codes WHERE code LIKE 'payroll.%' AND code NOT LIKE 'payroll.runs.%'),
-  'payroll.bank_advice.export:true,payroll.filings.export:true,payroll.reports.export:true,payroll.salary.manage:true,payroll.salary.view:true,payroll.settings.manage:true,payroll.statutory.confirm:true', 'payroll codes are sensitive');
+  'payroll.bank_advice.export:true,payroll.declarations.export:true,payroll.filings.export:true,payroll.loans.export:true,payroll.reimbursements.export:true,payroll.reports.export:true,payroll.salary.manage:true,payroll.salary.view:true,payroll.settings.manage:true,payroll.statutory.confirm:true', 'payroll codes are sensitive');
 
 SELECT 'PASS 58_payroll_setup' AS result;

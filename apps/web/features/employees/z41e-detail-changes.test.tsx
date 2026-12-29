@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { routedApi } from "@/lib/fake-api";
 import { axeViolations } from "@/test/axe";
 import { ApprovalsInbox } from "@/features/leave/approvals";
-import { MyOverview } from "./my-profile";
+import { MyProfileView } from "./my-profile";
 import { listChangeRequests } from "./profile-changes-client";
 import { changeSummary, changeTitle, detailFieldOf } from "./profile-changes-logic";
 
@@ -103,7 +103,7 @@ describe("Ask HR to change with the new value (Z-41e)", () => {
       if (c.url === "/me/documents") return [200, { data: [] }];
       return [500];
     });
-    const { container } = render(<MyOverview api={api} />);
+    const { container } = render(<MyProfileView api={api} section="personal" name="Asha A" company="ACUBE" />);
     const card = await screen.findByRole("region", { name: "Held by HR" });
     await user.click(within(card).getByRole("button", { name: "Ask HR to change" }));
     const dialog = screen.getByRole("dialog", { name: "Ask HR to change" });
@@ -130,7 +130,7 @@ describe("Ask HR to change with the new value (Z-41e)", () => {
       if (c.url === "/me/documents") return [200, { data: [] }];
       return [500];
     });
-    render(<MyOverview api={api} />);
+    render(<MyProfileView api={api} section="personal" name="Asha A" company="ACUBE" />);
     await user.click(await screen.findByRole("button", { name: "Ask HR to change" }));
     const dialog = screen.getByRole("dialog", { name: "Ask HR to change" });
     await user.selectOptions(within(dialog).getByLabelText("What should change"), "permanentAddress");
@@ -158,7 +158,7 @@ describe("Ask HR to change with the new value (Z-41e)", () => {
       if (c.url === "/me/change-requests") return [200, { data: [] }];
       return [500];
     });
-    render(<MyOverview api={api} />);
+    render(<MyProfileView api={api} section="personal" name="Asha A" company="ACUBE" />);
     await user.click(await screen.findByRole("button", { name: "Ask HR to change" }));
     const dialog = screen.getByRole("dialog", { name: "Ask HR to change" });
     await user.selectOptions(within(dialog).getByLabelText("What should change"), "position");

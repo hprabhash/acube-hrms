@@ -7,6 +7,7 @@
 import { useCallback, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { EmptyState, ErrorState, FormDialog, LoadingRows, StatusPill, buttonClass, cardClass, dangerClass, primaryClass } from "@/components/app/kit";
+import { toasts } from "@/components/app/toast";
 import { cn } from "@/lib/utils";
 import {
   decideSuspensionRequest,
@@ -17,6 +18,7 @@ import {
   type SuspensionRequestSummary,
 } from "./platform-client";
 import { SignedOutState, dateTime, usePlatformLoad } from "./platform-parts";
+import { Check } from "lucide-react";
 
 const shortId = (id: string) => `req-${id.replace(/-/g, "").slice(0, 6)}`;
 
@@ -26,7 +28,6 @@ export function SecondAdminRequestsView({ api }: { api: ApiClient }) {
   const [open, setOpen] = useState<SecondAdminRequestSummary | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [message, setMessage] = useState("");
 
   async function fulfil(r: SecondAdminRequestSummary) {
     setBusy(true);
@@ -35,7 +36,8 @@ export function SecondAdminRequestsView({ api }: { api: ApiClient }) {
     setBusy(false);
     if (out.kind === "ok") {
       setOpen(null);
-      setMessage(`The request for ${r.tenantName} was fulfilled. The invitation is on its way.`);
+      // Outcomes are toasts (D-68), with no Undo: the invitation is already emailed.
+      toasts.success({ title: "Request fulfilled", description: `The request for ${r.tenantName} was fulfilled. The invitation is on its way.` });
       reload();
       return;
     }
@@ -53,9 +55,6 @@ export function SecondAdminRequestsView({ api }: { api: ApiClient }) {
       <h2 id="sa-requests-h" className="text-[16px] font-semibold text-ac-fg">
         Second-administrator requests
       </h2>
-      <p role="status" className={cn("text-[13px] text-ac-fg", message && "rounded-lg bg-ac-success-soft px-4 py-3")}>
-        {message}
-      </p>
       {state.kind === "loading" ? (
         <LoadingRows label="Loading requests" />
       ) : state.kind === "signed_out" ? (
@@ -66,7 +65,6 @@ export function SecondAdminRequestsView({ api }: { api: ApiClient }) {
         <EmptyState title="No open requests." />
       ) : (
         <div className={cn(cardClass, "overflow-hidden")}>
-          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
           <div role="region" aria-label="Second-administrator requests, scrollable" tabIndex={0} className="relative overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
             <table aria-label="Second-administrator requests" className="w-full min-w-[640px] text-left text-[13px]">
               <thead className="border-b border-ac-border bg-ac-hover/40">
@@ -94,11 +92,11 @@ export function SecondAdminRequestsView({ api }: { api: ApiClient }) {
                         className={cn(primaryClass, "h-7 px-2.5 text-[12px]")}
                         aria-label={`Fulfil the request for ${r.tenantName}`}
                         onClick={() => {
-                          setMessage("");
                           setProblem(null);
                           setOpen(r);
                         }}
                       >
+                        <Check aria-hidden="true" className="size-4" />
                         Fulfil
                       </button>
                     </td>
@@ -148,7 +146,6 @@ export function SuspensionRequestsView({ api }: { api: ApiClient }) {
   const [deciding, setDeciding] = useState<{ r: SuspensionRequestSummary; to: "action" | "dismiss" } | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [message, setMessage] = useState("");
 
   async function decide(r: SuspensionRequestSummary, to: "action" | "dismiss") {
     setBusy(true);
@@ -157,14 +154,15 @@ export function SuspensionRequestsView({ api }: { api: ApiClient }) {
     setBusy(false);
     if (out.kind === "ok" || out.kind === "no_longer_eligible" || out.kind === "already_decided") {
       setDeciding(null);
-      setMessage(
+      // Outcomes are toasts (D-68), with no Undo: a suspension signs everyone out.
+      toasts.success(
         out.kind === "no_longer_eligible"
-          ? "Request dismissed: no longer eligible. The conditions changed after it was filed. Nothing was suspended."
+          ? { title: "Request dismissed", description: "Request dismissed: no longer eligible. The conditions changed after it was filed. Nothing was suspended." }
           : out.kind === "already_decided"
-            ? "This request was already decided. Nothing was changed."
+            ? { title: "Already decided", description: "This request was already decided. Nothing was changed." }
             : to === "action"
-              ? `${r.tenantName} is suspended. Everyone in the company is signed out.`
-              : `The request for ${r.tenantName} was dismissed. Nothing was suspended.`,
+              ? { title: "Company suspended", description: `${r.tenantName} is suspended. Everyone in the company is signed out.` }
+              : { title: "Request dismissed", description: `The request for ${r.tenantName} was dismissed. Nothing was suspended.` },
       );
       reload();
       return;
@@ -177,9 +175,6 @@ export function SuspensionRequestsView({ api }: { api: ApiClient }) {
       <h2 id="susp-requests-h" className="text-[16px] font-semibold text-ac-fg">
         Suspension requests
       </h2>
-      <p role="status" className={cn("text-[13px] text-ac-fg", message && "rounded-lg bg-ac-info-soft px-4 py-3")}>
-        {message}
-      </p>
       {state.kind === "loading" ? (
         <LoadingRows label="Loading requests" />
       ) : state.kind === "signed_out" ? (
@@ -190,7 +185,6 @@ export function SuspensionRequestsView({ api }: { api: ApiClient }) {
         <EmptyState title="No suspension requests." />
       ) : (
         <div className={cn(cardClass, "overflow-hidden")}>
-          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
           <div role="region" aria-label="Suspension requests, scrollable" tabIndex={0} className="relative overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
             <table aria-label="Suspension requests" className="w-full min-w-[720px] text-left text-[13px]">
               <thead className="border-b border-ac-border bg-ac-hover/40">
@@ -224,7 +218,6 @@ export function SuspensionRequestsView({ api }: { api: ApiClient }) {
                               className={cn(buttonClass, "h-7 px-2.5 text-[12px]")}
                               aria-label={`Dismiss the request for ${r.tenantName}`}
                               onClick={() => {
-                                setMessage("");
                                 setProblem(null);
                                 setDeciding({ r, to: "dismiss" });
                               }}
@@ -236,7 +229,6 @@ export function SuspensionRequestsView({ api }: { api: ApiClient }) {
                               className={cn(dangerClass, "h-7 px-2.5 text-[12px]")}
                               aria-label={`Suspend company ${r.tenantName}`}
                               onClick={() => {
-                                setMessage("");
                                 setProblem(null);
                                 setDeciding({ r, to: "action" });
                               }}

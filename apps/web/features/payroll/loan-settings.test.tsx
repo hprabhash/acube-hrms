@@ -72,7 +72,7 @@ describe("LoanSettingsForm", () => {
     });
     const user = userEvent.setup();
     const { container } = render(<LoanSettingsForm api={api} canManage />);
-    expect(await screen.findByText(/Source: Owner decision 2026-12-16 \(item 12\)/)).toBeTruthy();
+    expect(await screen.findByText(/Source: Default set on 16 Dec 2026/)).toBeTruthy();
     expect(screen.getByText("Provisional")).toBeTruthy();
     expect((screen.getByLabelText(/Offer salary advances/) as HTMLInputElement).checked).toBe(true);
     const offer = screen.getByLabelText(/Offer personal loans/) as HTMLInputElement;
@@ -87,7 +87,7 @@ describe("LoanSettingsForm", () => {
     await user.clear(rate);
     await user.type(rate, "7");
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toContain("loans already requested keep their terms");
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toContain("loans already requested keep their terms");
     const put = calls.find((c) => c.method === "PUT");
     expect(put?.headers.get("If-Match")).toBe('"1"');
     expect(put?.body).toMatchObject({ personalLoansEnabled: true, annualRateBp: 700, advancesEnabled: true, advanceMonths: { min: 2, max: 6 } });

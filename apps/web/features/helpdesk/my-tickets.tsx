@@ -10,20 +10,30 @@ import { CircleCheck, Clock, Inbox, MessageSquare, Plus } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { ErrorState, LoadingRows, primaryClass } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
-import { getMyTickets } from "./helpdesk-client";
+import { getMyTickets, type Category } from "./helpdesk-client";
 import { firstReplyAverage, minutesWords, raisedFlash, resolutionWords } from "./helpdesk-logic";
 import { HeaderCard, HkKpi, KpiStrip, TicketTable, useOpened } from "./helpdesk-parts";
 import { TopicCard } from "./topic-card";
 import { RaiseTicketForm, type Preset } from "./ticket-form";
 import { TicketSheet } from "./ticket-sheet";
 
-export function MyTickets({ api, timeZone }: { api: ApiClient; timeZone: string }) {
+const TEAM_WORDS: Record<Category, string> = { it: "IT", hr: "HR", payroll: "Payroll", facilities: "Facilities", reports: "Reports" };
+
+export function MyTickets({
+  api,
+  timeZone,
+  raise,
+}: {
+  api: ApiClient;
+  timeZone: string;
+  /** UX-D-013: open the form preset to this team (My payroll's "Ask payroll" sends ?raise=payroll). */
+  raise?: Category;
+}) {
   const [state, reload] = useLoad(() => getMyTickets(api), [api]);
-  const [form, setForm] = useState<Preset | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
+  const [form, setForm] = useState<Preset | null>(raise ? { category: raise, subject: `${TEAM_WORDS[raise]}: ` } : null);
   const sheet = useOpened();
   const blank = () => setForm({ category: "it", subject: "" });
 
@@ -37,7 +47,7 @@ export function MyTickets({ api, timeZone }: { api: ApiClient; timeZone: string 
         description="Raise a request to IT, HR, payroll or facilities and follow it to the end."
         action={
           <button type="button" className={cn(primaryClass, "h-8")} onClick={blank}>
-            <Plus aria-hidden="true" className="size-[15px]" />
+            <Plus aria-hidden="true" className="size-4" />
             Raise a ticket
           </button>
         }
@@ -52,7 +62,6 @@ export function MyTickets({ api, timeZone }: { api: ApiClient; timeZone: string 
           )
         }
       />
-      {flash && <FlashMessage flash={flash} />}
       <TopicCard onPick={(t) => setForm({ category: t.category, subject: `${t.label}: ` })} onOther={blank} />
       {state.kind === "loading" ? (
         <LoadingRows rows={4} label="Loading your tickets" />
@@ -73,7 +82,7 @@ export function MyTickets({ api, timeZone }: { api: ApiClient; timeZone: string 
           }
         />
       )}
-      {sheet.id && <TicketSheet api={api} id={sheet.id} timeZone={timeZone} position={sheet.position} onMove={sheet.move} onClose={sheet.close} onChanged={reload} />}
+      {sheet.id && <TicketSheet api={api} id={sheet.id} timeZone={timeZone} position={sheet.position} onMove={sheet.move} onGoTo={sheet.goTo} onClose={sheet.close} onChanged={reload} />}
       {form && (
         <RaiseTicketForm
           api={api}
@@ -81,7 +90,9 @@ export function MyTickets({ api, timeZone }: { api: ApiClient; timeZone: string 
           onClose={() => setForm(null)}
           onDone={(r) => {
             setForm(null);
-            setFlash(raisedFlash(r.ticket));
+            // The outcome is a toast (D-68).
+            const f = raisedFlash(r.ticket);
+            toasts.success({ title: f.title, description: f.detail });
             reload();
           }}
         />

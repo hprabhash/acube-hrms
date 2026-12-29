@@ -134,6 +134,9 @@ func optionalText(s *string, pointer, message string) (*string, error) {
 	if utf8.RuneCountInString(t) > 500 || !plainText(t, true) {
 		return nil, module.Invalid(pointer, "invalid", message)
 	}
+	if rawTag.MatchString(t) {
+		return nil, module.Invalid(pointer, "html", `The text is plain: remove the HTML ("<" followed by a letter).`)
+	}
 	return &t, nil
 }
 
@@ -147,11 +150,19 @@ func titleTaken(err error) error {
 
 // ---- Reading ----
 
-// versionCols are a version's columns then its file's (files.InfoColumns), over policy_document_versions
+// versionCols are a version's columns, whether it has a file, then its file's (as files.InfoColumns,
+// filled in for a version without one: D-66 makes the file optional), over policy_document_versions
 // v, files f and the publisher pu (versionJoins).
-const versionCols = `v.id, v.version_number, v.effective_from, v.due_on, v.audience, app.policy_audience_names(v.id), v.change_summary, v.published_at, pu.display_name, ` + files.InfoColumns
+const versionCols = `v.id, v.version_number, v.effective_from, v.due_on, v.audience, app.policy_audience_names(v.id), v.change_summary, v.published_at, pu.display_name,
+	v.version_label, v.title, (SELECT count(*) FROM policy_version_chapters c WHERE c.tenant_id = v.tenant_id AND c.version_id = v.id), f.id IS NOT NULL,
+	coalesce(f.id, v.id), coalesce(f.purpose, ''), coalesce(f.original_name, ''), coalesce(f.content_type, ''), coalesce(f.status, ''), coalesce(f.size_bytes, 0),
+	f.checksum_sha256, f.rejection_reason, f.uploaded_by_user_id, coalesce(f.created_at, v.published_at)`
 
-const versionJoins = ` JOIN files f ON f.tenant_id = v.tenant_id AND f.id = v.file_id
+// The file is read in a lateral subquery, so its id is a condition on the file read rather than a
+// join condition: a join the planner ran as a loop read every file of the company, under its row
+// security, once per version (performance follow-up 3). LIMIT 1 keeps the planner from turning the
+// subquery back into that join; ids are unique, so it is at most one row either way.
+const versionJoins = ` LEFT JOIN LATERAL (SELECT ` + files.InfoColumns + ` FROM files f WHERE f.tenant_id = v.tenant_id AND f.id = v.file_id LIMIT 1) f ON true
 	LEFT JOIN users pu ON pu.tenant_id = v.tenant_id AND pu.id = v.published_by `
 
 // ackCount counts every acknowledgement of version v.
@@ -163,7 +174,9 @@ func scanVersion(r interface{ Scan(...any) error }, extra ...any) (api.PolicyVer
 	var due *time.Time
 	var kind string
 	var targets []byte
-	info, err := files.ScanInfo(r, append(extra, &v.Id, &v.VersionNumber, &from, &due, &kind, &targets, &v.ChangeSummary, &v.PublishedAt, &v.PublishedBy)...)
+	var hasFile bool
+	info, err := files.ScanInfo(r, append(extra, &v.Id, &v.VersionNumber, &from, &due, &kind, &targets, &v.ChangeSummary, &v.PublishedAt, &v.PublishedBy,
+		&v.Label, &v.Title, &v.ChapterCount, &hasFile)...)
 	if err != nil {
 		return v, err
 	}
@@ -175,7 +188,9 @@ func scanVersion(r interface{ Scan(...any) error }, extra ...any) (api.PolicyVer
 	if due != nil {
 		v.DueOn = &openapi_types.Date{Time: *due}
 	}
-	v.File = info
+	if hasFile {
+		v.File = &info
+	}
 	return v, err
 }
 
@@ -389,6 +404,12 @@ func (h *Handlers) AcknowledgePolicy(ctx context.Context, req api.AcknowledgePol
 		if *latest != req.Body.VersionId {
 			return module.Conflict("version_superseded", "A newer version was published. Read it and acknowledge that one.")
 		}
+		// D-67: every chapter marked changed in the version is read first; a PDF-only version has none.
+		if unread, err := changedUnread(ctx, tx, *latest, *me); err != nil {
+			return err
+		} else if unread > 0 {
+			return module.Conflict("chapters_unread", "Read every updated chapter of this version before acknowledging it.")
+		}
 		tag, err := tx.Exec(ctx, `INSERT INTO policy_acknowledgements (tenant_id, version_id, document_id, employee_id)
 			VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`, b.TenantID, req.Body.VersionId, req.DocumentId, *me)
 		if err != nil {
@@ -577,7 +598,11 @@ func (h *Handlers) GetPolicyDocument(ctx context.Context, req api.GetPolicyDocum
 		if err := people.Err(); err != nil {
 			return err
 		}
-		return tx.QueryRow(ctx, `SELECT max(sent_at) FROM policy_reminders WHERE document_id = $1`, req.DocumentId).Scan(&out.LastRemindedAt)
+		if err := tx.QueryRow(ctx, `SELECT max(sent_at) FROM policy_reminders WHERE document_id = $1`, req.DocumentId).Scan(&out.LastRemindedAt); err != nil {
+			return err
+		}
+		out.Draft, err = draftSummary(ctx, tx, req.DocumentId)
+		return err
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err
@@ -654,8 +679,9 @@ func companyToday(ctx context.Context, tx db.Tx) (time.Time, error) {
 	return day, err
 }
 
-// PublishPolicyVersion publishes the caller's scanned PDF as the document's next version; everyone
-// is asked to acknowledge again, and told in the app unless notify is false.
+// PublishPolicyVersion publishes the document's next version: its chapters (D-66), the caller's
+// scanned PDF, or both; the document's draft goes with it. Everyone is asked to acknowledge again,
+// and told in the app unless notify is false.
 func (h *Handlers) PublishPolicyVersion(ctx context.Context, req api.PublishPolicyVersionRequestObject) (api.PublishPolicyVersionResponseObject, error) {
 	if req.Body == nil {
 		return nil, errors.New("policies: no body")
@@ -677,15 +703,33 @@ func (h *Handlers) PublishPolicyVersion(ctx context.Context, req api.PublishPoli
 		if archived {
 			return module.Conflict("document_archived", "This document is archived. Restore it before publishing a new version.")
 		}
-		var usable bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM files f WHERE f.tenant_id = app.current_tenant_id() AND f.id = $1
-				AND f.uploaded_by_user_id = $2 AND f.purpose = 'policy_document' AND f.status = 'ready'
-				AND NOT EXISTS (SELECT 1 FROM policy_document_versions v WHERE v.tenant_id = f.tenant_id AND v.file_id = f.id))`,
-			in.FileId, b.UserID).Scan(&usable); err != nil {
+		var chapters []chapterIn
+		if in.Chapters != nil {
+			if chapters, err = checkChapters(*in.Chapters); err != nil {
+				return err
+			}
+		}
+		if in.FileId == nil && len(chapters) == 0 {
+			return module.Invalid("/chapters", "required", "Write the version's chapters or upload its PDF.")
+		}
+		if in.FileId != nil {
+			var usable bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM files f WHERE f.tenant_id = app.current_tenant_id() AND f.id = $1
+					AND f.uploaded_by_user_id = $2 AND f.purpose = 'policy_document' AND f.status = 'ready'
+					AND NOT EXISTS (SELECT 1 FROM policy_document_versions v WHERE v.tenant_id = f.tenant_id AND v.file_id = f.id))`,
+				*in.FileId, b.UserID).Scan(&usable); err != nil {
+				return err
+			}
+			if !usable {
+				return module.Invalid("/fileId", "invalid", "Upload the PDF again: it must have passed the malware check and not be published already.")
+			}
+		}
+		label, err := checkLabel(in.VersionLabel)
+		if err != nil {
 			return err
 		}
-		if !usable {
-			return module.Invalid("/fileId", "invalid", "Upload the PDF again: it must have passed the malware check and not be published already.")
+		if err := labelFree(ctx, tx, req.DocumentId, label); err != nil {
+			return err
 		}
 		today, err := companyToday(ctx, tx)
 		if err != nil {
@@ -724,14 +768,35 @@ func (h *Handlers) PublishPolicyVersion(ctx context.Context, req api.PublishPoli
 			}
 		}
 		var number int
-		if err := tx.QueryRow(ctx, `INSERT INTO policy_document_versions (tenant_id, document_id, file_id, effective_from, change_summary, due_on, audience, audience_ids)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING version_number`, b.TenantID, req.DocumentId, in.FileId, in.EffectiveFrom.Time, summary, due, kind, ids).Scan(&number); err != nil {
+		var versionID openapi_types.UUID
+		// D-66: the title is kept with the version, as the document's can change later.
+		if err := tx.QueryRow(ctx, `INSERT INTO policy_document_versions (tenant_id, document_id, file_id, effective_from, change_summary, due_on, audience, audience_ids, version_label, title)
+			SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, d.title FROM policy_documents d WHERE d.tenant_id = $1 AND d.id = $2
+			RETURNING id, version_number`, b.TenantID, req.DocumentId, in.FileId, in.EffectiveFrom.Time, summary, due, kind, ids, label).Scan(&versionID, &number); err != nil {
 			if db.SQLState(err) == "23514" && kind != "everyone" {
 				return module.Invalid("/audience/ids", "invalid", "Choose the company's own branches, departments or roles, each once.")
 			}
+			if db.SQLState(err) == db.StateUnique {
+				return labelTaken()
+			}
 			return err
 		}
-		if err := audit(ctx, tx, b, "policy.version_published", req.DocumentId.String(), map[string]string{"versionNumber": strconv.Itoa(number)}); err != nil {
+		// The chapters, in order, in the same transaction (the database refuses them later), and
+		// the draft this version came from is done with.
+		for i, c := range chapters {
+			if _, err := tx.Exec(ctx, `INSERT INTO policy_version_chapters (tenant_id, version_id, ordinal, title, body, changed, change_note)
+				VALUES ($1, $2, $3, $4, $5, $6, $7)`, b.TenantID, versionID, i+1, c.title, c.body, c.changed, c.note); err != nil {
+				return err
+			}
+		}
+		if err := settleDraft(ctx, tx, req.DocumentId, in.DraftVersion); err != nil {
+			return err
+		}
+		details := map[string]string{"versionNumber": strconv.Itoa(number), "chapters": strconv.Itoa(len(chapters)), "pdf": strconv.FormatBool(in.FileId != nil)}
+		if label != nil {
+			details["versionLabel"] = *label
+		}
+		if err := audit(ctx, tx, b, "policy.version_published", req.DocumentId.String(), details); err != nil {
 			return err
 		}
 		if in.Notify == nil || *in.Notify {
@@ -782,6 +847,21 @@ func (h *Handlers) RemindPolicyAcknowledgements(ctx context.Context, req api.Rem
 		if !required || archived || latest == nil {
 			return module.Conflict("nothing_to_acknowledge", "This document has no version waiting for acknowledgement")
 		}
+		// UX-E-008 (D-80 (7)): only the people named, each at most once a day per version.
+		if req.Body != nil {
+			var waiting []string
+			if err := tx.QueryRow(ctx, `SELECT coalesce(array_agg(s.employee_id::text), '{}') FROM app.policy_acknowledgement_status($1) s
+				WHERE s.acknowledged_at IS NULL AND s.employee_id = ANY ($2::uuid[])`, req.DocumentId, req.Body.EmployeeIds).Scan(&waiting); err != nil {
+				return err
+			}
+			told, already, err := module.Remind(ctx, tx, b, module.Reminder{Kind: "policy_acknowledgement", Item: latest.String(), Waiting: waiting,
+				Notice: module.Notice{Type: "policy.reminder"}, Action: "policy.reminded", EntityType: "policy_document", EntityID: req.DocumentId.String()})
+			if err != nil {
+				return err
+			}
+			out = api.PolicyReminderResult{Reminded: told, AlreadyToday: module.Ptr(already), NotPending: module.Ptr(len(req.Body.EmployeeIds) - len(waiting))}
+			return nil
+		}
 		var recent bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM policy_reminders WHERE document_id = $1 AND sent_at > now() - interval '24 hours')`,
 			req.DocumentId).Scan(&recent); err != nil {
@@ -793,6 +873,11 @@ func (h *Handlers) RemindPolicyAcknowledgements(ctx context.Context, req api.Rem
 		var waiting []string
 		if err := tx.QueryRow(ctx, `SELECT coalesce(array_agg(employee_id::text), '{}') FROM app.policy_acknowledgement_status($1) WHERE acknowledged_at IS NULL`,
 			req.DocumentId).Scan(&waiting); err != nil {
+			return err
+		}
+		// D-80 (7): nobody reminded about this version today, by anyone, is told again.
+		waiting, err = module.RecordReminders(ctx, tx, b, "policy_acknowledgement", latest.String(), waiting)
+		if err != nil {
 			return err
 		}
 		out.Reminded = len(waiting)

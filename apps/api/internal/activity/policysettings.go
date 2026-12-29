@@ -24,11 +24,16 @@ import (
 // readPolicySettings lists the areas the caller may see (all of them for an org admin, otherwise
 // those whose owning permission the caller holds across all branches), or the one named.
 func readPolicySettings(ctx context.Context, tx db.Tx, only string) ([]api.PolicySetting, error) {
-	rows, err := tx.Query(ctx, `SELECT a.key, a.title, a.statutory, a.schedulable, a.screen_path, a.default_source,
-			app.bound_user_all_scope('organization.settings.manage'), app.bound_user_all_scope(a.owner_permission),
+	// Each permission is checked once per statement (performance follow-up 3): the admin check as a
+	// scalar subquery, and each owning permission once (the areas share a dozen), not once per area.
+	rows, err := tx.Query(ctx, `WITH owners AS MATERIALIZED (SELECT p.code, app.bound_user_all_scope(p.code) AS holds
+			FROM (SELECT DISTINCT owner_permission AS code FROM app.policy_setting_areas) p)
+		SELECT a.key, a.title, a.statutory, a.schedulable, a.screen_path, a.default_source,
+			(SELECT app.bound_user_all_scope('organization.settings.manage')), o.holds,
 			coalesce(v.version, 0), v.effective_from, v.source, vu.display_name, v.changed_at,
 			l.reason, lu.display_name, l.locked_at, app.policy_closed_through(a.key)
 		FROM app.policy_setting_areas a
+		JOIN owners o ON o.code = a.owner_permission
 		LEFT JOIN LATERAL (SELECT x.version, x.effective_from, x.source, x.changed_by, x.changed_at FROM policy_setting_versions x
 			WHERE x.tenant_id = app.current_tenant_id() AND x.area = a.key ORDER BY x.version DESC LIMIT 1) v ON true
 		LEFT JOIN users vu ON vu.id = v.changed_by

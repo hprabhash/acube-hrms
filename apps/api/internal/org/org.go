@@ -187,13 +187,13 @@ func (h *Handlers) UpdateOrganizationSettings(ctx context.Context, req api.Updat
 
 // ---- Branches (through app_create_branch and app_update_branch) ----
 
-const branchCols = `id, code, name, city, state, status, updated_at`
+const branchCols = `id, code, name, city, state, status, is_head_office, updated_at`
 
 func scanBranch(row pgx.Row) (api.Branch, time.Time, error) {
 	var br api.Branch
 	var v time.Time
 	var status string
-	err := row.Scan(&br.Id, &br.Code, &br.Name, &br.City, &br.State, &status, &v)
+	err := row.Scan(&br.Id, &br.Code, &br.Name, &br.City, &br.State, &status, &br.HeadOffice, &v)
 	br.Status, br.Version = api.ActiveStatus(status), module.ETag(v)
 	return br, v, err
 }
@@ -208,7 +208,7 @@ func withSummary(ctx context.Context, tx db.Tx, brs []api.Branch) error {
 	for i := range brs {
 		at[brs[i].Id] = i
 	}
-	rows, err := tx.Query(ctx, `SELECT branch_id, active_people, holidays_this_year, geofence_radius_m, pt_registered, head_id, head_code, head_name
+	rows, err := tx.Query(ctx, `SELECT branch_id, active_people, holidays_this_year, geofence_radius_m, pt_registered, head_id, head_code, head_name, open_positions
 	  FROM app.branch_card_summary()`)
 	if err != nil {
 		return err
@@ -219,7 +219,7 @@ func withSummary(ctx context.Context, tx db.Tx, brs []api.Branch) error {
 		var s api.BranchSummary
 		var headID *openapi_types.UUID
 		var code, name *string
-		if err := rows.Scan(&id, &s.ActivePeople, &s.HolidaysThisYear, &s.GeofenceRadiusM, &s.PtRegistered, &headID, &code, &name); err != nil {
+		if err := rows.Scan(&id, &s.ActivePeople, &s.HolidaysThisYear, &s.GeofenceRadiusM, &s.PtRegistered, &headID, &code, &name, &s.OpenPositions); err != nil {
 			return err
 		}
 		i, ok := at[id]
@@ -392,6 +392,40 @@ func (h *Handlers) SetBranchHead(ctx context.Context, req api.SetBranchHeadReque
 	return api.SetBranchHead200JSONResponse{Body: br, Headers: api.SetBranchHead200ResponseHeaders{ETag: module.Ptr(module.ETag(v))}}, nil
 }
 
+// SetHeadOffice implements setHeadOffice (UX-B-026, D-79): the company's one head office, moved
+// through app.app_set_head_office at the branch's version, which audits both branches.
+func (h *Handlers) SetHeadOffice(ctx context.Context, req api.SetHeadOfficeRequestObject) (api.SetHeadOfficeResponseObject, error) {
+	var br api.Branch
+	var v time.Time
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := module.Need(ctx, tx, structureManage); err != nil {
+			return err
+		}
+		version, err := module.Version(req.Params.IfMatch)
+		if err != nil {
+			return err
+		}
+		var status string
+		if err := tx.QueryRow(ctx, `SELECT status FROM branches WHERE id = $1`, req.BranchId).Scan(&status); errors.Is(err, pgx.ErrNoRows) {
+			return module.NotFound()
+		} else if err != nil {
+			return err
+		}
+		br, v, err = scanBranch(tx.QueryRow(ctx, `SELECT `+branchCols+` FROM app.app_set_head_office($1, $2)`, req.BranchId, version))
+		if db.SQLState(err) == db.StateCheck {
+			return module.Conflict("branch_inactive", "Only an active branch can be the head office")
+		}
+		if err != nil {
+			return err
+		}
+		return oneWithSummary(ctx, tx, &br)
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.SetHeadOffice200JSONResponse{Body: br, Headers: api.SetHeadOffice200ResponseHeaders{ETag: module.Ptr(module.ETag(v))}}, nil
+}
+
 // ---- Departments ----
 
 const deptCols = `id, name, parent_department_id, status, updated_at`
@@ -411,16 +445,34 @@ func (h *Handlers) ListDepartments(ctx context.Context, _ api.ListDepartmentsReq
 		if err := module.Need(ctx, tx, structureView); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT `+deptCols+` FROM departments ORDER BY lower(name), id`)
+		// The headcount beside each department, in the same statement: the people employed today
+		// (the headcount report's rule: joined, not yet left, a joiner once confirmed) whose
+		// position today is in it. They are people of the directory, so the figure is there only
+		// for a caller who may read the directory; row-level security keeps it to the company.
+		rows, err := tx.Query(ctx, `SELECT `+deptCols+`,
+			       CASE WHEN (SELECT app.current_user_has_permission('employees.directory.view')) THEN coalesce(h.n, 0) END
+			  FROM departments
+			  LEFT JOIN (SELECT p.department_id, count(*)::int AS n
+			               FROM employees e
+			               CROSS JOIN (SELECT (now() AT TIME ZONE t.timezone)::date AS today FROM tenants t) d
+			               JOIN employee_positions p ON p.tenant_id = e.tenant_id AND p.employee_id = e.id
+			                    AND p.effective_from <= d.today AND (p.effective_to IS NULL OR p.effective_to > d.today)
+			              WHERE e.joining_date <= d.today AND (e.exit_date IS NULL OR e.exit_date >= d.today)
+			                AND e.id NOT IN (SELECT app.never_joined_employees())
+			              GROUP BY p.department_id) h ON h.department_id = departments.id
+			 ORDER BY lower(name), id`)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
-			d, _, err := scanDept(rows)
-			if err != nil {
+			var d api.Department
+			var v time.Time
+			var status string
+			if err := rows.Scan(&d.Id, &d.Name, &d.ParentDepartmentId, &status, &v, &d.Headcount); err != nil {
 				return err
 			}
+			d.Status, d.Version = api.ActiveStatus(status), module.ETag(v)
 			out = append(out, d)
 		}
 		return rows.Err()

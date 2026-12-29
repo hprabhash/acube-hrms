@@ -81,6 +81,7 @@ _post: &post
   audience: *audience
   pinned: true
   emailRequested: false
+  icon: palm
   status: published
   publishAt: null
   publishedAt: "2026-12-15T04:30:00Z"
@@ -95,6 +96,7 @@ _feedItem: &feedItem
   body: "Each branch has its own list. Add every holiday to your calendar from Holidays."
   audience: *audience
   pinned: true
+  icon: palm
   publishedAt: "2026-12-15T04:30:00Z"
   read: false
   readAt: null
@@ -104,6 +106,7 @@ _input: &input
   audience: { kind: all }
   pinned: true
   emailRequested: false
+  icon: palm
   when: now
 
 feed:

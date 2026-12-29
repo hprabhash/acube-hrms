@@ -1,0 +1,98 @@
+# The directory's bulk actions (UX-B-013; owner decisions D-79, D-80 (13); migration 00275).
+BulkPeople:
+  type: object
+  additionalProperties: false
+  required: [employeeIds]
+  properties:
+    employeeIds:
+      type: array
+      minItems: 1
+      maxItems: 200
+      uniqueItems: true
+      items: { type: string, format: uuid }
+BulkAnnounce:
+  type: object
+  additionalProperties: false
+  required: [employeeIds, title, body, emailRequested]
+  properties:
+    employeeIds: { $ref: "#/BulkPeople/properties/employeeIds" }
+    title: { type: string, minLength: 1, maxLength: 120 }
+    body: { type: string, minLength: 1, maxLength: 5000, description: Plain text. }
+    emailRequested: { type: boolean }
+BulkAssignManager:
+  type: object
+  additionalProperties: false
+  required: [employeeIds, managerId, effectiveFrom]
+  properties:
+    employeeIds: { $ref: "#/BulkPeople/properties/employeeIds" }
+    managerId: { type: string, format: uuid }
+    effectiveFrom: { type: string, format: date }
+BulkMoveBranch:
+  type: object
+  additionalProperties: false
+  required: [employeeIds, branchId, effectiveFrom]
+  properties:
+    employeeIds: { $ref: "#/BulkPeople/properties/employeeIds" }
+    branchId: { type: string, format: uuid }
+    effectiveFrom: { type: string, format: date }
+BulkDocumentRequest:
+  type: object
+  additionalProperties: false
+  required: [employeeIds, documentType]
+  properties:
+    employeeIds: { $ref: "#/BulkPeople/properties/employeeIds" }
+    documentType: { $ref: "#/RequestableDocumentType" }
+    note: { type: string, maxLength: 300 }
+RequestableDocumentType:
+  type: string
+  description: A document type HR may ask for (the Aadhaar card has its own consented flow).
+  enum: [offer_letter, appointment_letter, pan_card, passport, degree_certificate, experience_letter, relieving_letter, address_proof, bank_proof, other]
+  x-enum-varnames: [RequestableOfferLetter, RequestableAppointmentLetter, RequestablePanCard, RequestablePassport, RequestableDegreeCertificate, RequestableExperienceLetter, RequestableRelievingLetter, RequestableAddressProof, RequestableBankProof, RequestableOther]
+BulkSkipReason:
+  type: string
+  enum: [not_found, exited, no_position, self_manager, same_manager, same_branch, not_after_current, already_requested, no_account, no_exit_date, already_disabled, refused]
+  x-enum-varnames: [BulkSkipNotFound, BulkSkipExited, BulkSkipNoPosition, BulkSkipSelfManager, BulkSkipSameManager, BulkSkipSameBranch, BulkSkipNotAfterCurrent, BulkSkipAlreadyRequested, BulkSkipNoAccount, BulkSkipNoExitDate, BulkSkipAlreadyDisabled, BulkSkipRefused]
+BulkOutcome:
+  type: string
+  enum: [done, skipped]
+  x-enum-varnames: [BulkOutcomeDone, BulkOutcomeSkipped]
+BulkActionResult:
+  type: object
+  required: [done, skipped, results, announcementId]
+  properties:
+    done: { type: integer, minimum: 0 }
+    skipped: { type: integer, minimum: 0 }
+    announcementId:
+      type: [string, "null"]
+      format: uuid
+      description: The announcement published to the people (bulkAnnounce); null otherwise or when no one was left.
+    results:
+      type: array
+      items:
+        type: object
+        required: [employeeId, name, outcome, reason]
+        properties:
+          employeeId: { type: string, format: uuid }
+          name:
+            type: [string, "null"]
+            description: The person's name; null when skipped as not_found.
+          outcome: { $ref: "#/BulkOutcome" }
+          reason:
+            oneOf:
+              - $ref: "#/BulkSkipReason"
+              - type: "null"
+DocumentRequest:
+  type: object
+  required: [id, documentType, note, requestedAt]
+  properties:
+    id: { type: string, format: uuid }
+    documentType: { $ref: "#/RequestableDocumentType" }
+    note: { type: [string, "null"] }
+    requestedAt: { type: string, format: date-time }
+DocumentRequestList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items: { $ref: "#/DocumentRequest" }

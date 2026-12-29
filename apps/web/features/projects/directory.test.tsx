@@ -95,6 +95,33 @@ describe("Projects tab", () => {
     await user.clear(screen.getByRole("searchbox", { name: "Search projects or clients" }));
     await user.type(screen.getByRole("searchbox", { name: "Search projects or clients" }), "nothing like it");
     expect(screen.getByText("Nothing matches")).toBeTruthy();
+    // UX-B-049: said where the rows would be, as a status, not as a second card with an icon.
+    expect(screen.getByText("Nothing matches").closest('[role="status"]')).not.toBeNull();
+    expect(document.querySelector(".lucide-inbox")).toBeNull();
+  });
+
+  // UX-B-044: the Filter (Manager, Client, Billing) and Sort popovers of the shared table.
+  it("filters by billing and sorts by end date", async () => {
+    const { api: a } = api();
+    render(<ClientsProjects api={a} tab="projects" today={TODAY} can={ALL} />);
+    const table = await screen.findByRole("table", { name: "Projects" });
+    const user = userEvent.setup();
+    screen.getByRole("button", { name: "Filter" }).focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("menuitem", { name: /Manager/ });
+    // Manager, Client, Billing; then the values Billable, Non-billable.
+    await user.keyboard("{ArrowDown}{ArrowDown}{ArrowRight}");
+    await screen.findByRole("menuitemcheckbox", { name: /Non-billable/ });
+    await user.keyboard("{ArrowDown}{Enter}{Escape}{Escape}");
+    expect(within(table).getAllByRole("row")).toHaveLength(2);
+    expect(within(table).getAllByRole("row")[1]!.textContent).toMatch(/Route Optimiser/);
+    expect(screen.getByRole("button", { name: "Filter, 1 applied" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Filter, 1 applied" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Clear filters" }));
+    expect(within(table).getAllByRole("row")).toHaveLength(3);
+    await user.click(screen.getByRole("button", { name: "Sort, by name" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Ending soonest" }));
+    expect(within(table).getAllByRole("row")[1]!.textContent).toMatch(/Route Optimiser/);
   });
 
   // Z-36 (D-26 (8)): the income tab, for all-branch billing viewers.
@@ -180,6 +207,26 @@ describe("Projects tab", () => {
     await screen.findByRole("table", { name: "Projects" });
     expect(screen.queryByRole("button", { name: "New project" })).toBeNull();
     expect(screen.getByRole("button", { name: "Request assignment change" })).toBeTruthy();
+  });
+
+  // UX-B-043 (Clients.dc.html L2549-2550): one primary action per tab, "New project", "Add client"
+  // or "Assign people"; a manager's "Request assignment change" stays on every tab.
+  it("shows one header action per tab", async () => {
+    const { api: a } = api();
+    const header = () => screen.getByRole("heading", { level: 1, name: "Clients & projects" }).closest<HTMLElement>('[class~="rounded-[14px]"]')!;
+    const names = () => within(header()).getAllByRole("button").map((b) => b.textContent);
+    const first = render(<ClientsProjects api={a} tab="projects" today={TODAY} can={ALL} />);
+    await screen.findByRole("table", { name: "Projects" });
+    expect(names()).toEqual(["New project"]);
+    first.unmount();
+    const second = render(<ClientsProjects api={a} tab="clients" today={TODAY} can={ALL} />);
+    await screen.findByText("Kaveri Retail");
+    expect(names()).toEqual(["Add client"]);
+    second.unmount();
+    render(<ClientsProjects api={a} tab="assignments" today={TODAY} can={ALL} />);
+    await screen.findByRole("table", { name: "Assignments" });
+    expect(names()).toEqual(["Assign people"]);
+    expect(within(header()).getByRole("button", { name: "Assign people" }).className).toMatch(/bg-ac-primary\b/);
   });
 
   it("fails the list rather than show part of it when pages never end (Codex IMP-134, Medium)", async () => {

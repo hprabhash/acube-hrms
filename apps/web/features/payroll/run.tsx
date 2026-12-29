@@ -12,20 +12,27 @@ import Link from "next/link";
 import {
   ArrowLeft,
   Banknote,
-  BookOpenText,
+  Calculator,
+  Building,
   CalendarDays,
   Check,
   CircleAlert,
+  CircleCheck,
+  Clock,
   Download,
-  Landmark,
+  Hash,
+  IndianRupee,
   LockKeyhole,
   LockKeyholeOpen,
-  ReceiptIndianRupee,
+  Minus,
+  Plus,
   Trash2,
+  TriangleAlert,
   Users,
   Wallet,
 } from "lucide-react";
-import type { ApiClient } from "@acube/api-client";
+import type { ApiClient, Schemas } from "@acube/api-client";
+import { TextAreaField } from "@/components/app/form-drawer";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
   Busy,
@@ -33,14 +40,21 @@ import {
   cardClass,
   dangerClass,
   EmptyState,
+  NoMatch,
   ErrorState,
   FormDialog,
+  IconTip,
   LoadingRows,
   primaryClass,
   SelectField,
+  TabCount,
+  TabIcon,
+  tabClass,
+  tabStripClass,
   TextField,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { formatDate, ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
@@ -48,6 +62,8 @@ import {
   addVariable,
   approve,
   approveUnlock,
+  relockAttendance,
+  unlockAttendance,
   bankAdvice,
   declineUnlock,
   clearLossOfPay,
@@ -94,13 +110,11 @@ import {
   money,
   monthName,
   employedIn,
-  fileStem,
   paidToLine,
   paise,
   pfPartText,
   previousPeriod,
   reviewChecks,
-  runName,
   runSteps,
   shortMonth,
   signedMoney,
@@ -147,6 +161,7 @@ export function PayrollRunPage({
   canApprove,
   canExportBankAdvice = false,
   canExportReports = false,
+  canManageAttendance = false,
   openUrl = (url) => window.location.assign(url),
 }: {
   api: ApiClient;
@@ -157,14 +172,14 @@ export function PayrollRunPage({
   canExportBankAdvice?: boolean;
   /** payroll.reports.export (D-08): the register and the journal. */
   canExportReports?: boolean;
+  /** UX-D-023 (D-80 (11)): attendance.manage for all branches unlocks and locks again the month's attendance. */
+  canManageAttendance?: boolean;
   openUrl?: (url: string) => void;
 }) {
   const [state, reload] = useLoad(() => getRun(api, runId), [api, runId]);
   const [lines, reloadLines] = useLoad(() => runLines(api, runId), [api, runId]);
   const [tab, setTab] = useState<Tab>("review");
   const [busy, setBusy] = useState<"compute" | "approve" | "paid" | "register" | "journal" | "bank" | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<"approve" | "paid" | null>(null);
   const [offCycleOpen, setOffCycleOpen] = useState(false);
   const [unlockStep, setUnlockStep] = useState<"request" | "approve" | "decline" | null>(null);
@@ -179,28 +194,33 @@ export function PayrollRunPage({
   // "November 2026 payroll", or an off-cycle run's own name.
   const title = offCycle ? (run.label ?? "Off-cycle run") : `${monthName(run.period)} payroll`;
 
+  // Outcomes are toasts (D-68): one per action, loading first, then the outcome in place; a
+  // refusal is an error toast that stays until dismissed.
   async function act(what: "compute" | "approve" | "paid") {
     setBusy(what);
-    setProblem(null);
-    setNotice(null);
+    const id = toasts.loading({ title: what === "compute" ? "Computing the run…" : what === "approve" ? "Approving the run…" : "Marking the run paid…" }, `run-${what}`);
     const r = await (what === "compute" ? compute : what === "approve" ? approve : markPaid)(api, runId);
     setBusy(null);
     setConfirm(null);
-    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "signed_out") return (toasts.dismiss(id), goToSignIn());
     if (r.kind !== "ok") {
-      setProblem(refusal(r));
+      toasts.error({
+        title: what === "compute" ? "Couldn't compute the run" : what === "approve" ? "Couldn't approve the run" : "Couldn't mark the run paid",
+        description: refusal(r),
+      }, `run-${what}`);
       reload();
       return;
     }
-    setNotice(
-      what === "compute"
+    toasts.success({
+      title: what === "compute" ? "Run computed" : what === "approve" ? "Run approved" : "Run marked paid",
+      description: what === "compute"
         ? "Computed. Review the problems and changes before approval."
         : what === "approve"
           ? offCycle
             ? "Approved. The run is locked."
             : "Approved. The month is locked."
           : "Marked paid. Employees can now see their payslips.",
-    );
+    }, `run-${what}`);
     reload();
     reloadLines();
   }
@@ -209,26 +229,25 @@ export function PayrollRunPage({
   // a retry; salaries released since make the next batch (IMP-090).
   async function saveBankAdvice() {
     setBusy("bank");
-    setProblem(null);
-    setNotice(null);
     const r = await bankAdvice(api, runId);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
     const failed = "Bank advice wasn't generated. Nothing was exported and no file was sent to the bank.";
     if (r.kind !== "ok") {
-      setProblem(`${failed} ${refusal(r)} You can try Bank advice again.`);
+      toasts.error({ title: "Bank advice not generated", description: `${failed} ${refusal(r)} You can try Bank advice again.` }, "run-bank");
       return;
     }
     // D-08: the API made the file, a private export file of the caller's, opened through a
     // 5-minute link. The batch is recorded even if the link fails: a retry repeats it.
     const later = (r.data.sequence ?? 1) > 1;
-    setNotice(
-      `Bank advice${later ? ` batch ${r.data.sequence}` : ""} saved as ${r.data.fileName}: ${r.data.count} ${r.data.count === 1 ? "payment" : "payments"}, ${money(r.data.total)}, batch ${r.data.reference}. Only you can download it; it is deleted after 24 hours.`,
-    );
+    toasts.success({
+      title: "Bank advice saved",
+      description: `Bank advice${later ? ` batch ${r.data.sequence}` : ""} saved as ${r.data.fileName}: ${r.data.count} ${r.data.count === 1 ? "payment" : "payments"}, ${money(r.data.total)}, batch ${r.data.reference}. Only you can download it; it is deleted after 24 hours.`,
+    }, "run-bank");
     const l = await downloadLink(api, r.data.fileId);
     if (l.kind === "signed_out") return goToSignIn();
     if (l.kind === "ok" && isWebUrl(l.data.url)) return openUrl(l.data.url);
-    setProblem(`The bank advice file did not open. ${failMessage(l.kind === "ok" ? { kind: "error" } : l)} You can try Bank advice again: it repeats the same batch.`);
+    toasts.error({ title: "The file didn't open", description: `The bank advice file did not open. ${failMessage(l.kind === "ok" ? { kind: "error" } : l)} You can try Bank advice again: it repeats the same batch.` });
   }
 
   // The register and the journal (D-08, Z-09b3b): the API makes each from the run's register, with
@@ -236,26 +255,27 @@ export function PayrollRunPage({
   async function saveExport(what: "register" | "journal") {
     const word = what === "register" ? "Register" : "Journal";
     setBusy(what);
-    setProblem(null);
-    setNotice(null);
     const r = await exportPayrollReport(api, { report: what, runId });
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") {
-      setProblem(
-        r.kind === "conflict" && r.code === "not_approved"
-          ? `The ${what} is ready once the run is approved.`
-          : `Nothing was exported. ${exportFailure(r, "You need the payroll reports export permission to export. Ask an administrator.", "lines")} Try ${word} again.`,
-      );
+      toasts.error({
+        title: `Couldn't export the ${what}`,
+        description:
+          r.kind === "conflict" && r.code === "not_approved"
+            ? `The ${what} is ready once the run is approved.`
+            : `Nothing was exported. ${exportFailure(r, "You need the payroll reports export permission to export. Ask an administrator.", "lines")} Try ${word} again.`,
+      }, `run-${what}`);
       return;
     }
-    setNotice(
-      `${word} saved as ${r.data.fileName}: ${r.data.rows} ${r.data.rows === 1 ? "row" : "rows"}. Only you can download it; it is deleted after 24 hours.`,
-    );
+    toasts.success({
+      title: `${word} saved`,
+      description: `${word} saved as ${r.data.fileName}: ${r.data.rows} ${r.data.rows === 1 ? "row" : "rows"}. Only you can download it; it is deleted after 24 hours.`,
+    }, `run-${what}`);
     const l = await downloadLink(api, r.data.fileId);
     if (l.kind === "signed_out") return goToSignIn();
     if (l.kind === "ok" && isWebUrl(l.data.url)) return openUrl(l.data.url);
-    setProblem(`The ${what} file did not open. ${failMessage(l.kind === "ok" ? { kind: "error" } : l)} Try ${word} again.`);
+    toasts.error({ title: "The file didn't open", description: `The ${what} file did not open. ${failMessage(l.kind === "ok" ? { kind: "error" } : l)} Try ${word} again.` });
   }
 
   // The lock chip's title, as the design's "November locked · unlock needs admin approval";
@@ -269,14 +289,14 @@ export function PayrollRunPage({
 
   function unlocked(what: "request" | "approve" | "decline") {
     setUnlockStep(null);
-    setProblem(null);
-    setNotice(
-      what === "request"
+    toasts.success({
+      title: what === "request" ? "Unlock requested" : what === "approve" ? "Run unlocked" : "Unlock declined",
+      description: what === "request"
         ? "Unlock requested. An approver who didn't ask decides it."
         : what === "approve"
           ? "Unlocked. The run is open for changes: compute it again, then approve."
           : "Unlock declined. The run stays locked.",
-    );
+    });
     reload();
     reloadLines();
   }
@@ -320,22 +340,34 @@ export function PayrollRunPage({
               <RunStatus status={run.status} />
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-ac-muted">
+              {/* UX-D-023 (D-80 (11)): the run's reference, PR-<period>-<nn>, first (.pr-meta L1008). */}
+              <span className="inline-flex items-center gap-1.5 font-medium text-ac-fg-2 num">
+                <Hash aria-hidden="true" className="size-3.5" />
+                {run.reference}
+              </span>
               {offCycle && <span>Off-cycle · {monthName(run.period)}</span>}
               <span className="inline-flex items-center gap-1.5">
                 <CalendarDays aria-hidden="true" className="size-3.5" />
                 Pay date {formatDate(run.payDate)}
+                {run.disbursedAt && ` · paid out ${formatDate(run.disbursedAt.slice(0, 10))}`}
               </span>
               {run.status !== "draft" && (
                 <span className="inline-flex items-center gap-1.5">
                   <Users aria-hidden="true" className="size-3.5" />
                   {run.totals.employees} {run.totals.employees === 1 ? "employee" : "employees"}
+                  {/* The branches the run's people belong to (.pr-meta L1008; UX-D-023), when the API counts them. */}
+                  {run.counts.branches !== undefined && ` · ${run.counts.branches} ${run.counts.branches === 1 ? "branch" : "branches"}`}
                 </span>
+              )}
+              {run.attendanceLock && (
+                <AttendanceLockItem api={api} period={run.period} lock={run.attendanceLock} canManage={canManageAttendance} onChanged={reload} />
               )}
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
             {canManage && (
               <button type="button" className={buttonClass} disabled={busy !== null} onClick={() => setOffCycleOpen(true)}>
+                <Plus aria-hidden="true" className="size-4" />
                 Off-cycle
               </button>
             )}
@@ -344,12 +376,12 @@ export function PayrollRunPage({
                 type="button"
                 className={buttonClass}
                 disabled={busy !== null}
-                aria-busy={busy === "register"}
                 aria-label="Register (CSV download)"
                 onClick={() => saveExport("register")}
               >
-                <Download aria-hidden="true" className="size-4" />
-                Register
+                <Busy busy={busy === "register"} label="Downloading" icon={Download}>
+                  Register
+                </Busy>
               </button>
             )}
             {canExportReports && (run.status === "approved" || run.status === "disbursed") && (
@@ -357,12 +389,12 @@ export function PayrollRunPage({
                 type="button"
                 className={buttonClass}
                 disabled={busy !== null}
-                aria-busy={busy === "journal"}
                 aria-label="Journal (CSV download)"
                 onClick={() => saveExport("journal")}
               >
-                <BookOpenText aria-hidden="true" className="size-4" />
-                Journal
+                <Busy busy={busy === "journal"} label="Downloading" icon={Download}>
+                  Journal
+                </Busy>
               </button>
             )}
             {canManage && canExportBankAdvice && (run.status === "approved" || run.status === "disbursed") && (
@@ -370,17 +402,17 @@ export function PayrollRunPage({
                 type="button"
                 className={buttonClass}
                 disabled={busy !== null}
-                aria-busy={busy === "bank"}
                 aria-label="Bank advice (CSV download)"
                 onClick={saveBankAdvice}
               >
-                <Landmark aria-hidden="true" className="size-4" />
-                Bank advice
+                <Busy busy={busy === "bank"} label="Downloading" icon={Download}>
+                  Bank advice
+                </Busy>
               </button>
             )}
             {canManage && open && (
               <button type="button" className={run.status === "draft" ? primaryClass : buttonClass} disabled={busy !== null} onClick={() => act("compute")}>
-                <Busy busy={busy === "compute"} label="Computing…">
+                <Busy busy={busy === "compute"} label="Computing the run" icon={Calculator}>
                   {run.computedAt ? "Compute again" : "Compute"}
                 </Busy>
               </button>
@@ -416,15 +448,15 @@ export function PayrollRunPage({
             {approveBlock}
           </p>
         )}
-        <div role="tablist" aria-label="Run sections" className="-mx-1 flex gap-1 overflow-x-auto border-t border-ac-border px-1 pt-2">
+        <div role="tablist" aria-label="Run sections" className={cn(tabStripClass, "border-t border-b-0")}>
           {(
             [
-              ["review", "Review", checks.length || undefined],
-              ["employees", "Employees", lineCount],
-              ["changes", offCycle ? "One-time pay and holds" : "This month's changes", undefined],
-              ["statutory", "Statutory", run.statutory.length || undefined],
+              ["review", "Review", checks.length || undefined, "approve"],
+              ["employees", "Employees", lineCount, "users"],
+              ["changes", offCycle ? "One-time pay and holds" : "This month's changes", undefined, "sliders"],
+              ["statutory", "Statutory", run.statutory.length || undefined, "rupee"],
             ] as const
-          ).map(([id, label, n]) => (
+          ).map(([id, label, n, icon]) => (
             <button
               key={id}
               type="button"
@@ -433,13 +465,11 @@ export function PayrollRunPage({
               aria-selected={tab === id}
               aria-controls={`pane-${id}`}
               onClick={() => setTab(id)}
-              className={cn(
-                "flex h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-                tab === id ? "bg-ac-primary-soft font-semibold text-ac-primary-soft-fg" : "text-ac-muted hover:bg-ac-hover hover:text-ac-fg",
-              )}
+              className={tabClass(tab === id)}
             >
+              <TabIcon icon={icon} />
               {label}
-              {n !== undefined && <span className="rounded-full bg-ac-card px-1.5 text-[11px] tabular-nums">{n}</span>}
+              {n !== undefined && <TabCount n={n} />}
             </button>
           ))}
         </div>
@@ -470,13 +500,6 @@ export function PayrollRunPage({
           )}
         </section>
       )}
-
-      {notice && (
-        <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
-          {notice}
-        </p>
-      )}
-      {problem && <ErrorState message={problem} />}
 
       <Steps run={run} />
       <Totals run={run} />
@@ -664,16 +687,16 @@ function Totals({ run }: { run: PayrollRunDetail }) {
   const v = (x: string) => (none ? "—" : money(x));
   return (
     <section aria-label="Run totals" className={cn(cardClass, "grid grid-cols-4 overflow-hidden shadow-sm max-lg:grid-cols-2 max-sm:grid-cols-1")}>
-      <Stat icon={<Wallet className="size-4" />} tone="bg-ac-primary-soft text-ac-primary" label="Gross earnings" value={v(t.gross)} sub={`${t.employees} ${t.employees === 1 ? "employee" : "employees"}`} />
-      <Stat icon={<ReceiptIndianRupee className="size-4" />} tone="bg-ac-warning-soft text-ac-warning" label="Employee deductions" value={v(t.deductions)} sub="EPF, ESI, PT, LWF, TDS and one-time deductions" />
+      <Stat icon={<IndianRupee className="size-4" />} tone="bg-ac-primary-soft text-ac-primary" label="Gross earnings" value={v(t.gross)} sub={`${t.employees} ${t.employees === 1 ? "employee" : "employees"}`} />
+      <Stat icon={<Minus className="size-4" />} tone="bg-ac-warning-soft text-ac-warning" label="Employee deductions" value={v(t.deductions)} sub="EPF, ESI, PT, LWF, TDS and one-time deductions" />
       <Stat
-        icon={<Banknote className="size-4" />}
+        icon={<Wallet className="size-4" />}
         tone="bg-ac-success-soft text-ac-success"
         label="Net pay"
         value={v(t.net)}
         sub={paidToLine(t)}
       />
-      <Stat icon={<Landmark className="size-4" />} tone="bg-ac-info-soft text-ac-info" label="Employer contributions" value={v(t.employerContributions)} sub="EPF, EPS, EDLI, PF admin, ESI and LWF" />
+      <Stat icon={<Building className="size-4" />} tone="bg-ac-info-soft text-ac-info" label="Employer contributions" value={v(t.employerContributions)} sub="EPF, EPS, EDLI, PF admin, ESI and LWF" />
     </section>
   );
 }
@@ -713,6 +736,8 @@ function Review({ run, checks, onEmployees }: { run: PayrollRunDetail; checks: R
             : run.inputsChanged.length
               ? ["Inputs changed since this run was computed", `Changed: ${run.inputsChanged.map((c) => INPUT_NAMES[c]).join(", ")}. Compute again before approving.`, "warning"]
               : ["Ready for approval", "Someone other than the person who computed it approves the run.", "success"];
+  // UX-F-033: one icon per meaning: error, warning, success.
+  const ToneIcon = tone === "error" ? CircleAlert : tone === "warning" ? TriangleAlert : CircleCheck;
   return (
     <div className="grid gap-4">
       <div
@@ -722,7 +747,7 @@ function Review({ run, checks, onEmployees }: { run: PayrollRunDetail; checks: R
           tone === "error" ? "border-ac-error/30 bg-ac-error-soft" : tone === "warning" ? "border-ac-warning/30 bg-ac-warning-soft" : "border-ac-success/30 bg-ac-success-soft",
         )}
       >
-        <CircleAlert aria-hidden="true" className={cn("size-5 shrink-0", tone === "error" ? "text-ac-error" : tone === "warning" ? "text-ac-warning" : "text-ac-success")} />
+        <ToneIcon aria-hidden="true" className={cn("size-5 shrink-0", tone === "error" ? "text-ac-error" : tone === "warning" ? "text-ac-warning" : "text-ac-success")} />
         <span className="grid min-w-0 flex-1 gap-0.5">
           <strong className="text-[14px] text-ac-fg">{title}</strong>
           <small className="text-[12.5px] text-ac-fg-2">{sub}</small>
@@ -811,7 +836,9 @@ function Employees({
     <div className="grid gap-3">
       <TextField label="Find an employee" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, code or branch" className="max-w-[360px]" />
       {shown.length === 0 ? (
-        <EmptyState title="No one matches">Try another name or code.</EmptyState>
+        <section className={cn(cardClass, "overflow-hidden")} aria-label="Employees in this run">
+          <NoMatch title="No one matches">Try another name or code.</NoMatch>
+        </section>
       ) : (
         <section className={cn(cardClass, "overflow-hidden")} aria-label="Employees in this run">
           <ScrollRegion label="Employees table">
@@ -957,6 +984,7 @@ export function PayBreakdown({
   projected,
   perquisite,
   parts = [],
+  netBand,
 }: {
   items: readonly { code: string; name: string; kind: "earning" | "deduction"; value: string }[];
   /** The salary revisions the month paid (Z-23e, D-16 (5)); shown when there are two or more. */
@@ -969,31 +997,33 @@ export function PayBreakdown({
   projected: string;
   /** The month's perquisite on loans from the company: in taxable pay, not paid (Z-25c, D-17 (7)). */
   perquisite?: string;
+  /** The payslip's own net pay band (UX-D-005), drawn in place of the plain one. */
+  netBand?: ReactNode;
 }) {
   const group = (kind: "earning" | "deduction") => items.filter((i) => i.kind === kind);
   const table = (caption: string, rows: { code: string; name: string; value: string }[], total: [string, string]) => (
     <table className="w-full border-collapse text-[13px]">
-      <caption className="pb-1.5 text-left text-[12px] font-semibold tracking-wide text-ac-muted uppercase">{caption}</caption>
+      <caption className="pb-1 text-left text-[11px] font-semibold tracking-[.06em] text-ac-muted uppercase">{caption}</caption>
       <tbody>
         {rows.length === 0 ? (
           <tr>
-            <td className="py-1.5 text-ac-muted">None</td>
+            <td className="py-2 text-ac-muted">None</td>
           </tr>
         ) : (
           rows.map((i) => (
             <tr key={`${i.code} ${i.name}`} className="border-b border-ac-border">
-              <th scope="row" className="py-1.5 text-left font-normal text-ac-fg">
+              <th scope="row" className="py-2 text-left font-normal text-ac-fg">
                 {i.name}
               </th>
-              <td className="py-1.5 text-right text-ac-fg tabular-nums">{money(i.value)}</td>
+              <td className="py-2 text-right text-ac-fg tabular-nums">{money(i.value)}</td>
             </tr>
           ))
         )}
         <tr>
-          <th scope="row" className="py-1.5 text-left font-semibold text-ac-fg">
+          <th scope="row" className="py-2 text-left font-semibold text-ac-fg">
             {total[0]}
           </th>
-          <td className="py-1.5 text-right font-semibold text-ac-fg tabular-nums">{money(total[1])}</td>
+          <td className="py-2 text-right font-semibold text-ac-fg tabular-nums">{money(total[1])}</td>
         </tr>
       </tbody>
     </table>
@@ -1001,7 +1031,8 @@ export function PayBreakdown({
   const shown = employer.filter(([, v]) => !/^0+(\.0+)?$/.test(v));
   return (
     <div className="grid gap-5">
-      <div className="grid grid-cols-2 gap-5 max-sm:grid-cols-1">
+      {/* UX-D-004 (Payslips.dc.html L1310-1317): the 260px auto-fit columns, 32px apart. */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] items-start gap-x-8 gap-y-5">
         {table("Earnings", group("earning"), ["Gross earnings", gross])}
         {table("Deductions", group("deduction"), ["Total deductions", deductions])}
       </div>
@@ -1023,29 +1054,34 @@ export function PayBreakdown({
           <p className="text-[12px] text-ac-muted">The salary changed during the month, so each revision paid its own part.</p>
         </div>
       )}
-      <div className="flex items-center justify-between rounded-lg bg-ac-primary-soft px-4 py-3">
-        <span className="text-[14px] font-semibold text-ac-primary-soft-fg">Net pay</span>
-        <span className="text-[20px] font-semibold text-ac-primary-soft-fg tabular-nums">{money(net)}</span>
-      </div>
-      {shown.length > 0 && (
-        <table className="w-full border-collapse text-[13px]">
-          <caption className="pb-1.5 text-left text-[12px] font-semibold tracking-wide text-ac-muted uppercase">Paid by the company, on top</caption>
-          <tbody>
-            {shown.map(([name, value]) => (
-              <tr key={name} className="border-b border-ac-border last:border-0">
-                <th scope="row" className="py-1.5 text-left font-normal text-ac-fg">
-                  {name}
-                </th>
-                <td className="py-1.5 text-right text-ac-fg tabular-nums">{money(value)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {netBand ?? (
+        <div className="flex items-center justify-between rounded-lg bg-ac-primary-soft px-4 py-3">
+          <span className="text-[14px] font-semibold text-ac-primary-soft-fg">Net pay</span>
+          <span className="text-[20px] font-semibold text-ac-primary-soft-fg tabular-nums">{money(net)}</span>
+        </div>
       )}
-      <p className="text-[12px] text-ac-muted">
-        Taxable pay this month {money(taxable)}
-        {perquisite && paise(perquisite) > 0n ? `, which includes ${money(perquisite)} perquisite on loans from the company, taxed and not paid` : ""}. Income tax is worked out on a projected taxable salary of {money(projected)} for the tax year (provisional rules).
-      </p>
+      {/* The company's share, with how the tax is worked out beside it. */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] items-start gap-x-8 gap-y-4">
+        {shown.length > 0 && (
+          <table className="w-full border-collapse text-[13px]">
+            <caption className="pb-1.5 text-left text-[12px] font-semibold tracking-wide text-ac-muted uppercase">Paid by the company, on top</caption>
+            <tbody>
+              {shown.map(([name, value]) => (
+                <tr key={name} className="border-b border-ac-border last:border-0">
+                  <th scope="row" className="py-1.5 text-left font-normal text-ac-fg">
+                    {name}
+                  </th>
+                  <td className="py-1.5 text-right text-ac-fg tabular-nums">{money(value)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <p className="text-[12px] text-ac-muted">
+          Taxable pay this month {money(taxable)}
+          {perquisite && paise(perquisite) > 0n ? `, which includes ${money(perquisite)} perquisite on loans from the company, taxed and not paid` : ""}. Income tax is worked out on a projected taxable salary of {money(projected)} for the tax year (provisional rules).
+        </p>
+      </div>
     </div>
   );
 }
@@ -1121,8 +1157,6 @@ function Changes({
   const sub: Sub = view === "arrears" || view === "variance" ? "variable" : view;
   const [adding, setAdding] = useState(false);
   const [releasing, setReleasing] = useState<{ id: string; name: string } | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   // An off-cycle run has no lines until someone is paid in it, so its people come from the
   // payroll employee list (audited), filtered to those employed in the month.
@@ -1145,12 +1179,10 @@ function Changes({
 
   async function remove(id: string, fn: () => ReturnType<typeof release>) {
     setRemoving(id);
-    setProblem(null);
-    setNotice(null);
     const r = await fn();
     setRemoving(null);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind !== "ok") return setProblem(refusal(r));
+    if (r.kind !== "ok") return void toasts.error({ title: "Couldn't remove the change", description: refusal(r) });
     reload();
     onChanged();
   }
@@ -1191,16 +1223,18 @@ function Changes({
         )}
       </div>
       {view === "variance" && <Variance api={api} runId={runId} period={period} computed={computed} />}
-      {editable && !worked && people.length === 0 && (
+      {/* UX-F-044: the employees load behind a row placeholder, not a line of text. */}
+      {editable && !worked && people.length === 0 && offCycle && staff.kind === "loading" && <LoadingRows rows={1} label="Loading employees" />}
+      {editable && !worked && people.length === 0 && !(offCycle && staff.kind === "loading") && (
         <p className="text-[12.5px] text-ac-muted">
           {!offCycle
             ? "Compute the run once to list its employees, then record changes."
             : staff.kind === "forbidden"
               ? "Choosing people for an off-cycle run needs access to employee salaries. Ask your organisation administrator."
-              : staff.kind === "loading"
-                ? "Loading employees…"
-                : staff.kind === "ok"
-                  ? "No one was employed in this month."
+              : staff.kind === "ok"
+                ? "No one was employed in this month."
+                : staff.kind === "loading"
+                  ? null
                   : `Employees could not be loaded. ${failMessage(staff)}`
           }
         </p>
@@ -1210,12 +1244,6 @@ function Changes({
           {canRelease
             ? `This ${offCycle ? "run" : "month"} is locked. A held salary can still be released: it is paid in the next bank advice batch.`
             : `This ${offCycle ? "run" : "month"} is locked, or you can only view it.`}
-        </p>
-      )}
-      {problem && <ErrorState message={problem} />}
-      {notice && (
-        <p role="status" className="text-[13px] text-ac-success">
-          {notice}
         </p>
       )}
 
@@ -1293,11 +1321,7 @@ function Changes({
                   }
                 : canRelease && !h.release
                   ? {
-                      remove: () => {
-                        setNotice(null);
-                        setProblem(null);
-                        setReleasing({ id: h.employee.id, name: h.employee.name });
-                      },
+                      remove: () => setReleasing({ id: h.employee.id, name: h.employee.name }),
                       label: `Release ${h.employee.name}'s salary for payment`,
                       removeText: "Release",
                       tone: "neutral" as const,
@@ -1315,7 +1339,7 @@ function Changes({
           employee={releasing}
           onClose={() => setReleasing(null)}
           onReleased={() => {
-            setNotice(`${releasing.name}'s salary is released. It is paid in the next bank advice batch.`);
+            toasts.success({ title: "Salary released", description: `${releasing.name}'s salary is released. It is paid in the next bank advice batch.` });
             setReleasing(null);
             reload();
             onChanged();
@@ -1412,7 +1436,7 @@ function VarianceView({ api, runId, period }: { api: ApiClient; runId: string; p
                   <td className="w-[110px] px-3 py-2.5 text-ac-fg-2 tabular-nums">{`${c.people} ${c.people === 1 ? "person" : "people"}`}</td>
                   <td className="px-3 py-2.5">
                     <span aria-hidden="true" className="block h-1.5 overflow-hidden rounded-full bg-ac-surface-2">
-                      <span className={cn("block h-full rounded-full", down ? "bg-ac-error" : "bg-ac-success")} style={{ width: `${width}%` }} />
+                      <span className={cn("block h-full rounded-full transition-[width] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none", down ? "bg-ac-error" : "bg-ac-success")} style={{ width: `${width}%` }} />
                     </span>
                   </td>
                   <td className={cn("w-[130px] px-5 py-2.5 text-right font-semibold tabular-nums", down ? "text-ac-error" : size(c.value) > 0 ? "text-ac-success" : "text-ac-fg-2")}>
@@ -1531,11 +1555,22 @@ function InputTable({
                 {canRemove && (
                   <td className={cn(tdClass, "text-right")}>
                     {r.remove && (
-                      <button type="button" className={r.tone === "neutral" ? buttonClass : dangerClass} aria-label={r.label} disabled={removing !== null} onClick={r.remove}>
-                        <Busy busy={removing === (r.removeId ?? r.id)} label="Removing…">
-                          {r.removeText ?? <Trash2 aria-hidden="true" className="size-4" />}
-                        </Busy>
-                      </button>
+                      r.removeText ? (
+                        <button type="button" className={r.tone === "neutral" ? buttonClass : dangerClass} aria-label={r.label} disabled={removing !== null} onClick={r.remove}>
+                          <Busy busy={removing === (r.removeId ?? r.id)} label="Removing">
+                            {r.removeText}
+                          </Busy>
+                        </button>
+                      ) : (
+                        // UX-F-032, UX-F-051: an icon-only remove has its tooltip, and its icon turns into the spinner.
+                        <IconTip tip={r.label}>
+                          <button type="button" className={r.tone === "neutral" ? buttonClass : dangerClass} aria-label={r.label} disabled={removing !== null} onClick={r.remove}>
+                            <Busy busy={removing === (r.removeId ?? r.id)} label="Removing" icon={Trash2}>
+                              {null}
+                            </Busy>
+                          </button>
+                        </IconTip>
+                      )
                     )}
                   </td>
                 )}
@@ -1728,4 +1763,103 @@ function ReleaseHeld({
       <TextField label="Reason" value={reason} error={error} maxLength={300} onChange={(e) => setReason(e.target.value)} />
     </FormDialog>
   );
+}
+
+/** UX-D-023 (D-80 (11); 00277): an approved monthly run's month is locked for attendance
+ * corrections from the approval ("Attendance locked 26 Nov", .pr-meta L1011). HR with
+ * attendance.manage for all branches unlocks it with a reason, and locks it again; the outcome is a
+ * toast and the header is read again in place. */
+function AttendanceLockItem({
+  api,
+  period,
+  lock,
+  canManage,
+  onChanged,
+}: {
+  api: ApiClient;
+  period: string;
+  lock: NonNullable<Schemas["PayrollRunDetail"]["attendanceLock"]>;
+  canManage: boolean;
+  onChanged: () => void;
+}) {
+  const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | undefined>();
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const month = monthName(period);
+  const link = "inline-flex items-center rounded-sm font-medium text-ac-link outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ac-ring/50";
+
+  async function unlock() {
+    if (!reason.trim()) return setError("Give the reason for unlocking.");
+    setError(undefined);
+    setProblem(null);
+    setBusy(true);
+    const r = await unlockAttendance(api, period, reason.trim());
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") return setProblem(lockProblem(r));
+    setAsking(false);
+    setReason("");
+    toasts.success({ title: "Attendance unlocked", description: `${month} attendance can be corrected again until you lock it.` });
+    onChanged();
+  }
+  async function relock() {
+    setBusy(true);
+    const r = await relockAttendance(api, period);
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") return void toasts.error({ title: "Couldn't lock attendance again", description: lockProblem(r) });
+    toasts.success({ title: "Attendance locked again", description: `No corrections for ${month} until it is unlocked.` });
+    onChanged();
+  }
+
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <Clock aria-hidden="true" className="size-3.5" />
+      {lock.unlock ? (
+        <span title={lock.unlock.reason}>{`Attendance unlocked by ${lock.unlock.unlockedBy ?? "HR"}`}</span>
+      ) : (
+        <span>{`Attendance locked ${formatDate(lock.lockedAt.slice(0, 10))}`}</span>
+      )}
+      {canManage && <span aria-hidden="true">·</span>}
+      {canManage &&
+        (lock.unlock ? (
+          <button type="button" className={link} aria-disabled={busy || undefined} onClick={() => !busy && void relock()}>
+            Lock again
+          </button>
+        ) : (
+          <button type="button" className={link} onClick={() => setAsking(true)}>
+            Unlock attendance
+          </button>
+        ))}
+      {asking && (
+        <FormDialog
+          open
+          onOpenChange={(o) => {
+            if (!o) {
+              setAsking(false);
+              setError(undefined);
+              setProblem(null);
+            }
+          }}
+          title={`Unlock ${month} attendance`}
+          description="Corrections for the month's days can be asked for and approved again until you lock it. Payroll already approved is not changed. Recorded in the audit log."
+          submitLabel="Unlock"
+          busy={busy}
+          problem={problem}
+          onSubmit={() => void unlock()}
+        >
+          <TextAreaField label="Reason" value={reason} onChange={setReason} error={error} maxLength={300} rows={3} required />
+        </FormDialog>
+      )}
+    </span>
+  );
+}
+
+function lockProblem(f: Fail): string {
+  if (f.kind === "conflict" && f.code === "not_locked") return "This month's attendance is not locked: no payroll is approved for it, or it is already unlocked. Refresh the page.";
+  if (f.kind === "conflict" && f.code === "not_unlocked") return "This month's attendance is not unlocked. Refresh the page.";
+  if (f.kind === "forbidden") return "Only HR with attendance rights for every branch can do this.";
+  return failMessage(f);
 }

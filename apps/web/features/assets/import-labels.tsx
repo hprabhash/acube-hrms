@@ -10,6 +10,7 @@ import { CsvImport } from "@/components/app/csv-import";
 import type { ApiClient } from "@acube/api-client";
 import { Printer, Search } from "lucide-react";
 import {
+  inputClass,
   EmptyState,
   ErrorState,
   LoadingRows,
@@ -65,7 +66,7 @@ export function AssetLabels({ api, origin }: { api: ApiClient; origin: string })
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
             placeholder="Tag, name or serial number"
-            className="h-9 rounded-md border border-ac-border bg-ac-surface px-3 text-[13px] text-ac-fg"
+            className={inputClass}
           />
         </label>
         <button type="submit" className={buttonClass}>

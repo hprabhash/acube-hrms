@@ -119,6 +119,13 @@ AttendanceDay:
     workFromHome:
       type: boolean
       description: An approved work-from-home day (IMP-154, item 21); on a working day without punches it counts as present (kind worked).
+    onDuty:
+      description: >-
+        UX-A-034 (D-82): an approved on-duty day, or null. A whole day counts as present (kind worked);
+        a part day counts its hours as worked for the day's flags, though workedMinutes stays the punches'.
+      oneOf:
+        - $ref: "on-duty.yaml#/AttendanceDayOnDuty"
+        - type: "null"
     holiday:
       type: [string, "null"]
     correction:
@@ -372,6 +379,11 @@ TeamAttendanceRow:
     workedMinutes:
       type: integer
       minimum: 0
+    today:
+      $ref: "#/AttendanceDay"
+      description: >-
+        D-77 (UX-C-030): in the company's current month only, the report's day today as their own month
+        reads it (check-ins, work from home, leave, marks); left out for any other month.
 AttendanceToday:
   type: object
   description: Z-92d (D-46). Today's attendance counts for the people overview; counts only.
@@ -390,6 +402,28 @@ AttendanceToday:
     outsideOffice:
       type: integer
       description: Of them, those with a punch outside the branch geofence today and no approved work from home.
+    inOffice:
+      type: integer
+      description: >-
+        D-77 (UX-A-034): those checked in today without approved work from home. With workFromHome and
+        onLeave it splits the day without overlap.
+    workFromHome:
+      type: integer
+      description: D-77 people with approved work from home today, checked in or not.
+    onLeave:
+      type: integer
+      description: D-77 people on approved full-day leave today who have not checked in; a half day is not counted.
+    onDuty:
+      type: integer
+      description: >-
+        UX-A-034 (D-82): people on approved on duty today, for the whole day or, without a check-in,
+        part of it, not working from home. They are not counted in inOffice.
+    earlyDepartures:
+      type: integer
+      description: >-
+        UX-A-034 (D-82): of those checked in, people whose last punch today is a check-out more than the
+        early-going minutes before their shift's end, by the day view's early-leave rule (not on leave,
+        work from home or on duty; never a flexi shift or a holiday).
 TeamAttendance:
   type: object
   additionalProperties: false
@@ -407,6 +441,8 @@ AttendanceMonth:
   type: object
   required: [month, data, lateDays, correctionDays]
   properties:
+    rules:
+      $ref: "#/OwnAttendanceRules"
     correctionDays:
       type: integer
       minimum: 1
@@ -446,6 +482,11 @@ Correction:
       format: uuid
     employee:
       $ref: "./common.yaml#/schemas/PersonRef"
+    branch:
+      description: >-
+        The branch of the employee's position today (the company's date); left out when they have no
+        position today. Shown wherever the correction itself is.
+      $ref: "./common.yaml#/schemas/Ref"
     workDate:
       type: string
       format: date
@@ -475,6 +516,10 @@ CorrectionPage:
         $ref: "#/Correction"
     page:
       $ref: "./common.yaml#/schemas/PageInfo"
+    total:
+      type: integer
+      minimum: 0
+      description: "On the first page of GET /attendance/corrections only (no cursor): how many corrections match the filters (`team`, `status`), whatever the page size. Counts the rows this list can return to the caller (D-70)."
 CorrectionCreate:
   type: object
   additionalProperties: false
@@ -500,3 +545,26 @@ CorrectionCreate:
       type: string
       minLength: 1
       maxLength: 500
+OwnAttendanceRules:
+  type: object
+  description: >-
+    D-77 (UX-C-026): on the employee's own month only, the rules their days are read against today,
+    from the company's attendance settings in force and their branch. HR's reads leave it out.
+  required: [graceMinutes, halfDayMinutes, earlyLeaveMinutes, geofenceRadiusMetres]
+  properties:
+    graceMinutes:
+      type: integer
+      minimum: 0
+      description: Minutes after a shift's start before a check-in is marked late (recorded only).
+    halfDayMinutes:
+      type: integer
+      minimum: 0
+      description: A working day with fewer minutes worked is flagged as a half day for HR; 0 when off.
+    earlyLeaveMinutes:
+      type: integer
+      minimum: 0
+      description: A check-out more than this before the shift ends is marked early leave (recorded only); 0 when off.
+    geofenceRadiusMetres:
+      type: [integer, "null"]
+      minimum: 50
+      description: The radius of the employee's branch geofence when it is on, else null. Never the office's coordinates.

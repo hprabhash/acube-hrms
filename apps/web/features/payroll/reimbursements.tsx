@@ -9,7 +9,7 @@
 // approves claims. IMP-167 (owner decision 2026-12-16 item 13): a claim above the company's bill
 // threshold carries uploaded bills (scanned, the claimant's own); at or below it the bill is declared.
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Check, Plus } from "lucide-react";
+import { Plus, Send } from "lucide-react";
 import type { ApiClient, Schemas } from "@acube/api-client";
 import { buttonClass, cardClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, primaryClass } from "@/components/app/kit";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -31,7 +31,8 @@ import {
   claimRefusal,
   drawerClass,
   hasExcess,
-  Messages,
+  flashToast,
+  problemToast,
   plural,
   plainQuantity,
   QUANTITY,
@@ -47,6 +48,7 @@ import {
   type ClaimRow,
   type Flash,
 } from "./reimbursement-parts";
+import { Busy } from "@/components/app/busy";
 
 type Mine = Schemas["MyReimbursements"];
 type Team = Schemas["TeamReimbursements"];
@@ -100,8 +102,6 @@ export function MyReimbursements({ api, putFetch }: { api: ApiClient; putFetch?:
   }, 0);
   const [tab, setTab] = useState<"team" | "mine">("team");
   const [form, setForm] = useState<{ typeId: string | null; again?: Claim } | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const reloadMine = () => setMineVersion((n) => n + 1);
   const reloadTeam = () => setTeamVersion((n) => n + 1);
 
@@ -114,10 +114,7 @@ export function MyReimbursements({ api, putFetch }: { api: ApiClient; putFetch?:
   const d = mine.kind === "ok" ? mine.data : null;
   const types = d?.types ?? [];
 
-  const shout = (f: Flash) => {
-    setProblem(null);
-    setFlash(f);
-  };
+  const shout = flashToast;
 
   const minePane = (
     <MinePane
@@ -127,7 +124,7 @@ export function MyReimbursements({ api, putFetch }: { api: ApiClient; putFetch?:
       onClaim={(typeId) => setForm({ typeId })}
       onClaimAgain={(again) => setForm({ typeId: again.type.id, again })}
       onFlash={shout}
-      onProblem={(p) => (setFlash(null), setProblem(p))}
+      onProblem={problemToast}
       onChanged={reloadMine}
     />
   );
@@ -140,20 +137,19 @@ export function MyReimbursements({ api, putFetch }: { api: ApiClient; putFetch?:
         actions={
           d && (
             <button type="button" className={primaryClass} disabled={types.length === 0} onClick={() => setForm({ typeId: null })}>
-              <Plus aria-hidden="true" className="size-[15px]" />
+              <Plus aria-hidden="true" className="size-4" />
               New claim
             </button>
           )
         }
       />
-      <Messages flash={flash} problem={problem} />
       {team.kind !== "ok" && <ErrorState message={`The claims you approve could not be read. ${failMessage(team)}`} onRetry={reloadTeam} />}
       {hasTeam ? (
         <>
           <SectionTabs
             tabs={[
-              ["team", "Team claims"],
-              ["mine", "My claims"],
+              ["team", "Team claims", "team"],
+              ["mine", "My claims", "claim"],
             ]}
             value={tab}
             onChange={setTab}
@@ -164,7 +160,7 @@ export function MyReimbursements({ api, putFetch }: { api: ApiClient; putFetch?:
                 api={api}
                 team={team.kind === "ok" ? team.data : null}
                 onFlash={shout}
-                onProblem={(p) => (setFlash(null), setProblem(p))}
+                onProblem={problemToast}
                 onChanged={reloadTeam}
               />
             </TabPane>
@@ -258,7 +254,7 @@ function MinePane({
 
   return (
     <>
-      <Kpis label="Reimbursements at a glance">
+      <Kpis label="Reimbursements at a glance" stats>
         <Kpi label="Claimed this year" value={money(d.totals.claimed)} detail={plural(d.totals.claims, "claim")} />
         <Kpi label="Waiting" value={money(d.totals.waiting)} detail={`${plural(d.totals.waitingClaims, "claim")} with the approver or payroll`} />
         <Kpi label="Verified for payroll" value={money(d.totals.verified)} detail="Paid with the next salary" />
@@ -295,7 +291,9 @@ function MinePane({
           actions={
             sheet.row.claim.status === "submitted" || sheet.row.claim.status === "approved" ? (
               <button type="button" className={cn(buttonClass, "h-8")} disabled={busy} onClick={() => void withdraw(sheet.row!.claim)}>
-                {busy ? "Withdrawing…" : "Withdraw claim"}
+                <Busy busy={busy} label="Withdrawing…">
+                  Withdraw claim
+                </Busy>
               </button>
             ) : sheet.row.claim.sentBack && !sheet.row.claim.sentBack.claimedAgain ? (
               <button type="button" className={cn(primaryClass, "h-8")} onClick={() => (sheet.close(), onClaimAgain(sheet.row!.claim))}>
@@ -339,7 +337,7 @@ function Benefits({ year, types, onClaim }: { year: string; types: Mine["types"]
                 </button>
               </span>
               <span role="progressbar" aria-label={`${t.type.name} used`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="block h-1.5 overflow-hidden rounded-full bg-ac-surface-2">
-                <span className={cn("block h-full rounded-full", pct >= 90 ? "bg-ac-warning" : "bg-ac-primary")} style={{ width: `${pct}%` }} />
+                <span className={cn("block h-full rounded-full transition-[width] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none", pct >= 90 ? "bg-ac-warning" : "bg-ac-primary")} style={{ width: `${pct}%` }} />
               </span>
               <span className="flex flex-wrap justify-between gap-x-2 text-[12px]">
                 <span className="text-ac-fg-2 tabular-nums">{`${money(t.used)} of ${money(t.yearLimit ?? "0")}`}</span>
@@ -405,7 +403,9 @@ function TeamPane({
           Reject
         </button>
         <button type="button" aria-label={`Approve ${r.claim.number}`} className={cn(primaryClass, h)} disabled={busy !== null} onClick={() => void approve(t)}>
-          {busy === t.claim.id ? "Approving…" : "Approve"}
+          <Busy busy={Boolean(busy === t.claim.id)} label="Approving…">
+            Approve
+          </Busy>
         </button>
       </>
     );
@@ -413,8 +413,8 @@ function TeamPane({
 
   return (
     <>
-      <Kpis label="Team claims at a glance" className="md:grid-cols-1">
-        <Kpi label="Waiting for you" value={team.waiting} detail={`${money(team.waitingTotal)} in total`} />
+      <Kpis label="Team claims at a glance" stats>
+        <Kpi label="Waiting for you" value={team.waiting} tone={team.waiting > 0 ? "warning" : undefined} detail={`${money(team.waitingTotal)} in total`} />
       </Kpis>
       <ClaimsTable
         id="team-claims"
@@ -656,11 +656,6 @@ function ClaimForm({
         </div>
         <form noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <div className="grid min-h-0 flex-1 content-start gap-x-3 gap-y-4 overflow-y-auto px-5 py-4 sm:grid-cols-2">
-            {problem && (
-              <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg sm:col-span-2">
-                {problem}
-              </p>
-            )}
             {again?.sentBack && (
               <p className="rounded-lg bg-ac-warning-soft px-3 py-2 text-[13px] text-ac-fg-2 sm:col-span-2">{`Claiming again ${again.number}, sent back: ${again.sentBack.note}`}</p>
             )}
@@ -813,13 +808,20 @@ function ClaimForm({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 border-t border-ac-border bg-ac-card/90 px-5 py-3">
+            {/* UX-F-047: a refusal sits by the buttons, so the form does not move under the pointer. */}
+            {problem && (
+              <p role="alert" className="basis-full rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
+                {problem}
+              </p>
+            )}
             <p className="mr-auto text-[12px] text-ac-muted">Verified claims are paid with the next salary run.</p>
             <button type="button" className={buttonClass} disabled={busy} onClick={onClose}>
               Cancel
             </button>
             <button type="submit" className={primaryClass} disabled={busy}>
-              <Check aria-hidden="true" className="size-[15px]" />
-              {busy ? "Submitting…" : "Submit claim"}
+              <Busy busy={busy} label="Submitting the claim" icon={Send}>
+                Submit claim
+              </Busy>
             </button>
           </div>
         </form>

@@ -6,14 +6,15 @@
 // managers) opens a 520px drawer that edits through the assignment API only: change an
 // allocation, end an assignment, or add one; a change from a date is two steps, end then add.
 // Readers get "View" and a read-only drawer. Never a rate. Thresholds are provisional defaults
-// until saved, and their source is shown (X-32).
+// until saved, which the note says; their source is on the project settings page (X-32, IMP-427).
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Gauge, TriangleAlert, Armchair, Users } from "lucide-react";
+import { ChartLine, ChevronLeft, ChevronRight, CircleCheck, Clock, TriangleAlert, Users, UserPlus } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { ErrorState, LoadingRows, NoAccess, PageHeader, SelectField, TextField, buttonClass, primaryClass } from "@/components/app/kit";
+import { ErrorState, LoadingRows, NoAccess, PageHeader, SelectField, TextField, buttonClass, primaryClass, IconTip } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { failMessage } from "@/lib/api-result";
+import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import { HkKpi, KpiStrip } from "@/features/helpdesk/helpdesk-parts";
@@ -34,18 +35,47 @@ import {
   type PlannerRow,
   type Tone,
 } from "./planner-logic";
-import { createAssignmentKeyed, formatDate, getResourcePlanner, listAllAssignments, listAllProjects, updateAssignment, type Assignment, type Project } from "./projects-client";
+import { createAssignmentKeyed, formatDate, getPmDashboard, getResourcePlanner, listAllAssignments, listAllProjects, listStaffingRequests, updateAssignment, type Assignment, type Project } from "./projects-client";
+import { RequestPerson } from "./staffing";
+import { Busy } from "@/components/app/busy";
 
 const RANGE = 12;
 const BG: Record<Tone, string> = { c1: "bg-ac-c1", c2: "bg-ac-c2", c3: "bg-ac-c3", c4: "bg-ac-c4", c5: "bg-ac-c5", c6: "bg-ac-c6", other: "bg-ac-muted" };
 const GRID = "grid grid-cols-[minmax(200px,1.2fr)_minmax(220px,2.4fr)_172px_76px] items-center gap-4 max-[720px]:grid-cols-[minmax(0,1fr)_auto] max-[720px]:gap-x-3 max-[720px]:gap-y-2";
 
-export function ResourcePlanner({ api, today, canEdit, initialMonth }: { api: ApiClient; today: string; canEdit: boolean; initialMonth?: string }) {
+export function ResourcePlanner({
+  api,
+  today,
+  canEdit,
+  initialMonth,
+  canRequest = false,
+}: {
+  api: ApiClient;
+  today: string;
+  canEdit: boolean;
+  initialMonth?: string;
+  /** The viewer has an employee record, so may manage projects and ask HR for a person (D-61 (d)). */
+  canRequest?: boolean;
+}) {
   // A month from the address beyond the API's range would 422 and strand the page: open the current one.
   const [month, setMonth] = useState<string | undefined>(initialMonth && Math.abs(monthsBetween(today.slice(0, 7), initialMonth)) <= RANGE ? initialMonth : undefined);
   const [state, reload] = useLoad(() => getResourcePlanner(api, month), [api, month]);
   const [open, setOpen] = useState<PlannerRow | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  // UX-C-043: "Request a person" for the projects the viewer manages (the PM dashboard's list; a 403
+  // means none). UX-C-044: "Open demand", the open staffing requests, for those who see the queue
+  // (projects.assignments.manage); others keep the People figure.
+  const [managed] = useLoad(
+    (): Promise<Result<{ id: string; code: string; name: string }[]>> =>
+      canRequest
+        ? getPmDashboard(api).then((r) => (r.kind === "ok" ? { kind: "ok", data: r.data.projects.filter((p) => p.managedByMe).map((p) => ({ id: p.id, code: p.code, name: p.name })) } : r))
+        : Promise.resolve({ kind: "forbidden" }),
+    [api, canRequest],
+  );
+  const [demand] = useLoad(
+    (): Promise<Result<number>> =>
+      canEdit ? listStaffingRequests(api).then((r) => (r.kind === "ok" ? { kind: "ok", data: r.data.data.filter((x) => x.status === "open").length } : r)) : Promise.resolve({ kind: "forbidden" }),
+    [api, canEdit],
+  );
   useEffect(() => {
     if (state.kind === "signed_out") goToSignIn();
   }, [state.kind]);
@@ -67,18 +97,23 @@ export function ResourcePlanner({ api, today, canEdit, initialMonth }: { api: Ap
   const away = monthsBetween(current, shown);
   return (
     <div className="grid gap-5">
-      <Header d={d}>
-        <button type="button" aria-label="Previous month" className={cn(buttonClass, "w-9 px-0")} disabled={away <= -RANGE} onClick={() => setMonth(shiftMonth(shown, -1))}>
-          <ChevronLeft aria-hidden="true" className="size-4" />
-        </button>
+      <Header
+        d={d}
+        openDemand={demand.kind === "ok" ? demand.data : null}
+        action={managed.kind === "ok" ? <RequestPerson api={api} today={today} projects={managed.data} /> : null}
+      >
+        <IconTip tip="Previous month">
+          <button type="button" aria-label="Previous month" className={cn(buttonClass, "w-9 px-0")} disabled={away <= -RANGE} onClick={() => setMonth(shiftMonth(shown, -1))}>
+            <ChevronLeft aria-hidden="true" className="size-4" />
+          </button>
+        </IconTip>
         <span className="min-w-[120px] text-center text-[13px] font-medium text-ac-fg tabular-nums">{monthLabel(shown)}</span>
-        <button type="button" aria-label="Next month" className={cn(buttonClass, "w-9 px-0")} disabled={away >= RANGE} onClick={() => setMonth(shiftMonth(shown, 1))}>
-          <ChevronRight aria-hidden="true" className="size-4" />
-        </button>
+        <IconTip tip="Next month">
+          <button type="button" aria-label="Next month" className={cn(buttonClass, "w-9 px-0")} disabled={away >= RANGE} onClick={() => setMonth(shiftMonth(shown, 1))}>
+            <ChevronRight aria-hidden="true" className="size-4" />
+          </button>
+        </IconTip>
       </Header>
-      <p role="status" className={cn("text-[13px] text-ac-fg", !done && "sr-only")}>
-        {done ?? ""}
-      </p>
       <Allocation d={d} canEdit={canEdit} onOpen={setOpen} />
       {open && (
         <AdjustDrawer
@@ -90,7 +125,8 @@ export function ResourcePlanner({ api, today, canEdit, initialMonth }: { api: Ap
           onClose={() => setOpen(null)}
           onSaved={(msg) => {
             setOpen(null);
-            setDone(msg);
+            // The outcome is a toast (D-68).
+            toasts.success({ title: msg });
             reload();
           }}
         />
@@ -99,7 +135,7 @@ export function ResourcePlanner({ api, today, canEdit, initialMonth }: { api: Ap
   );
 }
 
-function Header({ d, children }: { d: PlannerData; children: ReactNode }) {
+function Header({ d, children, action, openDemand }: { d: PlannerData; children: ReactNode; action?: ReactNode; openDemand: number | null }) {
   const k = d.kpis;
   const s = d.settings;
   return (
@@ -111,19 +147,27 @@ function Header({ d, children }: { d: PlannerData; children: ReactNode }) {
           </h1>
           <p className="mt-1 text-[13px] text-ac-muted">Who is on which project, at what allocation, for the month. Spot over-allocation and the bench early.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">{children}</div>
+        <div className="flex flex-wrap items-center gap-2">
+          {children}
+          {action}
+        </div>
       </div>
       <KpiStrip label={`Figures for ${monthLabel(d.month.month)}`}>
+        {/* The export's tone icons (Resources script; UX-C-044): circle-check or clock, triangle-alert, chart-line. */}
         <HkKpi
-          icon={Gauge}
+          icon={k.plannedUtilisationPercent !== null && k.plannedUtilisationPercent >= s.targetPercent ? CircleCheck : Clock}
           tone={k.plannedUtilisationPercent !== null && k.plannedUtilisationPercent >= s.targetPercent ? "success" : "warning"}
           label="Planned utilisation"
           value={k.plannedUtilisationPercent === null ? "—" : `${k.plannedUtilisationPercent}%`}
           sub={`Target ${s.targetPercent}%`}
         />
         <HkKpi icon={TriangleAlert} tone="error" label="Over-allocated" value={k.overAllocatedCount} sub={`Above ${s.overAllocatedAbovePercent}%`} subTone={k.overAllocatedCount > 0 ? "error" : undefined} />
-        <HkKpi icon={Armchair} tone="primary" label="On the bench" value={k.benchCount} sub={`Below ${s.benchBelowPercent}% allocated`} />
-        <HkKpi icon={Users} tone="info" label="People" value={k.people} sub={d.scope === "all" ? "Active in the month" : "On your projects"} />
+        <HkKpi icon={ChartLine} tone="primary" label="On the bench" value={k.benchCount} sub={`Below ${s.benchBelowPercent}% allocated`} />
+        {openDemand !== null ? (
+          <HkKpi icon={UserPlus} tone="info" label="Open demand" value={openDemand} sub="Staffing requests open" />
+        ) : (
+          <HkKpi icon={Users} tone="info" label="People" value={k.people} sub={d.scope === "all" ? "Active in the month" : "On your projects"} />
+        )}
       </KpiStrip>
     </section>
   );
@@ -136,9 +180,10 @@ function Allocation({ d, canEdit, onOpen }: { d: PlannerData; canEdit: boolean; 
   return (
     <section aria-labelledby="rp-alloc" className="min-w-0 overflow-hidden rounded-[10px] border border-ac-border bg-ac-card shadow-xs">
       <div className="flex flex-wrap items-center gap-2.5 border-b border-ac-border px-4 py-3.5">
-        <h2 id="rp-alloc" className="flex-1 text-[15px] leading-[22px] font-semibold text-ac-fg">
+        <h2 id="rp-alloc" className="text-[15px] leading-[22px] font-semibold text-ac-fg">
           {`Allocation · ${label}`}
         </h2>
+        <p className="flex-1 text-[12px] whitespace-nowrap text-ac-muted">{`${d.kpis.people} ${d.kpis.people === 1 ? "person" : "people"}`}</p>
         <ul aria-label="Legend" className="flex flex-wrap gap-x-3.5 gap-y-1.5 text-[12px] text-ac-fg-2">
           {[...legend, { label: "Unallocated", tone: null }].map((l) => (
             <li key={l.label} className="inline-flex items-center gap-1.5">
@@ -182,7 +227,7 @@ function Allocation({ d, canEdit, onOpen }: { d: PlannerData; canEdit: boolean; 
                   <span role="cell" className="max-[720px]:col-span-2">
                     <span role="img" aria-label={barLabel(r)} className="flex h-3.5 gap-0.5 overflow-hidden rounded-[7px] bg-ac-surface-2">
                       {r.segments.map((g, i) => (
-                        <span key={`${g.projectId ?? "other"}-${i}`} title={`${segmentName(g)} · ${Math.round(g.percent)}%`} className={cn("block h-full", BG[toneOf(tones, g)])} style={{ width: `${widths[i]}%` }} />
+                        <span key={`${g.projectId ?? "other"}-${i}`} title={`${segmentName(g)} · ${Math.round(g.percent)}%`} className={cn("transition-[width] duration-(--duration-slow) ease-(--ease-out) block h-full", BG[toneOf(tones, g)])} style={{ width: `${widths[i]}%` }} />
                       ))}
                     </span>
                   </span>
@@ -206,7 +251,7 @@ function Allocation({ d, canEdit, onOpen }: { d: PlannerData; canEdit: boolean; 
         </div>
       )}
       <p className="border-t border-ac-border px-4 py-3 text-[12px] text-ac-muted">
-        {`Thresholds: ${d.settings.source}. Planned from assignments: each share is weighted by the person's working days of the month it covers, weekly offs and their branch's holidays left out (${d.month.workingDays} for the company). Timesheets are not used, and rates never appear here.`}
+        {`${d.settings.isDefault ? "The target and limits are provisional until your company sets them. " : ""}Planned from assignments: each share is weighted by the person's working days of the month it covers, weekly offs and their branch's holidays left out (${d.month.workingDays} for the company). Timesheets are not used, and rates never appear here.`}
       </p>
     </section>
   );
@@ -253,6 +298,12 @@ function AdjustDrawer({
     if (mode) firstField.current?.querySelector<HTMLElement>("input, select")?.focus();
   }, [mode]);
 
+  // A refusal sits in the form just used, above its buttons (UX-F-047).
+  const alert = problem && (
+    <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
+      {problem}
+    </p>
+  );
   const mine = list.kind === "ok" ? list.data.filter((a) => a.employee.id === row.employee.id && named.has(a.project.id)) : [];
   const begin = (m: Mode, v = "") => (setMode(m), setValue(v), setError(null), setProblem(null), setAddErr({}));
 
@@ -323,11 +374,6 @@ function AdjustDrawer({
           <DialogDescription>{`${monthLabel(d.month.month)} · ${totalText(row)}. ${canEdit ? "Changes apply to the assignment's whole range; to change from a date, end it and add a new one." : "Read only."}`}</DialogDescription>
         </div>
         <div role="region" aria-label={`${title} details`} tabIndex={0} className="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto px-5 py-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 focus-visible:ring-inset">
-          {problem && (
-            <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
-              {problem}
-            </p>
-          )}
           {list.kind === "loading" && <LoadingRows rows={2} label="Loading the assignments" />}
           {list.kind !== "loading" && list.kind !== "ok" && <ErrorState message="The assignments could not be loaded." onRetry={reloadList} />}
           {list.kind === "ok" && (
@@ -359,9 +405,12 @@ function AdjustDrawer({
                       ) : (
                         <TextField label="Last day" type="date" value={value} onChange={(e) => setValue(e.target.value)} error={error ?? undefined} hint="Time can't be logged on this project after it." />
                       )}
+                      {alert}
                       <div className="flex flex-wrap gap-2">
                         <button type="button" className={cn(primaryClass, "h-8 px-3")} disabled={busy} onClick={() => void (mode.kind === "alloc" ? saveAlloc(a) : saveEnd(a))}>
-                          {busy ? "Saving…" : mode.kind === "alloc" ? "Save allocation" : "Confirm end"}
+                          <Busy busy={busy} label="Saving…">
+                            {mode.kind === "alloc" ? "Save allocation" : "Confirm end"}
+                          </Busy>
                         </button>
                         <button type="button" className={cn(buttonClass, "h-8 px-3")} disabled={busy} onClick={() => begin(null)}>
                           Cancel
@@ -415,9 +464,12 @@ function AdjustDrawer({
                   { value: "false", label: "Not billable" },
                 ]}
               />
+              {alert}
               <div className="flex flex-wrap gap-2">
                 <button type="button" className={cn(primaryClass, "h-8 px-3")} disabled={busy || !Array.isArray(projects)} onClick={() => void saveAdd()}>
-                  {busy ? "Adding…" : "Add assignment"}
+                  <Busy busy={busy} label="Adding…">
+                    Add assignment
+                  </Busy>
                 </button>
                 <button type="button" className={cn(buttonClass, "h-8 px-3")} disabled={busy} onClick={() => begin(null)}>
                   Cancel

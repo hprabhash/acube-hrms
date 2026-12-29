@@ -6,13 +6,13 @@
 // line says what the figure counts. "Raise a ticket" (L2305) files the handler's own ticket,
 // which they follow under Help desk.
 import { useState } from "react";
-import { CircleAlert, CircleCheck, Clock, Inbox, Plus, User } from "lucide-react";
+import { CircleCheck, Clock, Inbox, Plus, User } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { ErrorState, LoadingRows, primaryClass } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
 import { getHelpdeskSettings, getQueue, type Category } from "./helpdesk-client";
 import { CATEGORY_WORDS, minutesWords, queueTitle, raisedFlash } from "./helpdesk-logic";
 import { HeaderCard, HkKpi, KpiStrip, TicketTable, useOpened } from "./helpdesk-parts";
@@ -23,7 +23,6 @@ export function HelpdeskQueue({ api, timeZone, queues }: { api: ApiClient; timeZ
   const [state, reload] = useLoad(() => getQueue(api), [api]);
   const [settings] = useLoad(() => getHelpdeskSettings(api), [api]);
   const [form, setForm] = useState<Preset | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
   const sheet = useOpened();
   const d = state.kind === "ok" ? state.data : null;
   const due = settings.kind === "ok" ? `Above ${settings.data.dueSoonPercent}% of the time allowed` : "Due soon or overdue";
@@ -37,7 +36,7 @@ export function HelpdeskQueue({ api, timeZone, queues }: { api: ApiClient; timeZ
         description="Tickets raised to your team. Pick one up, reply and resolve within the SLA."
         action={
           <button type="button" className={cn(primaryClass, "h-8")} onClick={() => setForm({ category: "it", subject: "" })}>
-            <Plus aria-hidden="true" className="size-[15px]" />
+            <Plus aria-hidden="true" className="size-4" />
             Raise a ticket
           </button>
         }
@@ -59,7 +58,6 @@ export function HelpdeskQueue({ api, timeZone, queues }: { api: ApiClient; timeZ
           )
         }
       />
-      {flash && <FlashMessage flash={flash} />}
       {state.kind === "loading" ? (
         <LoadingRows rows={4} label="Loading the queue" />
       ) : !d ? (
@@ -73,14 +71,13 @@ export function HelpdeskQueue({ api, timeZone, queues }: { api: ApiClient; timeZ
           onOpen={sheet.open}
           empty={
             <>
-              <CircleAlert aria-hidden="true" className="mx-auto mb-1.5 size-5 text-ac-muted" />
               <p className="text-[13px] font-semibold text-ac-fg">No tickets in your queue</p>
               <p className="mt-0.5 text-[12px] text-ac-muted">{`Tickets raised to ${handled.join(", ")} appear here.`}</p>
             </>
           }
         />
       )}
-      {sheet.id && <TicketSheet api={api} id={sheet.id} timeZone={timeZone} position={sheet.position} onMove={sheet.move} onClose={sheet.close} onChanged={reload} />}
+      {sheet.id && <TicketSheet api={api} id={sheet.id} timeZone={timeZone} position={sheet.position} onMove={sheet.move} onGoTo={sheet.goTo} onClose={sheet.close} onChanged={reload} />}
       {form && (
         <RaiseTicketForm
           api={api}
@@ -89,7 +86,8 @@ export function HelpdeskQueue({ api, timeZone, queues }: { api: ApiClient; timeZ
           onDone={(r) => {
             setForm(null);
             const f = raisedFlash(r.ticket);
-            setFlash({ title: f.title, detail: `${f.detail} Follow it under Help desk.` });
+            // The outcome is a toast (D-68).
+            toasts.success({ title: f.title, description: `${f.detail} Follow it under Help desk.` });
           }}
         />
       )}

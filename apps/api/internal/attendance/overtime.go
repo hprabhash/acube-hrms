@@ -31,6 +31,22 @@ func roundOvertime(m int) int {
 	}
 }
 
+// overtimeMonths are the months whose days count in the weeks ending in the month of first
+// (overtimeWeeks), from the first; none when no week ends in it.
+func overtimeMonths(first time.Time) []time.Time {
+	last := first.AddDate(0, 1, -1)
+	sunday := first.AddDate(0, 0, (7-int(first.Weekday()))%7)
+	if sunday.After(last) {
+		return nil
+	}
+	from := sunday.AddDate(0, 0, -6)
+	var out []time.Time
+	for m := time.Date(from.Year(), from.Month(), 1, 0, 0, 0, 0, time.UTC); !m.After(last); m = m.AddDate(0, 1, 0) {
+		out = append(out, m)
+	}
+	return out
+}
+
 // overtimeWeeks gives an employee's weeks with overtime among those ending in the month of first.
 func overtimeWeeks(ctx context.Context, tx db.Tx, emp openapi_types.UUID, first time.Time, rules rulesOn) ([]api.OvertimeWeek, error) {
 	last := first.AddDate(0, 1, -1)
@@ -49,23 +65,26 @@ func overtimeWeeks(ctx context.Context, tx db.Tx, emp openapi_types.UUID, first 
 			worked[d.Date.Format(time.DateOnly)] = d.WorkedMinutes
 		}
 	}
-	caps := map[string]int{}
-	rows, err := tx.Query(ctx, `SELECT work_date, daily_cap_minutes FROM app.employee_shift_days($1, $2, $3)`, emp, from, last)
-	if err != nil {
-		return nil, err
-	}
-	for rows.Next() {
-		var d time.Time
-		var c int
-		if err := rows.Scan(&d, &c); err != nil {
-			rows.Close()
+	caps, ok := shiftCaps(ctx, emp, from, last)
+	if !ok {
+		caps = map[string]int{}
+		rows, err := tx.Query(ctx, `SELECT work_date, daily_cap_minutes FROM app.employee_shift_days($1, $2, $3)`, emp, from, last)
+		if err != nil {
 			return nil, err
 		}
-		caps[d.Format(time.DateOnly)] = c
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
+		for rows.Next() {
+			var d time.Time
+			var c int
+			if err := rows.Scan(&d, &c); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			caps[d.Format(time.DateOnly)] = c
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
 	}
 	var out []api.OvertimeWeek
 	for mon := from; !mon.After(last.AddDate(0, 0, -6)); mon = mon.AddDate(0, 0, 7) {

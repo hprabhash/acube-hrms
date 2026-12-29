@@ -5,13 +5,14 @@
 // Not built: the nominee row (Form F needs document uploads and e-sign).
 import { useEffect, useId, useState } from "react";
 import type { ApiClient, Schemas } from "@acube/api-client";
-import { inputClass } from "@/components/app/kit";
+import { inputClass, LoadingRows } from "@/components/app/kit";
 import { goToSignIn } from "@/components/app/use-load";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { estimateGratuity } from "./payroll-client";
 import { Chip, Panel, Row, Segmented } from "./loan-parts";
 import { money, paise, shortMonth } from "./payroll-logic";
+import { plainSource } from "@/lib/plain-source";
 
 export type MyGratuity = Schemas["MyGratuity"];
 type Estimate = Schemas["GratuityEstimate"];
@@ -21,16 +22,17 @@ const month = (d: string) => shortMonth(d.slice(0, 7));
 const years = (n: number) => `${n} year${n === 1 ? "" : "s"}`;
 export const serviceWords = (y: number, m: number) => [y && years(y), m && `${m} month${m === 1 ? "" : "s"}`].filter(Boolean).join(" ") || "less than a month";
 const addYears = (d: string, n: number) => `${Number(d.slice(0, 4)) + n}${d.slice(4)}`;
-const lakhs = (v: string) => `₹${(Number(paise(v)) / 1e7).toFixed(2)}L`;
+const lakhs = (v: string) => (paise(v) === 0n ? "₹0" : `₹${(Number(paise(v)) / 1e7).toFixed(2)}L`);
 const formula = (wages: string, y: number) => `15 ÷ 26 × ${money(wages)} wages × ${years(y)}`;
 
 export function GratuityPanel({ state }: { state: { kind: "loading" } | Result<MyGratuity> }) {
   if (state.kind === "loading")
     return (
       <Panel id="gratuity-h" title="Your gratuity">
-        <p role="status" className="px-[18px] py-6 text-[13px] text-ac-muted">
-          Loading your gratuity…
-        </p>
+        {/* UX-F-044: a placeholder of the rows, not a line of text. */}
+        <div className="px-[18px] py-4">
+          <LoadingRows rows={2} label="Loading your gratuity" />
+        </div>
       </Panel>
     );
   if (state.kind !== "ok")
@@ -77,7 +79,7 @@ export function GratuityPanel({ state }: { state: { kind: "loading" } | Result<M
             </div>
             <div className="grid gap-2">
               <div className="relative h-1.5 rounded-full bg-ac-surface-2">
-                <div className="h-full rounded-full bg-ac-primary" style={{ width: `${Math.min(100, (served / (scale * 12)) * 100)}%` }} />
+                <div className="h-full rounded-full bg-ac-primary transition-[width] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none" style={{ width: `${Math.min(100, (served / (scale * 12)) * 100)}%` }} />
               </div>
               <ol aria-label="Service milestones" className="grid grid-cols-3 gap-2">
                 {milestones.map((m, i) => (
@@ -109,10 +111,13 @@ export function GratuityPanel({ state }: { state: { kind: "loading" } | Result<M
                   </li>
                 ))}
               </ul>
+              {!g.eligible && (
+                <p className="text-[11.5px] text-ac-muted">{`Nothing is payable before ${years(r.minYears)} of service. Today shows what has built up so far.`}</p>
+              )}
             </div>
           </>
         )}
-        <p className="text-[11.5px] text-ac-muted">Provisional rule ({r.source}); an estimate, not a payout statement.</p>
+        <p className="text-[11.5px] text-ac-muted">Provisional rule ({plainSource(r.source)}); an estimate, not a payout statement.</p>
       </div>
     </Panel>
   );

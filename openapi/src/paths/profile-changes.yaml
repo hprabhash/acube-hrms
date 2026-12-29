@@ -91,6 +91,50 @@ _request: &request
   decidedBy: null
   decisionReason: null
 
+me-profile-about:
+  put:
+    operationId: updateMyAbout
+    tags: [My account]
+    summary: Write my About paragraph
+    description: >-
+      UX-B-019 (owner decision D-79; migration 00274): the caller's own About paragraph on the
+      profile, at most 500 characters, plain text; empty clears it. Read with the record by those who
+      may read it. If-Match carries the profile's ETag (428 without, 412 when stale). Audited
+      (employee.about_updated), never the text.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: employee.about_updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/profile-changes.yaml#/MyAbout"
+          example: { about: "Platform engineer; I look after the payroll services and mentor new joiners." }
+    responses:
+      <<: *self
+      "200":
+        description: The profile after the edit.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/identity.yaml#/MyProfile"
+            example:
+              user: { id: 00000000-0000-7000-8000-0000000000a1, email: asha@tenant-a.example, displayName: Asha A }
+              employee: null
+              contact: null
+              editable: []
+              hrOwned: []
+              changeRequest: []
+      "404": *r404
+      "412": *r412
+      "422": *r422
+
 me-profile-contact:
   patch:
     operationId: updateMyContact

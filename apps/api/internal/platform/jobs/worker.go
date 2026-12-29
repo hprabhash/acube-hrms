@@ -582,6 +582,14 @@ func (w *reportSchedulesWorker) Work(ctx context.Context, _ *river.Job[reportSch
 		return err
 	}
 	w.log.Info("report schedules", "sent", sent, "notified", notified, "waiting_for_email", waiting)
+	// UX-D-032 (D-81 (2)): the payroll report emails, a sign-in link to their owners.
+	payroll, err := PayrollReportSchedules(ctx, w.pool, time.Now())
+	if err != nil {
+		return err
+	}
+	if payroll > 0 {
+		w.log.Info("payroll report schedules", "sent", payroll)
+	}
 	// Z-92a2 (D-40, ADR-014): the files of the recipients who need no two-step verification.
 	files, links, err := ReportDeliveries(ctx, w.pool, w.deliver, w.log)
 	if err != nil {
@@ -602,6 +610,16 @@ func ReportSchedules(ctx context.Context, pool *pgxpool.Pool, now time.Time) (in
 		return 0, 0, 0, fmt.Errorf("jobs: report schedules failed: %w", err)
 	}
 	return sent, notified, waiting, nil
+}
+
+// PayrollReportSchedules runs app.payroll_report_schedules_run at now, as acube_worker (UX-D-032;
+// D-81 (2)), and returns how many payroll report emails went. Running it again sends nothing more.
+func PayrollReportSchedules(ctx context.Context, pool *pgxpool.Pool, now time.Time) (int, error) {
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT app.payroll_report_schedules_run($1)`, now).Scan(&n); err != nil {
+		return 0, fmt.Errorf("jobs: payroll report schedules failed: %w", err)
+	}
+	return n, nil
 }
 
 // WorkerOptions are the worker's optional providers.

@@ -31,7 +31,8 @@ export default defineConfig({
     baseURL,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
-    video: "retain-on-failure",
+    // Recording every test about doubled the CI run; the trace and screenshot stay for a failure.
+    video: process.env.CI ? "off" : "retain-on-failure",
   },
   projects: (Object.keys(viewports) as (keyof typeof viewports)[]).flatMap(
     (size) =>

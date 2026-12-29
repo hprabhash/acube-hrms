@@ -18,6 +18,10 @@ const key = () => ({ "Idempotency-Key": crypto.randomUUID() });
 export const updateMyContact = (api: ApiClient, version: string, body: MyContactPatch) =>
   call<Schemas["MyProfile"]>(() => api.PATCH("/me/profile/contact", { params: { header: { "If-Match": version } }, body }));
 
+/** UX-B-019 (00274): the person's own About paragraph; empty clears it. */
+export const updateMyAbout = (api: ApiClient, version: string, about: string) =>
+  call<Schemas["MyProfile"]>(() => api.PUT("/me/profile/about", { params: { header: { "If-Match": version } }, body: { about } }));
+
 export const listMyChangeRequests = async (api: ApiClient): Promise<Result<ChangeRequest[]>> => {
   const r = await call<{ data: readonly ChangeRequest[] }>(() => api.GET("/me/change-requests"));
   return r.kind === "ok" ? { kind: "ok", data: Array.from(r.data.data) } : r;

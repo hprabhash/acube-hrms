@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { Busy, ErrorState, FormDialog, LoadingRows, StatusPill, TextField, buttonClass, cardClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
@@ -28,19 +29,17 @@ const CONFLICT_TEXT: Record<string, string> = {
 export function CompOffSection({ api, today }: { api: ApiClient; today: string }) {
   const [state, reload] = useLoad(() => myCompOff(api), [api]);
   const [asking, setAsking] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [withdrawing, setWithdrawing] = useState<string | null>(null);
 
+  // Outcomes are toasts (D-68). A request just sent can be withdrawn from its toast while it is
+  // still pending (the same withdraw as the row's button; a decided one is refused).
   async function withdraw(c: CompOff) {
-    setMessage(null);
-    setProblem(null);
     setWithdrawing(c.id);
     const r = await withdrawCompOff(api, c.id);
     setWithdrawing(null);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind === "ok") setMessage(`Your request for ${shortDate(c.workDate)} is withdrawn.`);
-    else setProblem((r.kind === "conflict" && r.code && CONFLICT_TEXT[r.code]) || failMessage(r));
+    if (r.kind === "ok") toasts.success({ title: "Request withdrawn", description: `Your request for ${shortDate(c.workDate)} is withdrawn.` });
+    else toasts.error({ title: "Couldn't withdraw the request", description: (r.kind === "conflict" && r.code && CONFLICT_TEXT[r.code]) || failMessage(r) });
     reload();
   }
 
@@ -65,11 +64,7 @@ export function CompOffSection({ api, today }: { api: ApiClient; today: string }
               <button
                 type="button"
                 className={buttonClass}
-                onClick={() => {
-                  setMessage(null);
-                  setProblem(null);
-                  setAsking(true);
-                }}
+                onClick={() => setAsking(true)}
               >
                 Ask for compensatory off
               </button>
@@ -77,16 +72,6 @@ export function CompOffSection({ api, today }: { api: ApiClient; today: string }
           </div>
         )}
       </div>
-      {message && (
-        <p role="status" className="mx-5 mb-3 rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="mx-5 mb-3 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          {problem}
-        </p>
-      )}
       {state.kind === "loading" ? (
         <LoadingRows rows={2} label="Loading compensatory off" />
       ) : state.kind !== "ok" ? (
@@ -183,7 +168,11 @@ export function CompOffSection({ api, today }: { api: ApiClient; today: string }
           onClose={() => setAsking(false)}
           onAsked={(c) => {
             setAsking(false);
-            setMessage(`Your request for ${shortDate(c.workDate)} went to your approver.`);
+            toasts.success({
+              title: "Request sent",
+              description: `Your request for ${shortDate(c.workDate)} went to your approver.`,
+              actions: [{ label: "Withdraw", onClick: () => void withdraw(c) }],
+            });
             reload();
           }}
         />

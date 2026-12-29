@@ -151,6 +151,12 @@ StatutoryFilingList:
     source:
       type: string
       description: The source of the due dates in force.
+    ptDueUnset:
+      type: string
+      description: >-
+        UX-D-038 (owner decision D-80 (10)): the name of the company's professional tax state when
+        filing_due sets no due date for it (ptDays starts empty; Karnataka keeps the PT register's s.6A
+        rule). Its statements are left out until payroll sets one. Absent otherwise.
     filings:
       type: array
       items:

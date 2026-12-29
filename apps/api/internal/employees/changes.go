@@ -168,10 +168,11 @@ func readMyProfile(ctx context.Context, tx db.Tx, b db.Binding) (api.MyProfile, 
 	var work *string
 	var status string
 	var pr positionRow
+	var joining time.Time
 	err := tx.QueryRow(ctx, `SELECT e.id, e.employee_code, e.first_name, e.last_name, e.preferred_name, `+displayName+`,
-		e.work_email, e.status, e.updated_at, `+contactCols+`, `+positionCols+`
+		e.work_email, e.status, e.updated_at, e.joining_date, e.about, `+contactCols+`, `+positionCols+`
 		FROM employees e`+positionJoin+` WHERE e.user_id = $1`, b.UserID).
-		Scan(append(append([]any{&s.Id, &s.EmployeeCode, &s.FirstName, &s.LastName, &s.PreferredName, &s.DisplayName, &work, &status, &v},
+		Scan(append(append([]any{&s.Id, &s.EmployeeCode, &s.FirstName, &s.LastName, &s.PreferredName, &s.DisplayName, &work, &status, &v, &joining, &out.About},
 			contactDest(&c)...), pr.dest()...)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, v, nil
@@ -181,6 +182,8 @@ func readMyProfile(ctx context.Context, tx db.Tx, b db.Binding) (api.MyProfile, 
 	}
 	s.WorkEmail, s.Status, s.Position = email(work), api.EmployeeStatus(status), pr.summary()
 	out.Employee, out.Contact = &s, &c
+	// UX-B-019: the person's own joining date (Tenure, work anniversary), whoever they are.
+	out.JoiningDate = &openapi_types.Date{Time: joining}
 	for _, f := range selfEdit {
 		out.Editable = append(out.Editable, f.field)
 	}
@@ -897,4 +900,46 @@ func ChangeNotice(approve bool) string {
 		return "profile.change_approved"
 	}
 	return "profile.change_rejected"
+}
+
+// UpdateMyAbout writes the caller's own About paragraph (UX-B-019, D-79; migration 00274): plain
+// text, at most 500 characters, empty clears it. If-Match carries the profile's version; the
+// database writes the caller's own row only and audits it (employee.about_updated), never the text.
+func (h *Handlers) UpdateMyAbout(ctx context.Context, req api.UpdateMyAboutRequestObject) (api.UpdateMyAboutResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("employees: no body")
+	}
+	var out api.MyProfile
+	var v time.Time
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		version, err := module.Version(req.Params.IfMatch)
+		if err != nil {
+			return err
+		}
+		about := strings.TrimSpace(req.Body.About)
+		if len([]rune(about)) > 500 {
+			return module.Invalid("about", "too_long", "Keep it to 500 characters.")
+		}
+		if strings.ContainsAny(about, "<>") {
+			return module.Invalid("about", "invalid", "Write plain text, without < or >.")
+		}
+		var cur time.Time
+		if err := tx.QueryRow(ctx, `SELECT updated_at FROM employees WHERE user_id = $1`, b.UserID).Scan(&cur); errors.Is(err, pgx.ErrNoRows) {
+			return module.NotFound()
+		} else if err != nil {
+			return err
+		}
+		if !cur.Equal(version) {
+			return module.Refuse(httpx.StaleVersion())
+		}
+		if _, err := tx.Exec(ctx, `SELECT app.app_set_own_about($1, $2)`, cur, about); err != nil {
+			return err
+		}
+		out, v, err = readMyProfile(ctx, tx, b)
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.UpdateMyAbout200JSONResponse{Body: out, Headers: api.UpdateMyAbout200ResponseHeaders{ETag: module.Ptr(module.ETag(v))}}, nil
 }

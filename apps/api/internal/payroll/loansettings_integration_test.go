@@ -63,7 +63,7 @@ func TestLoanSettings(t *testing.T) {
 
 	// The owner's answer, with its source.
 	s := apitest.JSON[loanSettings](t, e.Do(http.MethodGet, "/api/v1/loan-settings", k.pay, nil), 200)
-	if !s.AdvancesEnabled || s.AdvanceNetPercent != 100 || s.AdvanceMonths != (monthRange{2, 6}) || s.PersonalLoansEnabled ||
+	if !s.AdvancesEnabled || s.AdvanceNetPercent != 100 || s.AdvanceMonths != (monthRange{1, 3}) || s.PersonalLoansEnabled ||
 		s.LoanLimit != "300000.00" || s.LoanMinServiceYears != 1 || s.LoanMonths != (monthRange{2, 24}) || s.InterestFreeUpTo != "20000.00" ||
 		s.AnnualRateBp != 600 || s.ShareGuidelinePct != 40 || !strings.Contains(s.Source, "item 12") || s.Version == "" {
 		t.Fatalf("defaults: %+v", s)

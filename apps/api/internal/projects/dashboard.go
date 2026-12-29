@@ -243,6 +243,9 @@ func (h *Handlers) GetPmDashboard(ctx context.Context, req api.GetPmDashboardReq
 		if err := approvalQueue(ctx, tx, &out, b, today); err != nil {
 			return err
 		}
+		if out.MyActions, err = myActions(ctx, tx, b); err != nil {
+			return err
+		}
 		run, err := repeats(ctx, tx, &out, p, w)
 		if err != nil {
 			return err
@@ -450,6 +453,26 @@ func approvalQueue(ctx context.Context, tx db.Tx, out *api.PmDashboard, b db.Bin
 		out.Queue = append(out.Queue, r)
 	}
 	return rows.Err()
+}
+
+// myActions counts the caller's own timesheet actions in the company's current month: the weeks
+// with an approval step they rejected (a week rejected twice counts once) and the questions they
+// asked on entries. Both are rows the caller already reads: the steps they decided and the
+// questions they asked.
+func myActions(ctx context.Context, tx db.Tx, b db.Binding) (*api.PmMyActions, error) {
+	var out api.PmMyActions
+	var start time.Time
+	err := tx.QueryRow(ctx, `SELECT m.start,
+		  (SELECT count(DISTINCT r.subject_id) FROM approval_steps s
+		     JOIN approval_requests r ON r.tenant_id = s.tenant_id AND r.id = s.approval_request_id
+		    WHERE r.request_type = '`+timesheetType+`' AND s.status = 'rejected' AND s.decided_by_user_id = $1
+		      AND s.decided_at >= m.since AND s.decided_at < m.until),
+		  (SELECT count(*) FROM timesheet_queries q WHERE q.asked_by_user_id = $1 AND q.created_at >= m.since AND q.created_at < m.until)
+		FROM (SELECT x.month::date AS start, x.month AT TIME ZONE x.timezone AS since, (x.month + interval '1 month') AT TIME ZONE x.timezone AS until
+		        FROM (SELECT date_trunc('month', now() AT TIME ZONE t.timezone) AS month, t.timezone FROM tenants t WHERE t.id = $2) x) m`,
+		b.UserID, b.TenantID).Scan(&start, &out.RejectedWeeks, &out.EntryQueries)
+	out.MonthStart = date(start)
+	return &out, err
 }
 
 // workPercents reads the employees' working shares (D-61 (c); migration 00248), 100 for anyone

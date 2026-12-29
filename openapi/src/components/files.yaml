@@ -2,7 +2,7 @@
 # Object keys and bucket details are never exposed.
 FilePurpose:
   type: string
-  enum: [employee_document, tax_proof, claim_bill, policy_document, letterhead_image, leave_document, ticket_attachment]
+  enum: [employee_document, tax_proof, claim_bill, policy_document, letterhead_image, leave_document, ticket_attachment, tax_certificate]
   description: >-
     What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax
     proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills,
@@ -12,7 +12,9 @@ FilePurpose:
     uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2
     (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request,
     10 MB each); ticket_attachment since Z-44b (a help desk ticket's attachment, uploaded by anyone signed in, as
-    anyone may raise a ticket, and attached by the requester or the ticket's handlers: up to five per ticket, 10 MB each).
+    anyone may raise a ticket, and attached by the requester or the ticket's handlers: up to five per ticket, 10 MB each);
+    tax_certificate since UX-D-014 (an employee's issued Form 16 or Form 130 part from the income-tax portal: one PDF
+    of up to 10 MB, uploaded by payroll holding payroll.filings.export for all branches).
 FileInfo:
   type: object
   required:

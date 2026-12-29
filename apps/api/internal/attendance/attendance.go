@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -65,6 +66,10 @@ func lock(ctx context.Context, tx db.Tx, employee openapi_types.UUID) error {
 // ---- Punches ----
 
 func readPunches(ctx context.Context, tx db.Tx, employee openapi_types.UUID, from, to time.Time) (map[string][]api.Punch, error) {
+	if b := batchOf(ctx); b.has(employee, from, to) {
+		// Every punch of the batch's dates; monthDays reads only the month's days.
+		return b.punches[employee], nil
+	}
 	rows, err := tx.Query(ctx, `SELECT id, work_date, punched_at, direction, source, location, distance_metres FROM attendance_punches
 		WHERE employee_id = $1 AND work_date BETWEEN $2 AND $3 ORDER BY punched_at, id`, employee, from, to)
 	if err != nil {
@@ -220,8 +225,15 @@ func readMonth(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 // correctionWindow is how many days back a correction may go: the company's attendance setting
 // (KL-119; owner decision D-22b (3); IMP-388), 60 days by default.
 func correctionWindow(ctx context.Context, tx db.Tx) (int, error) {
+	m := memoOf(ctx)
+	if m != nil && m.window != nil {
+		return *m.window, nil
+	}
 	var days int
 	err := tx.QueryRow(ctx, `SELECT correction_days FROM attendance_settings WHERE tenant_id = app.current_tenant_id()`).Scan(&days)
+	if err == nil && m != nil {
+		m.window = &days
+	}
 	return days, err
 }
 
@@ -239,7 +251,8 @@ func monthDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 	out.CorrectionDays = window
 	wants := map[string]flagWant{}
 	last := first.AddDate(0, 1, -1)
-	cal, err := leave.ReadCalendar(ctx, tx, employee, first, last)
+	// The flag and overtime lists read these for all their employees at once (prefetch.go).
+	cal, err := calendarOf(ctx, tx, employee, first, last)
 	if err != nil {
 		return out, nil, err
 	}
@@ -259,92 +272,68 @@ func monthDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 	if err != nil {
 		return out, nil, err
 	}
-	var joined time.Time
-	var exited *time.Time
-	if err := tx.QueryRow(ctx, `SELECT joining_date, exit_date FROM employees WHERE id = $1`, employee).Scan(&joined, &exited); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return out, nil, module.NotFound()
-		}
+	work, err := employmentOf(ctx, tx, employee)
+	if err != nil {
 		return out, nil, err
 	}
+	joined, exited := work.joined, work.exited
 	type fix struct {
 		in, out time.Time
 		pending bool
 		ok      bool
 	}
 	fixes := map[string]*fix{}
-	// Z-32b (D-22b (7)): a night shift's check-out may fall the next day; the day stays the start date.
-	rows, err := tx.Query(ctx, `SELECT c.work_date, c.status, (c.work_date + c.check_in) AT TIME ZONE t.timezone,
-		(c.work_date + c.check_out + CASE WHEN c.check_out_next_day THEN interval '1 day' ELSE interval '0' END) AT TIME ZONE t.timezone
-		FROM attendance_corrections c JOIN tenants t ON t.id = c.tenant_id
-		WHERE c.employee_id = $1 AND c.work_date BETWEEN $2 AND $3 AND c.status IN ('pending', 'approved') ORDER BY c.created_at`, employee, first, last)
+	corrections, err := readCorrections(ctx, tx, employee, first, last)
 	if err != nil {
 		return out, nil, err
 	}
-	for rows.Next() {
-		var d, in, o time.Time
-		var status string
-		if err := rows.Scan(&d, &status, &in, &o); err != nil {
-			rows.Close()
-			return out, nil, err
-		}
-		k := d.Format(time.DateOnly)
+	for _, c := range corrections {
+		k := c.day.Format(time.DateOnly)
 		if fixes[k] == nil {
 			fixes[k] = &fix{}
 		}
-		if status == "approved" {
-			fixes[k].in, fixes[k].out, fixes[k].ok = in, o, true
+		if c.status == "approved" {
+			fixes[k].in, fixes[k].out, fixes[k].ok = c.in, c.out, true
 		} else {
 			fixes[k].pending = true
 		}
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return out, nil, err
-	}
 	leaves := map[string]leaveDay{}
-	// Through a definer reader, so attendance readers without a leave code see leave days too.
-	rows, err = tx.Query(ctx, `SELECT start_date, end_date, start_half, end_half, name FROM app.attendance_leave_days($1, $2, $3)`, employee, first, last)
+	leaveRows, err := readLeaveDays(ctx, tx, employee, first, last)
 	if err != nil {
 		return out, nil, err
 	}
-	for rows.Next() {
-		var s, e time.Time
-		var sh, eh, name string
-		if err := rows.Scan(&s, &e, &sh, &eh, &name); err != nil {
-			rows.Close()
-			return out, nil, err
+	for _, l := range leaveRows {
+		for d := l.start; !d.After(l.end); d = d.AddDate(0, 0, 1) {
+			half := (d.Equal(l.start) && l.startHalf == "second_half") || (d.Equal(l.end) && l.endHalf == "first_half")
+			leaves[d.Format(time.DateOnly)] = leaveDay{name: l.name, full: !half}
 		}
-		for d := s; !d.After(e); d = d.AddDate(0, 0, 1) {
-			half := (d.Equal(s) && sh == "second_half") || (d.Equal(e) && eh == "first_half")
-			leaves[d.Format(time.DateOnly)] = leaveDay{name: name, full: !half}
-		}
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return out, nil, err
 	}
 	// Approved work from home (IMP-154, item 21): a working day counts as present.
 	wfh := map[string]bool{}
-	rows, err = tx.Query(ctx, `SELECT start_date, end_date FROM app.attendance_wfh_days($1, $2, $3)`, employee, first, last)
+	wfhRows, err := readWFHDays(ctx, tx, employee, first, last)
 	if err != nil {
 		return out, nil, err
 	}
-	for rows.Next() {
-		var s, e time.Time
-		if err := rows.Scan(&s, &e); err != nil {
-			rows.Close()
-			return out, nil, err
-		}
-		for d := s; !d.After(e); d = d.AddDate(0, 0, 1) {
+	for _, r := range wfhRows {
+		for d := r[0]; !d.After(r[1]); d = d.AddDate(0, 0, 1) {
 			wfh[d.Format(time.DateOnly)] = true
 		}
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
+	// On duty (UX-A-034, D-82): an approved whole day counts as present, as work from home does; a
+	// part day counts its hours as worked for the day's flags and covers a late start or an early
+	// end inside them.
+	onDuty := map[string]onDutyRange{}
+	onDutyRows, err := readOnDutyDays(ctx, tx, employee, first, last)
+	if err != nil {
 		return out, nil, err
 	}
-	today, err := leave.BusinessDate(ctx, tx)
+	for _, r := range onDutyRows {
+		for d := r.start; !d.After(r.end); d = d.AddDate(0, 0, 1) {
+			onDuty[d.Format(time.DateOnly)] = r
+		}
+	}
+	today, err := businessDay(ctx, tx)
 	if err != nil {
 		return out, nil, err
 	}
@@ -387,19 +376,30 @@ func monthDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 		// correction, misses its check-out.
 		missed := open != nil && !(fixes[k] != nil && fixes[k].ok) && d.Before(today)
 		_, leaveDay := leaves[k]
+		duty, dutyDay := onDuty[k]
+		wholeDuty := dutyDay && duty.from == nil
+		// A part day's hours, in minutes into the day.
+		var dutyFrom, dutyTo int
+		if dutyDay && !wholeDuty {
+			dutyFrom, dutyTo = clockMinutes(*duty.from), clockMinutes(*duty.to)
+		}
 		day.Marks = []api.DayMark{}
 		if s := shifts[k]; s != nil && s.works(d) {
 			day.Shift = &api.DayShift{Id: s.id, Name: s.name, StartTime: minutesClock(s.start), EndTime: minutesClock(s.end)}
 			// Late: the first check-in after the start (a flexi shift's core start) plus the grace,
 			// on a working day of the shift that is not a holiday. Recorded only (BR-ATT-001).
-			if day.FirstIn != nil && day.Holiday == nil && minutesInto(*day.FirstIn, d, zone) > s.lateAfter(rules.on(d).grace) {
+			// On duty at the shift's start (a whole day, or a part day from then) is not late.
+			dutyAtStart := wholeDuty || (dutyDay && dutyFrom <= s.lateAfter(rules.on(d).grace))
+			if day.FirstIn != nil && day.Holiday == nil && !dutyAtStart && minutesInto(*day.FirstIn, d, zone) > s.lateAfter(rules.on(d).grace) {
 				day.Marks = append(day.Marks, api.DayMarkLate)
 				out.LateDays++
 			}
 			// Z-32a (D-22b (1)): early leave, the day's last check-out more than the minutes set before
 			// the shift's end (a night shift's the next day). Recorded only. A flexi shift is judged
 			// by its hours, so it has no early mark.
-			if r := rules.on(d); r.early > 0 && s.kind != "flexi" && day.LastOut != nil && !missed && day.Holiday == nil && !leaveDay && !wfh[k] &&
+			// On duty until the shift's end (a whole day, or a part day to then) is not early.
+			dutyAtEnd := wholeDuty || (dutyDay && dutyTo >= s.endMinute()-rules.on(d).early)
+			if r := rules.on(d); r.early > 0 && s.kind != "flexi" && day.LastOut != nil && !missed && day.Holiday == nil && !leaveDay && !wfh[k] && !dutyAtEnd &&
 				minutesInto(*day.LastOut, d, zone) < s.endMinute()-r.early {
 				day.Marks = append(day.Marks, api.DayMarkEarlyLeave)
 			}
@@ -412,7 +412,7 @@ func monthDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 		}
 		// Z-33a (D-22): a punch outside the branch geofence (or with the location refused) on a day
 		// without approved work from home, for the manager and HR only.
-		if withLimit && !wfh[k] && slices.ContainsFunc(day.Punches, func(p api.Punch) bool { return p.Location != nil && *p.Location == api.Outside }) {
+		if withLimit && !wfh[k] && !dutyDay && slices.ContainsFunc(day.Punches, func(p api.Punch) bool { return p.Location != nil && *p.Location == api.Outside }) {
 			day.Marks = append(day.Marks, api.DayMarkOutsideOffice)
 		}
 		l, onLeave := leaves[k]
@@ -421,10 +421,15 @@ func monthDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 			day.Leave = module.Ptr(l.name)
 		}
 		day.WorkFromHome = wfh[k] && day.Holiday == nil && !off
+		if dutyDay && day.Holiday == nil && !off {
+			day.OnDuty = &api.AttendanceDayOnDuty{Place: duty.place, FromTime: duty.from, ToTime: duty.to}
+		}
 		switch {
 		case len(day.Punches) > 0 || (fixes[k] != nil && fixes[k].ok):
 			day.Kind = api.AttendanceDayKindWorked
 		case day.WorkFromHome && !(day.Leave != nil && l.full):
+			day.Kind = api.AttendanceDayKindWorked
+		case day.OnDuty != nil && !(day.Leave != nil && l.full):
 			day.Kind = api.AttendanceDayKindWorked
 		case day.Holiday != nil:
 			day.Kind = api.AttendanceDayKindHoliday
@@ -439,16 +444,22 @@ func monthDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 		}
 		// Flags for HR (IMP-156): never automatic, only a question; a half-day leave counts as leave.
 		employed := !d.Before(joined) && (exited == nil || !d.After(*exited))
-		if s := shifts[k]; s != nil && s.works(d) && d.Before(today) && employed && day.Holiday == nil && !off && !onLeave && !wfh[k] &&
+		if s := shifts[k]; s != nil && s.works(d) && d.Before(today) && employed && day.Holiday == nil && !off && !onLeave && !wfh[k] && !wholeDuty &&
 			!(fixes[k] != nil && fixes[k].pending) {
 			r := rules.on(d)
-			worked := len(day.Punches) > 0 || (fixes[k] != nil && fixes[k].ok)
+			// A part day on duty is present for its hours: worked, and its minutes outside the
+			// punched span count towards the half day.
+			worked := len(day.Punches) > 0 || (fixes[k] != nil && fixes[k].ok) || dutyDay
+			credited := day.WorkedMinutes
+			if dutyDay {
+				credited += dutyMinutesOutside(dutyFrom, dutyTo, day.FirstIn, day.LastOut, d, zone)
+			}
 			switch {
 			// Z-32a (D-22b (2)): a missed check-out asks for a correction first; still uncorrected after
 			// the working days set, it is flagged like "Absent?", never as a half day.
 			case missed && worked:
 				if since == nil {
-					c, err := leave.ReadCalendar(ctx, tx, employee, d, today)
+					c, err := calendarOf(ctx, tx, employee, d, today)
 					if err != nil {
 						return out, nil, err
 					}
@@ -459,8 +470,8 @@ func monthDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 				}
 			case !worked && r.absent:
 				wants[k] = flagWant{kind: api.AttendanceFlagKindAbsent}
-			case worked && r.halfDay > 0 && day.WorkedMinutes < r.halfDay:
-				wants[k] = flagWant{kind: api.AttendanceFlagKindHalfDay, worked: day.WorkedMinutes}
+			case worked && r.halfDay > 0 && credited < r.halfDay:
+				wants[k] = flagWant{kind: api.AttendanceFlagKindHalfDay, worked: credited}
 			}
 		}
 		out.Data = append(out.Data, day)
@@ -491,7 +502,10 @@ func (h *Handlers) ListMyAttendanceDays(ctx context.Context, req api.ListMyAtten
 		if err != nil {
 			return err
 		}
-		out, err = readMonth(ctx, tx, me, first, false)
+		if out, err = readMonth(ctx, tx, me, first, false); err != nil {
+			return err
+		}
+		out.Rules, err = ownRules(ctx, tx)
 		return err
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
@@ -523,6 +537,9 @@ func (h *Handlers) ListEmployeeAttendanceDays(ctx context.Context, req api.ListE
 			return err
 		}
 		out, err = readMonth(ctx, tx, req.EmployeeId, first, true)
+		if err == nil && monthsCompared != nil {
+			err = monthsCompared(ctx, tx, req.EmployeeId, first)
+		}
 		return err
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
@@ -538,16 +555,27 @@ const displayName = `coalesce(nullif(btrim(e.preferred_name), ''), e.first_name 
 const correctionCols = `c.id, e.id, e.employee_code, ` + displayName + `, c.work_date, to_char(c.check_in, 'HH24:MI'),
 	to_char(c.check_out, 'HH24:MI'), c.check_out_next_day, c.reason, c.status, c.approval_request_id, c.decision_comment, c.created_at,
 	EXISTS (SELECT 1 FROM approval_steps st WHERE st.tenant_id = c.tenant_id AND st.approval_request_id = c.approval_request_id
-		AND st.step_number > 1 AND st.status = 'pending')` // leave.SecondStep("c") (Z-31c)
+		AND st.step_number > 1 AND st.status = 'pending'), ` + /* leave.SecondStep("c") (Z-31c) */ `cb.id, cb.name`
 
-const correctionFrom = ` FROM attendance_corrections c JOIN employees e ON e.tenant_id = c.tenant_id AND e.id = c.employee_id`
+// correctionFrom also reads the branch (cb) of the employee's position on the company's date, for
+// whoever reads the correction: none without a position today.
+const correctionFrom = ` FROM attendance_corrections c JOIN employees e ON e.tenant_id = c.tenant_id AND e.id = c.employee_id
+	LEFT JOIN employee_positions cp ON cp.tenant_id = c.tenant_id AND cp.employee_id = c.employee_id
+	     AND cp.effective_from <= (SELECT (now() AT TIME ZONE t.timezone)::date FROM tenants t)
+	     AND (cp.effective_to IS NULL OR cp.effective_to > (SELECT (now() AT TIME ZONE t.timezone)::date FROM tenants t))
+	LEFT JOIN branches cb ON cb.tenant_id = cp.tenant_id AND cb.id = cp.branch_id`
 
 func scanCorrection(row pgx.Row) (api.Correction, error) {
 	var c api.Correction
 	var d time.Time
 	var status string
+	var branchID *openapi_types.UUID
+	var branchName *string
 	err := row.Scan(&c.Id, &c.Employee.Id, &c.Employee.EmployeeCode, &c.Employee.DisplayName, &d, &c.CheckIn, &c.CheckOut,
-		&c.CheckOutNextDay, &c.Reason, &status, &c.ApprovalRequestId, &c.DecisionComment, &c.CreatedAt, &c.SecondStep)
+		&c.CheckOutNextDay, &c.Reason, &status, &c.ApprovalRequestId, &c.DecisionComment, &c.CreatedAt, &c.SecondStep, &branchID, &branchName)
+	if branchID != nil && branchName != nil {
+		c.Branch = &api.Ref{Id: *branchID, Name: *branchName}
+	}
 	c.WorkDate, c.Status = openapi_types.Date{Time: d}, api.CorrectionStatus(status)
 	return c, err
 }
@@ -670,7 +698,17 @@ func (h *Handlers) ListAttendanceCorrections(ctx context.Context, req api.ListAt
 		}
 		var err error
 		out, err = pageCorrections(ctx, tx, where, args, p.Cursor, p.Limit)
-		return err
+		if err != nil || p.Cursor != nil {
+			return err
+		}
+		// D-70 (UX-C-031): the first page says how many rows the same list holds, counted
+		// under the same filters and scope (and row-level security: the caller's company).
+		var total int
+		if err := tx.QueryRow(ctx, `SELECT count(*)`+correctionFrom+` WHERE `+strings.Join(where, " AND "), args...).Scan(&total); err != nil {
+			return err
+		}
+		out.Total = &total
+		return nil
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
 		return pr, err
@@ -860,14 +898,21 @@ func Lock(ctx context.Context, tx db.Tx, approvalRequest openapi_types.UUID) err
 
 // openForCorrection refuses a day in a month whose payroll is approved (Z-32b; D-22b (3)).
 func openForCorrection(ctx context.Context, tx db.Tx, d time.Time) error {
-	closed, err := closedThrough(ctx, tx)
-	if err != nil {
+	// UX-D-023 (D-80 (11); 00277): unless HR has unlocked the month.
+	var locked bool
+	if err := tx.QueryRow(ctx, `SELECT app.attendance_locked(app.current_tenant_id(), $1)`, d).Scan(&locked); err != nil {
 		return err
 	}
-	if frozen(d, closed) {
-		return module.Conflict("period_closed", "The payroll for this month is approved: its days can no longer be corrected")
+	if locked {
+		return errAttendanceLocked()
 	}
 	return nil
+}
+
+// errAttendanceLocked is the 409 for a correction in a month whose payroll is approved, while HR
+// has not unlocked it; the database guard (ACB17) answers the same.
+func errAttendanceLocked() error {
+	return module.Conflict("period_closed", "The payroll for this month is approved: its days can no longer be corrected unless HR unlocks the month")
 }
 
 // Settle records the approver's decision on the correction behind an approval request.
@@ -896,4 +941,82 @@ func Settle(ctx context.Context, tx db.Tx, approvalRequest openapi_types.UUID, a
 		return fmt.Errorf("settle attendance_corrections: %d pending rows for approval request %s", tag.RowsAffected(), approvalRequest)
 	}
 	return nil
+}
+
+// ownRules are the rules the caller's days are read against today (D-77, UX-C-026): the attendance
+// settings in force and, when it is on, their own branch geofence's radius, never its coordinates.
+func ownRules(ctx context.Context, tx db.Tx) (*api.OwnAttendanceRules, error) {
+	rules, err := attendanceRules(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	zone, err := companyZone(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().In(zone)
+	r := rules.on(time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC))
+	out := &api.OwnAttendanceRules{GraceMinutes: r.grace, HalfDayMinutes: r.halfDay, EarlyLeaveMinutes: r.early}
+	var radius int
+	err = tx.QueryRow(ctx, `SELECT radius_metres FROM app.my_geofence()`).Scan(&radius)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return out, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out.GeofenceRadiusMetres = &radius
+	return out, nil
+}
+
+// ---- The attendance lock of an approved payroll month (UX-D-023; D-80 (11); 00277) ----
+
+// UnlockAttendanceMonth opens an approved month's attendance for corrections, with HR's reason;
+// the database checks the all-branch grant, that the month is locked, and audits it.
+func (h *Handlers) UnlockAttendanceMonth(ctx context.Context, req api.UnlockAttendanceMonthRequestObject) (api.UnlockAttendanceMonthResponseObject, error) {
+	reason := strings.TrimSpace(req.Body.Reason)
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		if reason == "" || utf8.RuneCountInString(reason) > 300 {
+			return module.Invalid("/reason", "invalid", "Give a reason of 1 to 300 characters.")
+		}
+		_, err := tx.Exec(ctx, `SELECT app.unlock_attendance(to_date($1, 'YYYY-MM'), $2)`, req.Period, reason)
+		if db.SQLState(err) == db.StateLockState {
+			return module.Conflict("not_locked", "This month's attendance is not locked: no payroll is approved for it, or it is already unlocked.")
+		}
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.UnlockAttendanceMonth204Response{}, nil
+}
+
+// RelockAttendanceMonth ends HR's open unlock of the month.
+func (h *Handlers) RelockAttendanceMonth(ctx context.Context, req api.RelockAttendanceMonthRequestObject) (api.RelockAttendanceMonthResponseObject, error) {
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		_, err := tx.Exec(ctx, `SELECT app.relock_attendance(to_date($1, 'YYYY-MM'))`, req.Period)
+		if db.SQLState(err) == db.StateLockState {
+			return module.Conflict("not_unlocked", "This month's attendance is not unlocked.")
+		}
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.RelockAttendanceMonth204Response{}, nil
+}
+
+// dutyMinutesOutside is a part day on duty's minutes (from..to, minutes into the day) outside the
+// day's punched span (first check-in to last check-out), so on-duty time and punched time never
+// count twice (UX-A-034).
+func dutyMinutesOutside(from, to int, firstIn, lastOut *time.Time, d time.Time, zone *time.Location) int {
+	total := to - from
+	if firstIn == nil || lastOut == nil {
+		return total
+	}
+	a, b := minutesInto(*firstIn, d, zone), minutesInto(*lastOut, d, zone)
+	if overlap := min(to, b) - max(from, a); overlap > 0 {
+		total -= overlap
+	}
+	return total
 }

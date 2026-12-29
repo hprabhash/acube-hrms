@@ -7,6 +7,7 @@ import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { ErrorState, FormDialog, LoadingRows, SelectField, TextField } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage, type Fail } from "@/lib/api-result";
 import { ScrollRegion } from "@/features/employees/employees";
 import { endRoster, listRosters, setRoster, shortDay, type Roster } from "./attendance-client";
@@ -60,7 +61,6 @@ export function Rosters({
   const [state, reload] = useLoad(() => listRosters(api, employeeId), [api, employeeId]);
   const [setting, setSetting] = useState(false);
   const [ending, setEnding] = useState<Roster | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   if (state.kind === "forbidden" || state.kind === "not_found") return null;
   if (state.kind === "loading") return <LoadingRows rows={1} label="Loading rosters" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
@@ -75,11 +75,6 @@ export function Rosters({
           </button>
         )}
       </div>
-      {notice && (
-        <p role="status" className="text-ac-fg">
-          {notice}
-        </p>
-      )}
       {list.length === 0 ? (
         <p className="text-ac-muted">No roster: the shift assignment or the branch&apos;s shift applies.</p>
       ) : (
@@ -133,7 +128,8 @@ export function Rosters({
           onClose={() => setSetting(false)}
           onSet={(warnings) => {
             setSetting(false);
-            setNotice(["Roster set.", ...warnings].join(" "));
+            // The outcome is a toast (D-68), with the server's warnings (such as short notice).
+            toasts.success({ title: "Roster set", description: ["Roster set.", ...warnings].join(" ") });
             reload();
           }}
         />

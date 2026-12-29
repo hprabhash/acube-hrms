@@ -64,7 +64,8 @@ test("an administrator changes a colleague's access", async ({ page, browser }, 
   await dialog.getByRole("checkbox").first().check();
   await dialog.getByRole("button", { name: "Grant role" }).click();
   await expect(dialog).toBeHidden();
-  await expect(panel.getByRole("status")).toContainText("Project manager granted");
+  // Outcomes are toasts (D-68), outside the page's main region.
+  await expect(page.getByRole("status", { name: "Role granted" })).toContainText("Project manager granted");
   await expect(grants.getByRole("row", { name: /Project manager/ })).toBeVisible();
   await expect(panel.getByRole("table", { name: "Effective permissions" }).getByRole("row", { name: /projects\.master\.view/ })).toBeVisible();
 
@@ -81,19 +82,19 @@ test("an administrator changes a colleague's access", async ({ page, browser }, 
   // Revoke the grant.
   await grants.getByRole("button", { name: "Revoke Project manager" }).click();
   await page.getByRole("dialog", { name: "Revoke Project manager?" }).getByRole("button", { name: "Revoke" }).click();
-  await expect(panel.getByRole("status")).toContainText("Project manager revoked");
+  await expect(page.getByRole("status", { name: "Role revoked" })).toContainText("Project manager revoked");
   await expect(grants.getByRole("row", { name: /Project manager/ })).toHaveCount(0);
 
   // Sign out everywhere.
   await panel.getByRole("button", { name: "Sign out everywhere" }).click();
   await page.getByRole("dialog", { name: "Sign Chitra C out everywhere?" }).getByRole("button", { name: "Sign out everywhere" }).click();
-  await expect(panel.getByRole("status")).toContainText("signed out of every session");
+  await expect(page.getByRole("status", { name: "Signed out everywhere" })).toContainText("signed out of every session");
 
   // Forget the colleague's trusted browsers (KL-19); recovering the account (D-03) answers that
   // there is no authenticator to reset (Recover user accounts: Organization admin by default).
   await panel.getByRole("button", { name: "Forget trusted browsers" }).click();
   await page.getByRole("dialog", { name: "Forget Chitra C's trusted browsers?" }).getByRole("button", { name: "Forget trusted browsers" }).click();
-  await expect(panel.getByRole("status")).toContainText("trusted browsers were forgotten");
+  await expect(page.getByRole("status", { name: "Trusted browsers forgotten" })).toContainText("trusted browsers were forgotten");
   await panel.getByRole("button", { name: "Recover account" }).click();
   dialog = page.getByRole("dialog", { name: "Recover Chitra C's account" });
   await dialog.getByRole("radio", { name: "Reset authenticator app" }).check();
@@ -108,7 +109,7 @@ test("an administrator changes a colleague's access", async ({ page, browser }, 
   await dialog.getByLabel("Reason").selectOption("Long leave or sabbatical");
   await dialog.getByLabel("Note (optional)").fill("Journey check: away until March.");
   await dialog.getByRole("button", { name: "Disable sign-in" }).click();
-  await expect(panel.getByRole("status")).toContainText("sign-in is disabled");
+  await expect(page.getByRole("status", { name: "Sign-in disabled" })).toContainText("sign-in is disabled");
   const other = await browser.newContext({ ...test.info().project.use });
   const colleague = await other.newPage();
   await signIn(colleague, c.colleague);
@@ -125,7 +126,7 @@ test("an administrator changes a colleague's access", async ({ page, browser }, 
   dialog = page.getByRole("dialog", { name: "Enable Chitra C's sign-in?" });
   await dialog.getByLabel("Reason").selectOption("Returned");
   await dialog.getByRole("button", { name: "Enable sign-in" }).click();
-  await expect(panel.getByRole("status")).toContainText("can sign in again");
+  await expect(page.getByRole("status", { name: "Sign-in enabled" })).toContainText("can sign in again");
   await expect(history.getByRole("listitem").first()).toContainText("Enabled · Returned");
   await signIn(colleague, c.colleague);
   await expect(colleague).toHaveURL(/\/$/);

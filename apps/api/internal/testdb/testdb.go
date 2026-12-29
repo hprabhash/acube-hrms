@@ -17,6 +17,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// Tracer, when a test sets it before its pools are made, traces every query on them. It is for
+// measurement only (the perf package counts and times the statements of each request); nothing
+// else sets it, and a nil Tracer leaves the pools as they are.
+var Tracer pgx.QueryTracer
+
 // Role is a database role a test connects as.
 type Role int
 
@@ -256,6 +261,9 @@ func (d *DB) PoolConfig(t testing.TB, role Role) *pgxpool.Config {
 		t.Fatalf("testdb: %v", err)
 	}
 	pc.ConnConfig.LookupFunc = pgxLookup
+	if Tracer != nil {
+		pc.ConnConfig.Tracer = Tracer
+	}
 	want := role.String()
 	pc.AfterConnect = func(ctx context.Context, c *pgx.Conn) error {
 		var got string

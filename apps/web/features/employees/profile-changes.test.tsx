@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { routedApi, type Call, type Reply } from "@/lib/fake-api";
 import { axeViolations } from "@/test/axe";
 import { ApprovalsInbox } from "@/features/leave/approvals";
-import { MyBankAccounts, MyOverview } from "./my-profile";
+import { MyBankAccounts, MyProfileView } from "./my-profile";
 
 const ref = (id: string, name: string) => ({ id, name });
 const contact = {
@@ -63,13 +63,13 @@ function server(extra: (c: Call) => Reply | undefined = () => undefined) {
   });
 }
 
-describe("MyOverview contact details (IMP-143)", () => {
+describe("My profile contact details (IMP-143)", () => {
   it("shows the contact details and saves only the changed self-edit fields with the version", async () => {
     const user = userEvent.setup();
     const { api, calls } = server((c) =>
       c.method === "PATCH" ? [200, { ...profile, contact: { ...contact, personalEmail: "asha.home@example.org", currentCity: null } }, { etag: '"v2"' }] : undefined,
     );
-    const { container } = render(<MyOverview api={api} />);
+    const { container } = render(<MyProfileView api={api} section="personal" name="Asha A" company="ACUBE" />);
     const card = await screen.findByRole("region", { name: "Contact details" });
     expect(within(card).getByText("+91 90000 00001")).toBeTruthy();
     expect(within(card).getByText(/12 Test Street/)).toBeTruthy();
@@ -94,7 +94,7 @@ describe("MyOverview contact details (IMP-143)", () => {
   it("checks the fields before sending and explains a stale version", async () => {
     const user = userEvent.setup();
     const { api, calls } = server((c) => (c.method === "PATCH" ? [412, { code: "stale_version" }] : undefined));
-    render(<MyOverview api={api} />);
+    render(<MyProfileView api={api} section="personal" name="Asha A" company="ACUBE" />);
     await user.click(await screen.findByRole("button", { name: "Edit contact details" }));
     const dialog = screen.getByRole("dialog", { name: "Edit contact details" });
     await user.clear(within(dialog).getByLabelText("Current PIN code (optional)"));
@@ -111,7 +111,7 @@ describe("MyOverview contact details (IMP-143)", () => {
   it("lists HR-owned fields from the server and asks HR through the help desk, naming the field only", async () => {
     const user = userEvent.setup();
     const { api, calls } = server((c) => (c.url === "/me/tickets" ? [201, { id: "t1", number: "HD-0042" }] : undefined));
-    render(<MyOverview api={api} />);
+    render(<MyProfileView api={api} section="personal" name="Asha A" company="ACUBE" />);
     const card = await screen.findByRole("region", { name: "Held by HR" });
     expect(within(card).getByText(/4 Sample Road/)).toBeTruthy();
     await user.click(within(card).getByRole("button", { name: "Ask HR to change" }));
@@ -135,7 +135,7 @@ describe("MyOverview contact details (IMP-143)", () => {
 
   it("offers no edit when the server lists nothing editable", async () => {
     const { api } = routedApi(() => [200, { ...profile, editable: [], hrOwned: [] }, { etag: '"v1"' }]);
-    render(<MyOverview api={api} />);
+    render(<MyProfileView api={api} section="personal" name="Asha A" company="ACUBE" />);
     await screen.findByRole("region", { name: "Contact details" });
     expect(screen.queryByRole("button", { name: "Edit contact details" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Held by HR" })).toBeNull();
@@ -214,7 +214,7 @@ describe("MyBankAccounts change requests (IMP-143)", () => {
     await user.click(within(drawer).getByRole("radio", { name: "Salary" }));
     await user.click(within(drawer).getByRole("checkbox", { name: "Make this my primary account for salary" }));
     await user.click(within(drawer).getByRole("button", { name: "Submit for approval" }));
-    expect(await screen.findByText(/Bank change submitted/)).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Bank change submitted" })).textContent).toContain("Bank change submitted.");
     const post = calls.find((c) => c.method === "POST")!;
     expect(post.headers.get("idempotency-key")).toBeTruthy();
     expect(post.body).toEqual({
@@ -267,7 +267,7 @@ describe("MyBankAccounts change requests (IMP-143)", () => {
     await user.type(within(dialog).getByLabelText("Correct PAN"), "abcpa1234z");
     await user.selectOptions(await within(dialog).findByLabelText("Proof (optional)"), "d1");
     await user.click(within(dialog).getByRole("button", { name: "Submit for approval" }));
-    expect(await screen.findByText(/PAN correction submitted/)).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "PAN correction submitted" })).textContent).toContain("PAN correction submitted.");
     expect(calls.find((c) => c.method === "POST")!.body).toEqual({ changeType: "pan", pan: "ABCPA1234Z", proofDocumentId: "d1" });
   });
 

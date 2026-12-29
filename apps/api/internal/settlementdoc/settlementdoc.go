@@ -143,7 +143,7 @@ type page struct {
 
 func (p *page) foot() {
 	p.d.Gray(0.42)
-	p.d.Text(left, footer, 8, false, "Generated on "+p.generated.Format("2 Jan 2006")+". Computed by ACUBE HRMS on provisional rules (BR-EXT-001); not a statement of statutory compliance.")
+	p.d.Text(left, footer, 8, false, "Generated on "+p.generated.Format("2 Jan 2006")+". Computed by ACUBE HRMS on provisional rules; not a statement of statutory compliance.")
 	p.d.Gray(0)
 }
 
@@ -195,7 +195,7 @@ func (p *page) row(label, value string, bold bool) {
 
 // line is a statement line with its basis in small grey text under it.
 func (p *page) line(l api.SettlementLine) {
-	// WinAnsi has no minus sign (U+2212): it would print as "?".
+	// The basis is written with a hyphen-minus, as the amounts are ("-₹1,500.00").
 	basis := p.wrap(strings.ReplaceAll(l.Basis, "−", "-"), 8, right-left-110)
 	p.need(16 + 11*float64(len(basis)))
 	p.d.Text(left, p.y, 10, false, l.Label)
@@ -314,7 +314,8 @@ func StatementOn(logo *pdf.Image, company string, s api.Settlement, legal legald
 	return d.Bytes(pdf.Info{Title: title + " · " + s.Employee.DisplayName, Created: generated}), name
 }
 
-// Rupees writes "123456.5" as "Rs 1,23,456.50".
+// Rupees writes "123456.5" as "₹1,23,456.50" (the PDFs embed Inter, which has the rupee sign:
+// UX-D-011, D-83).
 func Rupees(v string) string {
 	sign := ""
 	if strings.HasPrefix(v, "-") {
@@ -337,5 +338,5 @@ func Rupees(v string) string {
 		}
 		whole = strings.Join(parts, ",") + "," + last
 	}
-	return sign + "Rs " + whole + "." + frac
+	return sign + "₹" + whole + "." + frac
 }

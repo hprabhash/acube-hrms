@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Bell } from "lucide-react";
+import { IconTip } from "@/components/app/kit";
 import type { ApiClient } from "@acube/api-client";
 import { CHANGED, countUnread } from "./notifications-client";
 
@@ -52,11 +53,13 @@ export function NotificationBell({ api }: { api: ApiClient }) {
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [api]);
+  const label = unread > 0 ? `Notifications, ${unread} unread` : "Notifications";
+  // The design's styled tooltip, not the browser's native title (UX-A-004).
   return (
+    <IconTip tip={label}>
     <Link
       href="/notifications"
-      aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
-      title={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
+      aria-label={label}
       className="relative inline-flex size-8 shrink-0 items-center justify-center rounded-[4px] border border-transparent text-ac-fg-2 outline-none transition-colors hover:bg-ac-hover hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 motion-reduce:transition-none"
     >
       <Bell aria-hidden="true" className="size-4" strokeWidth={1.75} />
@@ -68,5 +71,6 @@ export function NotificationBell({ api }: { api: ApiClient }) {
         />
       )}
     </Link>
+    </IconTip>
   );
 }

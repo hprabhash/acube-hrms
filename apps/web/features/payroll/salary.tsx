@@ -8,7 +8,7 @@
 // a structure applies to, per-employee overrides and optional components, and CFO approval of
 // out-of-range changes (BR-PAY-002, BR-APR-001 open; KL-101).
 import { useMemo, useState } from "react";
-import { History, Plus, Trash2 } from "lucide-react";
+import { Check, History, Plus, Trash2, Wallet } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -16,14 +16,21 @@ import {
   buttonClass,
   cardClass,
   EmptyState,
+  NoMatch,
   ErrorState,
   FormDialog,
+  IconTip,
   LoadingRows,
   primaryClass,
   SelectField,
+  TabCount,
+  TabIcon,
+  tabClass,
+  tabStripClass,
   TextField,
 } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { formatDate, ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
@@ -91,14 +98,15 @@ export function SalaryStructures({ api, canManage }: { api: ApiClient; canManage
   const [state, reload] = useLoad(() => structures(api), [api]);
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-      <div role="tablist" aria-label="Salary sections" className="flex gap-1 border-b border-ac-border">
+      <div role="tablist" aria-label="Salary sections" className={tabStripClass}>
         {(
           [
-            ["structures", "Structures"],
-            ["people", "Employees' salaries"],
-            ...(canManage ? ([["review", "After a statutory change"]] as const) : []),
+            // UX-D-033 (Salary.dc.html L2456): the design's names, icons and the templates' count.
+            ["structures", "Templates", "layers", state.kind === "ok" ? state.data.length : undefined],
+            ["people", "Employees", "users", undefined],
+            ...(canManage ? ([["review", "After a statutory change", "refresh", undefined]] as const) : []),
           ] as const
-        ).map(([id, label]) => (
+        ).map(([id, label, icon, n]) => (
           <button
             key={id}
             type="button"
@@ -107,12 +115,11 @@ export function SalaryStructures({ api, canManage }: { api: ApiClient; canManage
             aria-selected={tab === id}
             aria-controls={`spane-${id}`}
             onClick={() => setTab(id)}
-            className={cn(
-              "-mb-px border-b-2 px-3 py-2.5 text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-              tab === id ? "border-ac-primary font-semibold text-ac-fg" : "border-transparent text-ac-muted hover:text-ac-fg",
-            )}
+            className={tabClass(tab === id)}
           >
+            <TabIcon icon={icon} />
             {label}
+            {n !== undefined && <TabCount n={n} />}
           </button>
         ))}
       </div>
@@ -155,26 +162,50 @@ function Structures({ api, canManage, list, reload }: { api: ApiClient; canManag
         <EmptyState title="No salary structures yet">{canManage ? "Add one to split a CTC into components." : "Payroll adds them."}</EmptyState>
       ) : (
         <div className="grid grid-cols-[260px_minmax(0,1fr)] gap-4 max-md:grid-cols-1">
-          <ul aria-label="Structures" className={cn(cardClass, "grid grid-cols-[minmax(0,1fr)] content-start gap-1 p-2")}>
-            {list.map((s) => (
-              <li key={s.id}>
-                <button
-                  type="button"
-                  aria-current={s.id === current.id ? "true" : undefined}
-                  onClick={() => setPick(s.id)}
-                  className={cn(
-                    "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-                    s.id === current.id ? "bg-ac-primary-soft font-semibold text-ac-primary-soft-fg" : "text-ac-fg hover:bg-ac-hover",
-                  )}
-                >
-                  <span className="min-w-0 truncate" title={s.name}>
-                    {s.name}
-                  </span>
-                  {!s.active && <span className="rounded bg-ac-surface-2 px-1.5 text-[11px] text-ac-muted">Inactive</span>}
-                </button>
-              </li>
-            ))}
-          </ul>
+          {/* UX-D-034 (Salary.dc.html L2466 sideLib, .slib): the library's header and count, a wallet
+              tile, the name and a meta line for each, the selected one with a 3px primary bar. */}
+          <nav aria-label="Templates" className={cn(cardClass, "flex min-w-0 flex-col self-start overflow-hidden rounded-xl")}>
+            <div className="flex items-center gap-2.5 border-b border-ac-border px-5 py-4">
+              <div className="min-w-0 flex-1">
+                <h2 className="text-[15px] leading-5 font-semibold text-ac-fg">Templates</h2>
+                <p className="mt-0.5 text-[12.5px] leading-[18px] text-ac-muted">Salary structures</p>
+              </div>
+              <span className="h-5 rounded-[10px] border border-ac-border bg-ac-surface-2 px-2 text-[11px] leading-[18px] font-semibold text-ac-fg-2 tabular-nums">{list.length}</span>
+            </div>
+            <ul aria-label="Structures" className="grid grid-cols-[minmax(0,1fr)] content-start gap-px px-2 pt-1.5 pb-2">
+              {list.map((s) => {
+                const on = s.id === current.id;
+                return (
+                  <li key={s.id}>
+                    <button
+                      type="button"
+                      aria-current={on ? "true" : undefined}
+                      onClick={() => setPick(s.id)}
+                      className={cn(
+                        "relative flex w-full min-w-0 items-center gap-2.5 rounded-lg py-2 pr-1.5 pl-3 text-left text-ac-fg outline-none transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                        on
+                          ? "bg-ac-primary-soft before:absolute before:top-[9px] before:bottom-[9px] before:left-0 before:w-[3px] before:rounded-r-[2px] before:bg-ac-primary"
+                          : "hover:bg-ac-surface-2",
+                      )}
+                    >
+                      <span aria-hidden="true" className="grid size-[26px] shrink-0 place-items-center rounded-[7px] bg-ac-surface-2 text-ac-fg-2">
+                        <Wallet className="size-3.5" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className={cn("block truncate text-[13px]", on ? "font-semibold" : "font-medium")} title={s.name}>
+                          {s.name}
+                        </span>
+                        <span className="mt-px block truncate text-[11.5px] text-ac-muted">
+                          {s.lines.length} {s.lines.length === 1 ? "component" : "components"}
+                        </span>
+                      </span>
+                      {!s.active && <span className="rounded bg-ac-surface-2 px-1.5 text-[11px] text-ac-muted">Inactive</span>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
           <StructureDetail key={current.id} api={api} structure={current} canManage={canManage} onEdit={() => setEditing(current)} />
         </div>
       )}
@@ -268,7 +299,7 @@ function StructureDetail({ api, structure, canManage, onEdit }: { api: ApiClient
           <div className="flex flex-wrap items-end gap-2">
             <TextField label="Annual CTC (₹)" inputMode="decimal" value={ctc} error={error ?? undefined} onChange={(e) => setCtc(e.target.value)} className="w-[240px]" />
             <button type="submit" className={buttonClass} disabled={busy}>
-              <Busy busy={busy} label="Working…">
+              <Busy busy={busy} label="Working out the breakdown">
                 Preview
               </Busy>
             </button>
@@ -463,9 +494,11 @@ function StructureDialog({
               ) : (
                 <TextField label={`Value ${i + 1}`} inputMode="decimal" value={l.value} onChange={(e) => setLine(i, { value: e.target.value })} />
               )}
-              <button type="button" className={buttonClass} aria-label={`Remove line ${i + 1}`} onClick={() => setLines(lines.filter((_, j) => j !== i))}>
-                <Trash2 aria-hidden="true" className="size-4" />
-              </button>
+              <IconTip tip={`Remove line ${i + 1}`}>
+                <button type="button" className={buttonClass} aria-label={`Remove line ${i + 1}`} onClick={() => setLines(lines.filter((_, j) => j !== i))}>
+                  <Trash2 aria-hidden="true" className="size-4" />
+                </button>
+              </IconTip>
             </div>
           ))
         )}
@@ -488,7 +521,6 @@ function People({ api, canManage, list }: { api: ApiClient; canManage: boolean; 
   const [query, setQuery] = useState("");
   const [recording, setRecording] = useState<PayrollEmployee | null>(null);
   const [history, setHistory] = useState<PayrollEmployee | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   if (state.kind === "loading") return <LoadingRows label="Loading employees" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
   const q = query.trim().toLowerCase();
@@ -496,13 +528,10 @@ function People({ api, canManage, list }: { api: ApiClient; canManage: boolean; 
   return (
     <div className="grid gap-3">
       <TextField label="Find an employee" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, code or branch" className="max-w-[360px]" />
-      {notice && (
-        <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
-          {notice}
-        </p>
-      )}
       {shown.length === 0 ? (
-        <EmptyState title="No one matches">Try another name or code.</EmptyState>
+        <section className={cn(cardClass, "overflow-hidden")}>
+          <NoMatch title="No one matches">Try another name or code.</NoMatch>
+        </section>
       ) : (
         <section className={cn(cardClass, "overflow-hidden")}>
           <ScrollRegion label="Employees' salaries table">
@@ -537,9 +566,11 @@ function People({ api, canManage, list }: { api: ApiClient; canManage: boolean; 
                     <td className={tdClass}>{p.salary ? formatDate(p.salary.effectiveFrom) : "—"}</td>
                     <td className={cn(tdClass, "text-right")}>
                       <span className="inline-flex gap-2">
-                        <button type="button" className={buttonClass} aria-label={`Salary history of ${p.name}`} onClick={() => setHistory(p)}>
-                          <History aria-hidden="true" className="size-4" />
-                        </button>
+                        <IconTip tip={`Salary history of ${p.name}`}>
+                          <button type="button" className={buttonClass} aria-label={`Salary history of ${p.name}`} onClick={() => setHistory(p)}>
+                            <History aria-hidden="true" className="size-4" />
+                          </button>
+                        </IconTip>
                         {canManage && p.status !== "exited" && (
                           <button type="button" className={buttonClass} aria-label={`Revise the salary of ${p.name}`} onClick={() => setRecording(p)}>
                             Revise
@@ -561,7 +592,7 @@ function People({ api, canManage, list }: { api: ApiClient; canManage: boolean; 
           structures={list.filter((s) => s.active)}
           onClose={() => setRecording(null)}
           onSaved={(from) => {
-            setNotice(`Salary recorded for ${recording.name} from ${formatDate(from)}.`);
+            toasts.success({ title: "Salary recorded", description: `Salary recorded for ${recording.name} from ${formatDate(from)}.` });
             setRecording(null);
             reload();
           }}
@@ -813,20 +844,20 @@ function CtcReviewPanel({ api }: { api: ApiClient }) {
   const [review, setReview] = useState<CtcReview | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  // UX-F-047: a refusal shows by the button that was pressed (Review, or Revise under the table).
+  const [error, setErrorAt] = useState<{ at: "review" | "confirm"; text: string } | null>(null);
+  const [busy, setBusyAt] = useState<"" | "review" | "confirm">("");
+  const setError = (text: string | null, at: "review" | "confirm" = "confirm") => setErrorAt(text ? { at, text } : null);
 
   async function load() {
-    setBusy(true);
+    setBusyAt("review");
     setError(null);
-    setNotice(null);
     const r = await ctcReview(api, date);
-    setBusy(false);
+    setBusyAt("");
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") {
       setReview(null);
-      return setError(failMessage(r));
+      return setError(failMessage(r), "review");
     }
     setReview(r.data);
     setPicked(new Set(r.data.data.filter((x) => !x.own).map((x) => x.employee.id)));
@@ -835,14 +866,14 @@ function CtcReviewPanel({ api }: { api: ApiClient }) {
   async function confirm() {
     if (!review) return;
     if (reason.trim().length < 3) return setError("Say why the salaries change.");
-    setBusy(true);
+    setBusyAt("confirm");
     setError(null);
     const r = await confirmCtcReview(api, { effectiveFrom: review.effectiveFrom, reason: reason.trim(), employees: [...picked] });
-    setBusy(false);
+    setBusyAt("");
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "conflict" && r.code === "review_changed") return setError("The salaries to revise have changed since the review. Review them again.");
     if (r.kind !== "ok") return setError(failMessage(r));
-    setNotice(`${salariesWord(r.data.revised)} revised from ${formatDate(review.effectiveFrom)}. Anyone left out keeps their gross.`);
+    toasts.success({ title: "Salaries revised", description: `${salariesWord(r.data.revised)} revised from ${formatDate(review.effectiveFrom)}. Anyone left out keeps their gross.` });
     setReview(null);
     setReason("");
   }
@@ -865,18 +896,15 @@ function CtcReviewPanel({ api }: { api: ApiClient }) {
       </p>
       <div className="flex flex-wrap items-end gap-3">
         <TextField label="The change takes effect on" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="max-w-[220px]" />
-        <button type="button" className={buttonClass} onClick={load} disabled={busy || !date}>
-          Review
+        <button type="button" className={buttonClass} onClick={load} disabled={busy !== "" || !date}>
+          <Busy busy={busy === "review"} label="Reviewing the salaries">
+            Review
+          </Busy>
         </button>
       </div>
-      {error && (
+      {error?.at === "review" && (
         <p role="alert" className="text-[13px] text-ac-error">
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
-          {notice}
+          {error.text}
         </p>
       )}
       {review &&
@@ -935,10 +963,17 @@ function CtcReviewPanel({ api }: { api: ApiClient }) {
             </section>
             <div className="flex flex-wrap items-end gap-3">
               <TextField label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="PF wage ceiling raised" className="max-w-[360px]" />
-              <button type="button" className={primaryClass} onClick={confirm} disabled={busy || picked.size === 0}>
-                Revise {salariesWord(picked.size)}
+              <button type="button" className={primaryClass} onClick={confirm} disabled={busy !== "" || picked.size === 0}>
+                <Busy busy={busy === "confirm"} label="Revising the salaries" icon={Check}>
+                  Revise {salariesWord(picked.size)}
+                </Busy>
               </button>
             </div>
+            {error?.at === "confirm" && (
+              <p role="alert" className="text-[13px] text-ac-error">
+                {error.text}
+              </p>
+            )}
           </>
         ))}
     </div>

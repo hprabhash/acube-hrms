@@ -10,7 +10,8 @@ import { ErrorState, LoadingRows, TextField, cardClass } from "@/components/app/
 import { useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { AttendanceResult, LeaveResult, TimesheetResult } from "./reports";
+import { AttendanceResult, LIBRARY, LeaveResult, ReportCardExtras, TimesheetResult } from "./reports";
+import { PeriodControl, ReportLibrary } from "./report-library";
 import {
   periodProblem,
   teamAttendance,
@@ -33,35 +34,40 @@ export function TeamReports({ api, today }: { api: ApiClient; today: string }) {
   const [to, setTo] = useState(today);
   const problem = periodProblem(from, to);
   const range: Range = { from, to };
+  const ids = Object.keys(TEAM_TITLES) as TeamReportId[];
+  // UX-E-421: the company reports' library and report card, with the team's three reports and
+  // the period control in the card's header; no export (D-08).
   return (
-    <div className="grid gap-4">
-      <div
-        role="group"
-        aria-label="Report"
-        className="flex w-fit max-w-full flex-wrap gap-1 rounded-lg border border-ac-border p-0.5"
-      >
-        {(Object.keys(TEAM_TITLES) as TeamReportId[]).map((id) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={tab === id}
-            onClick={() => setTab(id)}
-            className={cn(
-              "rounded-md px-3 py-1.5 text-[13px] font-medium",
-              tab === id ? "bg-ac-primary-soft text-ac-fg" : "text-ac-muted hover:text-ac-fg",
-            )}
-          >
-            {TEAM_TITLES[id]}
-          </button>
-        ))}
-      </div>
-      <section aria-label="Period" className={cn(cardClass, "grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4")}>
+    <div className="flex flex-wrap items-start gap-5">
+      <ReportLibrary
+        items={ids.map((id) => ({ id, name: TEAM_TITLES[id], ...LIBRARY[id] }))}
+        current={tab}
+        onPick={(id) => setTab(id as TeamReportId)}
+        sub="Your direct reports"
+      />
+      <div className="grid min-w-0 flex-[999_1_620px] gap-4">
+      <section aria-label="Period" className={cn(cardClass, "grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4")}>
         <TextField label="From" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
         <TextField label="To" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
         <p className="text-[13px] text-ac-muted sm:col-span-2 self-end">
           The people who report to you now, placed by their position on the period&apos;s last day.
         </p>
       </section>
+      <ReportCardExtras.Provider
+        value={{
+          header: (
+            <PeriodControl
+              from={from}
+              to={to}
+              today={today}
+              onPick={(r) => {
+                setFrom(r.from);
+                setTo(r.to);
+              }}
+            />
+          ),
+        }}
+      >
       {problem ? (
         <p
           role="alert"
@@ -76,6 +82,8 @@ export function TeamReports({ api, today }: { api: ApiClient; today: string }) {
       ) : (
         <TeamTimesheets api={api} range={range} />
       )}
+      </ReportCardExtras.Provider>
+      </div>
     </div>
   );
 }

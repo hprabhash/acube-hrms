@@ -7,9 +7,10 @@
 // changed by all-branch holders of projects.master.manage. The API checks again.
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { CircleAlert, Lock } from "lucide-react";
+import { CircleAlert, Lock, Save } from "lucide-react";
 import { Busy, ErrorState, LoadingRows, TextField, cardClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
@@ -20,6 +21,7 @@ import {
   savePlannerSettings,
   saveProjectSettings,
 } from "./projects-client";
+import { plainSource } from "@/lib/plain-source";
 
 type Draft<K extends string> = Record<K, string>;
 type Check = (v: string) => boolean;
@@ -131,7 +133,6 @@ function SettingsCard({
   const [draft, setDraft] = useState<Record<string, string> | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const label = what.charAt(0).toUpperCase() + what.slice(1);
   const body = (() => {
@@ -142,7 +143,6 @@ function SettingsCard({
     const d = draft ?? Object.fromEntries(fields.map((f) => [f.key, String(s[f.key] ?? "")]));
     const off = !editable || busy;
     async function submit() {
-      setMessage(null);
       setProblem(null);
       const e = errorsOf(fields, d) as Record<string, string>;
       setErrors(e);
@@ -153,7 +153,8 @@ function SettingsCard({
       if (r.kind === "signed_out") return goToSignIn();
       if (r.kind === "ok") {
         setDraft(null);
-        setMessage(`${label} saved.`);
+        // The outcome is a toast (D-68); a refusal stays inline beside the form.
+        toasts.success({ title: `${label} saved` });
         return onSaved();
       }
       if (r.kind === "invalid") setErrors(Object.fromEntries(Object.keys(r.fields).map((k) => [k.replace(/^\//, ""), "Check this value."])));
@@ -166,7 +167,7 @@ function SettingsCard({
     return (
       <>
         <p className="text-[12px] text-ac-muted">
-          {s.isDefault ? "Provisional default" : "Company setting"}. Source: {s.source}.
+          Source: {plainSource(s.source)}.
         </p>
         <form
           noValidate
@@ -190,10 +191,16 @@ function SettingsCard({
               />
             ))}
           </div>
+          {problem && (
+            <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+              <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+              {problem}
+            </p>
+          )}
           {editable && (
             <div className="flex justify-end">
               <button type="submit" className={primaryClass} disabled={busy}>
-                <Busy busy={busy} label="Saving…">
+                <Busy busy={busy} label="Saving…" icon={Save}>
                   {`Save ${what}`}
                 </Busy>
               </button>
@@ -211,17 +218,6 @@ function SettingsCard({
         </h2>
         <p className="text-[12px] text-ac-muted">{intro}</p>
       </div>
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {problem}
-        </p>
-      )}
       {body}
     </section>
   );

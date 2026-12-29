@@ -66,6 +66,9 @@ test("a paid run offers its register, journal and bank advice", async ({ page },
   await expect(main.getByRole("button", { name: "Journal (CSV download)" })).toBeVisible();
   await expect(main.getByRole("button", { name: "Bank advice (CSV download)" })).toBeVisible();
   await expect(main.getByText("Locked", { exact: true })).toBeVisible();
+  // UX-D-023 (D-80 (11)): the reference and the attendance lock in the header's metadata.
+  await expect(main.getByText("PR-2026-10-01")).toBeVisible();
+  await expect(main.getByText("Attendance locked 29 Oct 2026")).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-paid-run.png`, fullPage: true });
 });
@@ -77,9 +80,17 @@ test("payroll reports", async ({ page }, info) => {
   await page.goto("/payroll/reports");
   const main = page.getByRole("main");
   await expect(main.getByRole("rowheader", { name: /Venkataraghavan/ })).toBeVisible({ timeout: 15_000 });
-  await expect(main.getByLabel("Month")).toHaveValue("0190a0a0-0000-7000-8000-000000001703");
+  // UX-D-031: the month is a segment of radios; the latest approved run (the Diwali bonus) is chosen.
+  await expect(main.getByRole("radiogroup", { name: "Month" }).getByRole("radio", { name: /^Diwali bonus/ })).toHaveAttribute("aria-checked", "true");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-reports-register.png`, fullPage: true });
+  // UX-D-032 (D-81 (2)): Schedule email opens with the person's schedule of the report on screen.
+  await main.getByRole("button", { name: "Schedule email" }).click();
+  const schedule = page.getByRole("dialog", { name: "Schedule email: Salary register" });
+  await expect(schedule.getByText("Emailed on the 2nd of each month. Next on 2 Jan 2027.")).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-reports-schedule.png`, fullPage: true });
+  await schedule.getByRole("button", { name: "Cancel" }).click();
 
   for (const [tab, check, shot] of [
     ["Cost by department", main.getByRole("rowheader", { name: "No department" }), "department"],
@@ -105,10 +116,21 @@ test("my payroll and a payslip", async ({ page }, info) => {
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-payroll.png`, fullPage: true });
 
   await main.getByRole("link", { name: "View payslip" }).click();
-  await expect(main.getByRole("heading", { name: "Payslip for November 2026" })).toBeVisible({ timeout: 15_000 });
+  // UX-D-001: the deep link opens the Payslips tab with the month selected in the library.
+  await expect(main.getByRole("heading", { name: "Payslip · November 2026" })).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByRole("navigation", { name: "Payslips" }).getByRole("link", { name: /^November 2026/ })).toHaveAttribute("aria-current", "page");
   await expect(main.getByText("28½ of 30 (1½ loss of pay)")).toBeVisible();
+  // UX-D-006: the footer's three actions, Email to me among them.
+  await expect(main.getByRole("group", { name: "Payslip actions" }).getByRole("button")).toHaveText(["Print", "Email to me", "Download PDF"]);
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-payslip.png`, fullPage: true });
+
+  // UX-D-013: Ask payroll opens the help desk's form preset to the payroll team.
+  await page.route("**/api/v1/me/tickets", (route) => route.fulfill({ json: { kpis: { open: 0, waitingOnMe: 0, resolvedThisYear: 0, averageResolutionHours: null }, data: [] } }));
+  await main.getByRole("link", { name: "Ask payroll" }).click();
+  const form = page.getByRole("dialog", { name: "Raise a ticket" });
+  await expect(form.getByRole("radio", { name: "Payroll" })).toHaveAttribute("aria-checked", "true", { timeout: 15_000 });
+  await expectClean(page);
 });
 
 // Tax declarations (IMP-106): the employee's Declaration tab, its six steps and the regime
@@ -120,6 +142,8 @@ test("my tax declaration", async ({ page }, info) => {
   const main = page.getByRole("main");
   await expect(main.getByRole("radio", { name: /New regime/ })).toContainText("₹26,000", { timeout: 15_000 });
   await expect(main.getByText("Limit reached. Extra amounts won't reduce tax.")).toBeVisible();
+  // UX-D-021: beside the regime, the PF contribution payroll recorded.
+  await expect(main.getByRole("region", { name: "PF contribution" }).getByRole("listitem").and(main.locator("[aria-current]"))).toContainText("Capped at the wage ceiling");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-declaration.png`, fullPage: true });
   for (const [step, check, shot] of [
@@ -200,6 +224,11 @@ test("loans and advances", async ({ page }, info) => {
   await page.goto("/payroll/loans");
   await expect(main.getByRole("table", { name: "Loan requests" })).toBeVisible({ timeout: 15_000 });
   await expect(main.getByRole("table", { name: "Active loans" }).getByText("Settling next run")).toBeVisible();
+  // UX-D-021 (D-78 (4)): voluntary PF requests, decided by the same approvers.
+  const vpf = main.getByRole("region", { name: "Voluntary PF requests" });
+  await expect(vpf).toContainText("0% → 15% of basic");
+  await expect(vpf.getByRole("button", { name: /^Approve voluntary PF for Venkataraghavan/ })).toBeVisible();
+  await expect(vpf).toContainText("Approved from Nov 2026");
   if (info.project.name.startsWith("desktop"))
     await expect(page.getByRole("navigation").getByRole("link", { name: "Loans & advances" })).toBeVisible();
   await expectClean(page);

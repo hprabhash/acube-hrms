@@ -60,7 +60,7 @@ func TestTheLetterCarriesTheLetterhead(t *testing.T) {
 	day := time.Date(2025, 3, 14, 0, 0, 0, 0, time.UTC)
 	body, file := letterOn(letterhead{wording: "Dear {name},\n\nYou leave on {lwd}.", logo: img, signature: img},
 		api.RelievingLetter, "Fictional", legal, who, "Engineer", day, day, day)
-	out := string(body)
+	out := string(plain(body))
 	if file != "Relieving_letter_ATS-000171.pdf" {
 		t.Errorf("file %q", file)
 	}
@@ -77,6 +77,7 @@ func TestTheLetterCarriesTheLetterhead(t *testing.T) {
 	}
 	// Without images or wording: the built-in letter, as before.
 	body, _ = letterPDF(api.RelievingLetter, "Fictional", legal, who, "Engineer", day, day, day)
+	body = plain(body)
 	if out := string(body); !strings.Contains(out, "This is to confirm that you are relieved of your duties as Engineer") || strings.Contains(out, "/Subtype /Image") {
 		t.Error("the plain letter changed")
 	}

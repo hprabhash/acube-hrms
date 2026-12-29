@@ -79,7 +79,7 @@ describe("LetterheadImages", () => {
     expect(screen.getByText("No logo yet. Letters print the company name alone.")).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
     await user.upload(screen.getByLabelText("Upload a logo"), png());
-    expect((await screen.findByRole("status")).textContent).toContain("The logo is saved as version 4. Letters issued from now print it.");
+    expect((await screen.findByRole("status", { name: "Company logo saved" })).textContent).toContain("The logo is saved as version 4. Letters issued from now print it.");
     expect(stored).toHaveBeenCalledTimes(1);
     const put = calls.find((c) => c.method === "PUT" && c.url === "/organization/legal-details/letterhead");
     expect(put?.headers.get("If-Match")).toBe('"3"');
@@ -93,7 +93,7 @@ describe("LetterheadImages", () => {
     const user = userEvent.setup({ applyAccept: false });
     render(<LetterheadImages api={api} details={details()} etag='"3"' editable onSaved={() => {}} />);
     await user.upload(screen.getByLabelText("Upload a signature"), new File([new Uint8Array(10)], "sign.pdf", { type: "application/pdf" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("Upload a PNG or JPG, up to 1 MB.");
+    expect((await screen.findByRole("alert", { name: "Couldn't upload the image" })).textContent).toContain("Upload a PNG or JPG, up to 1 MB.");
     expect(calls).toHaveLength(0);
   });
 
@@ -104,7 +104,7 @@ describe("LetterheadImages", () => {
     const img = (await screen.findByRole("img", { name: "The signatory's signature" })) as HTMLImageElement;
     expect(img.src).toBe("http://web.test/img/s1");
     await user.click(screen.getByRole("button", { name: "Remove the signature" }));
-    expect((await screen.findByRole("status")).textContent).toContain("The signature is removed as version 4.");
+    expect((await screen.findByRole("status", { name: "Signatory's signature removed" })).textContent).toContain("The signature is removed as version 4.");
     const put = calls.find((c) => c.method === "PUT");
     expect(put?.body).toEqual({ logoFileId: null, signatureFileId: null });
   });

@@ -108,7 +108,7 @@ func (h *Handlers) boundOnce(ctx context.Context, mode db.Mode, csrf bool, limit
 		}
 		return refusal{p: httpx.Forbidden()}
 	}
-	touch := false
+	touch, present := false, false
 	err := h.Tenant.Do(ctx, tok, mode, func(ctx context.Context, tx db.Tx, b db.Binding) error {
 		// Z-27f: a former employee's session reaches only the operations FormerAllowed names.
 		if b.Former && !FormerAllowed(httpx.OperationFrom(ctx)) {
@@ -130,14 +130,22 @@ func (h *Handlers) boundOnce(ctx context.Context, mode db.Mode, csrf bool, limit
 		if !d.Allowed {
 			return refusal{p: httpx.RateLimited(), limit: &d}
 		}
-		if touch, err = db.TouchDue(ctx, tx, b); err != nil {
+		if touch, present, err = db.TouchDue(ctx, tx, b); err != nil {
 			return err
 		}
-		if touch && mode == db.Write {
-			if err := db.TouchSession(ctx, tx); err != nil {
-				return err
+		if mode == db.Write {
+			if touch {
+				if err := db.TouchSession(ctx, tx); err != nil {
+					return err
+				}
+				touch = false
 			}
-			touch = false
+			if present {
+				if err := db.NotePresence(ctx, tx); err != nil {
+					return err
+				}
+				present = false
+			}
 		}
 		return fn(ctx, tx, b, tok)
 	})
@@ -147,11 +155,19 @@ func (h *Handlers) boundOnce(ctx context.Context, mode db.Mode, csrf bool, limit
 	if err != nil {
 		return err
 	}
-	if touch {
+	if touch || present {
 		// The read itself rolled back; the activity is committed separately. A failure here
-		// does not fail the read: the session simply idles out sooner.
+		// does not fail the read: the session simply idles out sooner, or shows offline.
 		if err := h.Tenant.Do(ctx, tok, db.Write, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
-			return db.TouchSession(ctx, tx)
+			if touch {
+				if err := db.TouchSession(ctx, tx); err != nil {
+					return err
+				}
+			}
+			if present {
+				return db.NotePresence(ctx, tx)
+			}
+			return nil
 		}); err != nil && !errors.Is(err, db.ErrNoSession) {
 			h.Log.WarnContext(ctx, "session activity not recorded", "request_id", httpx.RequestIDFrom(ctx), "error", err)
 		}

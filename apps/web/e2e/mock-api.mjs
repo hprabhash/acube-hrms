@@ -36,7 +36,22 @@ const POLICY_VERSION = (n, acks) => ({
       ? { kind: "branches", targets: [{ id: "0190a0a0-0000-7000-8000-0000000b0001", name: "Chennai head office" }, { id: "0190a0a0-0000-7000-8000-0000000b0002", name: "Bengaluru" }] }
       : { kind: "everyone", targets: [] },
   file: { id: `0190a0a0-0000-7000-8000-000000000f0${n}`, purpose: "policy_document", originalName: `Employee-handbook-v${n}.pdf`, contentType: "application/pdf", sizeBytes: 182044, status: "ready", rejectionReason: null, createdAt: "2026-12-15T05:30:00Z" },
+  // D-66: a label and title per version, and its chapters; these are PDF-only versions.
+  label: null,
+  title: "Employee handbook",
+  chapterCount: 0,
   acknowledgements: acks,
+});
+// D-66: a PDF-only version's text, as the reader and HR's Read tab ask for it.
+const POLICY_TEXT = (n, status) => ({
+  documentId: "0190a0a0-0000-7000-8000-000000000d01",
+  documentTitle: "Employee handbook",
+  acknowledgementRequired: true,
+  acknowledgedAt: null,
+  version: { ...POLICY_VERSION(n), status },
+  chapters: [],
+  readCount: 0,
+  changedUnread: 0,
 });
 const POLICY_DOC = (id, title, category, versions, acknowledged) => ({
   id,
@@ -92,6 +107,7 @@ const APPRAISAL = (id, employee, stage, over = {}) => ({
   appraiser: APPRAISAL_PERSON("110", "Meena Subramaniam", "Engineering"),
   stage,
   selfReview: null,
+  selfScore: null, // UX-E-409 (D-80 (14))
   selfSubmittedAt: null,
   rating: null,
   signedOffAt: null,
@@ -218,6 +234,7 @@ export const SESSIONS = {
       "employees.directory.view",
       "organization.structure.view",
       "organization.structure.manage",
+      "recruitment.manage",
       "organization.settings.manage",
       "holidays.calendar.manage",
       "holidays.view",
@@ -528,6 +545,7 @@ const DECL_VALUES = {
   previousEmployer: { employed: false, salary: DZ, pf: DZ, pt: DZ, tds: DZ },
 };const PAY_RUN = {
   id: id(1701),
+  reference: "PR-2026-11-01",
   kind: "regular",
   label: null,
   period: "2026-11",
@@ -592,14 +610,17 @@ const branch = (n, code, name, city, state, status = "active") => ({
   stateCode: { "Tamil Nadu": "IN-TN", Karnataka: "IN-KA" }[state] ?? null,
   defaultShiftId: n <= 2 ? id(1501) : null,
   status,
+  // UX-B-026 (D-79): the company's head office.
+  headOffice: n === 1,
   version: `"${n}"`,
-  // Z-51b (IMP-347): the card's head and figures.
+  // Z-51b (IMP-347): the card's head and figures; D-80 (5) the open positions.
   head: n === 1 ? { id: id(1), employeeCode: "ATS-000001", displayName: "Divya Natarajan" } : null,
   summary: {
     activePeople: [0, 128, 42, 64, 0][n] ?? 0,
     holidaysThisYear: status === "active" ? 14 : null,
     geofenceRadiusM: n === 1 ? 150 : null,
     ptRegistered: n <= 2,
+    openPositions: [0, 3, 1, 0, 0][n] ?? 0,
   },
 });
 // Z-35a (D-25): each holiday has a type; festival dates may be tentative.
@@ -822,6 +843,8 @@ const STATE_RULES = [
   { stateCode: "*", name: "State not set", dailyCapMinutes: 480, nightStart: "19:00", nightEnd: "07:00", source: SHIFT_SRC },
 ];
 const ATT_SETTINGS = {
+  // UX-C-032 (D-82): the attendance policy HR linked.
+  policyDocument: { id: "0190a0a0-0000-7000-8000-000000000d02", title: "Leave policy", archived: false, published: true },
   graceMinutes: 15,
   // IMP-156/157: the half-day threshold and the "Absent?" flag (owner decision 2026-12-16 items 2, 3).
   halfDayMinutes: 270,
@@ -1038,6 +1061,8 @@ const tsWeek = (ws) => ({
   updatedAt: `${plusDays(ws, 5)}T04:10:00Z`,
   approver: "Karthik Raman Subramanian Iyer",
   dailyLimitHours: 12,
+  // UX-C-009 (D-78 (3)): the shift's 5 days of 8 hours.
+  targetHours: 40,
   // IMP-161: the week's rules (due the next Monday 12:00 IST), submitted late, not reopened.
   rules: { version: 1, deadlineAt: `${plusDays(ws, 7)}T06:30:00Z`, noteAboveHours: 9, donePercentEnabled: false, reopenEnabled: true },
   late: true,
@@ -1255,6 +1280,11 @@ const assetRequest = (
   resolutionNote: note,
   createdAt: `2026-12-${day}T04:30:00Z`,
   updatedAt: `2026-12-${day}T04:30:00Z`,
+  // D-78 (9), D-80 (12): when it closed, its last SLA day, and a loaner asked for with a repair.
+  closedAt: status === "closed" ? `2026-12-${day}T09:30:00Z` : null,
+  dueOn: kind === "return" ? null : `2026-12-${String(Math.min(31, Number(day) + (kind === "repair" ? 3 : 5))).padStart(2, "0")}`,
+  loanerWanted: kind === "repair",
+  loaner: null,
 });
 const ASSET_REQUESTS = [
   assetRequest(
@@ -1406,6 +1436,14 @@ const FEED_ITEM = (p, read) => ({ id: p.id, title: p.title, body: p.body, audien
 Object.assign(LISTS, {
   "/api/v1/hr/announcements": { kpis: { publishedLast30Days: 3, scheduled: 1, drafts: 1, readRate: 64 }, data: ANN_POSTS },
   "/api/v1/announcements": { unread: 2, data: [FEED_ITEM(ANN_POSTS[0], false), FEED_ITEM(ANN_POSTS[1], true), FEED_ITEM(ANN_POSTS[2], false)] },
+  // UX-B-026 (D-80 (5)): job openings (open ones; the list ignores the query).
+  "/api/v1/job-openings": {
+    data: [
+      { id: id(1801), title: "Senior Engineer", department: { id: id(201), name: "Engineering" }, branch: { id: id(101), name: "Chennai head office" }, designation: null, positions: 2, status: "open", targetDate: "2027-02-01", createdAt: "2026-12-20T05:30:00Z", closedAt: null, version: '"1801"' },
+      { id: id(1802), title: "HR Executive", department: { id: id(203), name: "Human Resources" }, branch: { id: id(101), name: "Chennai head office" }, designation: null, positions: 1, status: "open", targetDate: null, createdAt: "2026-12-18T05:30:00Z", closedAt: null, version: '"1802"' },
+      { id: id(1803), title: "Field Technician", department: { id: id(201), name: "Engineering" }, branch: { id: id(102), name: "Coimbatore" }, designation: null, positions: 1, status: "open", targetDate: "2027-01-15", createdAt: "2026-12-15T05:30:00Z", closedAt: null, version: '"1803"' },
+    ],
+  },
   "/api/v1/branches": {
     data: [
       branch(1, "CHN", "Chennai head office", "Chennai", "Tamil Nadu"),
@@ -2099,6 +2137,11 @@ Object.assign(LISTS, {
         details: {
           fields: ["allocationPercent", "endDate", "billable", "roleOnProject"],
         },
+        result: "success",
+        ip: "203.0.113.10",
+        client: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+        sensitive: null,
+        changes: null,
       },
       {
         id: id(982),
@@ -2109,6 +2152,11 @@ Object.assign(LISTS, {
         entityId: id(902),
         requestId: null,
         details: { count: 3 },
+        result: "success",
+        ip: null,
+        client: null,
+        sensitive: null,
+        changes: null,
       },
       {
         id: id(983),
@@ -2122,10 +2170,68 @@ Object.assign(LISTS, {
         entityId: id(101),
         requestId: "01JEXAMPLE0000000000000012",
         details: {},
+        result: "success",
+        ip: "203.0.113.24",
+        client: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_2)",
+        sensitive: null,
+        changes: null,
+      },
+      // D-80 (4): a read of someone else's Aadhaar, and a settings change with its values (UX-B-042).
+      {
+        id: id(984),
+        occurredAt: "2026-12-06T05:02:11Z",
+        actor: { type: "user", user: { id: id(903), displayName: "Divya Natarajan" } },
+        action: "employee.aadhaar_viewed",
+        entityType: "employee",
+        entityId: id(1),
+        requestId: "01JEXAMPLE0000000000000013",
+        details: {},
+        result: "success",
+        ip: "203.0.113.24",
+        client: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_2)",
+        sensitive: "aadhaar",
+        changes: null,
+      },
+      {
+        id: id(985),
+        occurredAt: "2026-12-05T11:40:00Z",
+        actor: { type: "user", user: { id: id(903), displayName: "Divya Natarajan" } },
+        action: "helpdesk.settings_updated",
+        entityType: "helpdesk_settings",
+        entityId: null,
+        requestId: "01JEXAMPLE0000000000000014",
+        details: {},
+        result: "success",
+        ip: "203.0.113.24",
+        client: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_2)",
+        sensitive: null,
+        changes: [
+          { field: "due_soon_percent", before: 85, after: 80 },
+          { field: "reopen_days", before: 7, after: 5 },
+        ],
+      },
+      {
+        id: id(986),
+        occurredAt: "2026-12-05T09:12:45Z",
+        actor: { type: "unauthenticated", user: null },
+        action: "auth.sign_in_failed",
+        entityType: "user",
+        entityId: null,
+        requestId: "01JEXAMPLE0000000000000015",
+        details: {},
+        result: "failure",
+        ip: "198.51.100.40",
+        client: "Mozilla/5.0 (Linux; Android 14)",
+        sensitive: null,
+        changes: null,
       },
     ],
     page: { limit: 50, nextCursor: null },
+    total: 1284,
+    totalCapped: false,
   },
+  // UX-B-039: today's figures beside the audit log, a request of their own.
+  "/api/v1/audit-events/summary": { date: "2026-12-08", eventsToday: 1412, failedSignInsToday: 3, sensitiveViewsToday: 6 },
   // Z-52c (KL-121): Projects › Settings, the dashboard and planner cards (one record).
   "/api/v1/project-settings": { weeklyHours: 40, leaveDayHours: 8, underUtilisationPercent: 70, overUtilisationPercent: 110, approvalWaitDays: 3, isDefault: true, source: "Provisional default (IMP-131, owner directive 2026-12-13)", version: '"0"' },
   "/api/v1/resource-planner/settings": { targetPercent: 85, overAllocatedAbovePercent: 100, benchBelowPercent: 50, isDefault: true, source: "Provisional default (IMP-140)", version: '"0"' },
@@ -2194,6 +2300,8 @@ Object.assign(LISTS, {
   },
   // Documents (IMP-120): every status, a long file name and a long review note.
   "/api/v1/me/documents": { data: documents(false) },
+  // UX-B-013: a document HR asked for from the directory's bulk bar.
+  "/api/v1/me/document-requests": { data: [{ id: "0190a0a0-0000-7000-8000-00000000d0r1", documentType: "address_proof", note: "Your current address, for the branch move", requestedAt: "2026-12-14T05:00:00Z" }] },
   [`/api/v1/employees/${id(802)}/documents`]: { data: documents(true) },
   [`/api/v1/employees/${id(802)}/pan`]: { status: "operative", masked: "•••••3412K", updatedAt: "2026-10-01T05:00:00Z" },
   [`/api/v1/employees/${id(802)}/pt-exemption`]: { class: null, updatedAt: null },
@@ -2274,6 +2382,29 @@ Object.assign(LISTS, {
     canVerify: false,
     reminderDays: 60,
   },
+  // UX-B-016, UX-B-019 (D-80 (1)-(3)): online, Verified by HR and Profile strength (7 of 10).
+  [`/api/v1/employees/${id(802)}/profile-status`]: {
+    online: true,
+    verified: { at: "2026-12-20T05:30:00Z", by: "Meena Krishnan" },
+    cleared: null,
+    strength: {
+      items: ["personal_email", "mobile", "current_address", "emergency_contact", "bank_account", "pan", "aadhaar_consent", "education", "family", "document"].map((key, i) => ({ key, done: i < 7 })),
+      done: 7,
+      total: 10,
+    },
+    canVerify: false,
+  },
+  "/api/v1/me/profile-status": {
+    online: true,
+    verified: null,
+    cleared: { at: "2026-12-22T05:30:00Z", reason: "bank_account" },
+    strength: {
+      items: ["personal_email", "mobile", "current_address", "emergency_contact", "bank_account", "pan", "aadhaar_consent", "education", "family", "document"].map((key, i) => ({ key, done: i !== 7 && i !== 9 })),
+      done: 8,
+      total: 10,
+    },
+    canVerify: false,
+  },
   [`/api/v1/employees/${id(802)}/skills`]: {
     employeeId: id(802),
     skills: [{ id: id(4114), name: "PostgreSQL", category: "data", proficiency: 3, years: 6, endorsedBy: null, endorsedAt: null, version: 1 }],
@@ -2321,7 +2452,15 @@ Object.assign(LISTS, {
       { employeeId: "01937000-0000-7000-8000-0000000d0107", employeeCode: "ATS-000107", name: "Priya Venkatesh", department: "People", acknowledgedAt: "2026-12-17T05:30:00Z", lastAcknowledgedVersion: 2 },
     ],
     lastRemindedAt: null,
+    draft: null,
   },
+  "/api/v1/policies/0190a0a0-0000-7000-8000-000000000d01/versions": {
+    documentId: "0190a0a0-0000-7000-8000-000000000d01",
+    title: "Employee handbook",
+    data: [{ ...POLICY_VERSION(2), status: "upcoming" }, { ...POLICY_VERSION(1), status: "current" }],
+  },
+  "/api/v1/policies/0190a0a0-0000-7000-8000-000000000d01/versions/0190a0a0-0000-7000-8000-000000000e02": POLICY_TEXT(2, "upcoming"),
+  "/api/v1/policies/0190a0a0-0000-7000-8000-000000000d01/versions/0190a0a0-0000-7000-8000-000000000e01": POLICY_TEXT(1, "current"),
   // Z-38a: Divya, who reports to the signed-in manager, is still waiting on the handbook.
   "/api/v1/hr/policy-audiences": {
     branches: [{ id: "0190a0a0-0000-7000-8000-0000000b0002", name: "Bengaluru" }, { id: "0190a0a0-0000-7000-8000-0000000b0001", name: "Chennai head office" }],
@@ -2355,6 +2494,7 @@ Object.assign(LISTS, {
     data: [
       APPRAISAL("0190a0a0-0000-7000-8000-00000000a7c4", APPRAISAL_PERSON("113", "Venkata Subramanian Ramachandran Iyer", null), "manager_review", {
         selfReview: LONG_SELF_REVIEW,
+        selfScore: 4,
         selfSubmittedAt: "2026-12-17T05:30:00Z",
         canRate: true,
         onProbation: true,
@@ -2439,6 +2579,8 @@ Object.assign(LISTS, {
   "/api/v1/employee-record-settings": {
     certificationReminderDays: 60,
     travelReminderDays: 60,
+    // D-80 (1): the items Profile strength counts (all ten by default).
+    profileStrengthItems: ["personal_email", "mobile", "current_address", "emergency_contact", "bank_account", "pan", "aadhaar_consent", "education", "family", "document"],
     source: 'Design 2026-12-12 (Profile, "Expiry reminders are sent 60 days ahead"); provisional default (IMP-342)',
     effectiveFrom: null,
     version: '"1"',
@@ -2512,7 +2654,7 @@ Object.assign(LISTS, {
     page: { limit: 25, nextCursor: null },
   },
   "/api/v1/leave-types": { data: LEAVE_TYPES },
-  "/api/v1/leave/settings": { weeklyOffDays: [6, 7], version: '"1"' },
+  "/api/v1/leave/settings": { weeklyOffDays: [6, 7], crowdWarnPercent: 25, longLeaveDays: 30, version: '"1"' },
   // IMP-154/155: the leave policy (provisional defaults, one value below the law's minimum), the
   // closed years and the signed-in person's work from home against a cap, worst-case reasons.
   // Z-92c (D-43): leave encashment on request, in December.
@@ -2566,6 +2708,16 @@ Object.assign(LISTS, {
       { employeeId: id(802), name: "Karthik Raman", relation: "manager", kind: "leave", status: "approved", startDate: "2026-12-22", endDate: "2026-12-23" },
       { employeeId: id(803), name: "Meenakshi Sundaram Ramachandran Venkataraghavan", relation: "peer", kind: "wfh", status: "approved", startDate: "2026-12-24", endDate: "2026-12-24" },
       { employeeId: id(1), name: "Divya Natarajan", relation: "self", kind: "leave", status: "pending", startDate: "2026-12-26", endDate: "2026-12-26" },
+    ],
+  },
+  // UX-A-034 (D-82): on duty on My attendance, a worst-case long place and a part day.
+  "/api/v1/me/on-duty": {
+    data: [
+      { id: id(1741), startDate: "2026-12-29", endDate: "2026-12-31", fromTime: null, toTime: null, days: 3,
+        place: "Northwind Traders regional distribution centre, SIPCOT Industrial Park, Sriperumbudur", reason: "Go-live support for the warehouse system",
+        status: "pending", approvalRequestId: id(1751), decisionComment: null, createdAt: "2026-12-26T04:00:00Z" },
+      { id: id(1742), startDate: "2026-12-18", endDate: "2026-12-18", fromTime: "14:00", toTime: "17:30", days: null, place: "SBI, Anna Salai",
+        reason: "Bank guarantee", status: "approved", approvalRequestId: id(1752), decisionComment: null, createdAt: "2026-12-16T04:00:00Z" },
     ],
   },
   "/api/v1/me/work-from-home": {
@@ -2661,16 +2813,20 @@ Object.assign(LISTS, {
   "/api/v1/reports/headcount": {
     on: "2026-12-12",
     total: 13,
+    // UX-A-033 (D-78 (8)): one engineer is on long leave.
+    active: 12,
     rows: [
       {
         branch: { id: id(2), name: "Chennai head office" },
         department: { id: id(101), name: "Engineering" },
         total: 6,
+        active: 5,
       },
       {
         branch: { id: id(2), name: "Chennai head office" },
         department: { id: id(102), name: "Human Resources" },
         total: 2,
+        active: 2,
       },
       {
         branch: {
@@ -2679,8 +2835,9 @@ Object.assign(LISTS, {
         },
         department: { id: id(103), name: "Quality Assurance" },
         total: 4,
+        active: 4,
       },
-      { branch: { id: id(4), name: "Pune" }, department: null, total: 1 },
+      { branch: { id: id(4), name: "Pune" }, department: null, total: 1, active: 1 },
     ],
   },
   "/api/v1/reports/movement": {
@@ -2722,6 +2879,8 @@ Object.assign(LISTS, {
   "/api/v1/reports/leave": {
     from: "2026-01-01",
     to: "2026-12-12",
+    // UX-A-035 (D-78 (2)): one branch reaches the thin-cover share this month.
+    crowding: { thresholdPercent: 25, branches: [{ branch: { id: id(4), name: "Pune" }, date: "2026-12-10", onLeave: 1, headcount: 1 }] },
     rows: [
       {
         leaveType: {
@@ -2745,7 +2904,7 @@ Object.assign(LISTS, {
     ],
   },
   // Z-92d (D-46): today's late arrivals and outside-office check-ins, counts only.
-  "/api/v1/attendance/today": { date: "2026-12-12", checkedIn: 41, late: 3, outsideOffice: 2 },
+  "/api/v1/attendance/today": { date: "2026-12-12", checkedIn: 41, late: 3, outsideOffice: 2, earlyDepartures: 4 },
   "/api/v1/reports/attendance": {
     from: "2026-01-01",
     to: "2026-12-12",
@@ -2879,13 +3038,18 @@ Object.assign(LISTS, {
       },
     ],
   },
+  // UX-D-032 (D-81 (2)): the payroll person's report email schedules.
+  "/api/v1/payroll/report-schedules": {
+    data: [{ report: "register", frequency: "monthly", weekday: null, monthDay: 2, nextRunOn: "2027-01-02", lastSentOn: "2026-12-02" }],
+    emailReady: true,
+  },
   // Payroll (IMP-081): a computed run with problems, a long name and every flag.
   "/api/v1/payroll/runs": {
     data: [
       PAY_RUN,
-      { ...PAY_RUN, id: id(1703), kind: "off_cycle", label: "Diwali bonus", payDate: "2026-11-20", status: "disbursed", youComputed: false,
+      { ...PAY_RUN, id: id(1703), reference: "PR-2026-11-02", kind: "off_cycle", label: "Diwali bonus", payDate: "2026-11-20", status: "disbursed", youComputed: false,
         totals: { ...PAY_RUN.totals, employees: 12, gross: "240000.00", net: "221400.00" } },
-      { ...PAY_RUN, id: id(1702), period: "2026-10", payDate: "2026-10-31", status: "disbursed", youComputed: false },
+      { ...PAY_RUN, id: id(1702), reference: "PR-2026-10-01", period: "2026-10", payDate: "2026-10-31", status: "disbursed", youComputed: false },
     ],
   },
   [`/api/v1/payroll/runs/${id(1701)}`]: {
@@ -2977,10 +3141,13 @@ Object.assign(LISTS, {
   [`/api/v1/payroll/runs/${id(1702)}`]: {
     ...PAY_RUN,
     id: id(1702),
+    reference: "PR-2026-10-01",
     period: "2026-10",
     payDate: "2026-10-31",
     status: "disbursed",
     youComputed: false,
+    // UX-D-023 (D-80 (11)): the approval locked October's attendance.
+    attendanceLock: { lockedAt: "2026-10-29T10:00:00Z", unlock: null },
     approvedAt: "2026-10-29T10:00:00Z",
     approvedBy: "Charan Checker",
     disbursedAt: "2026-10-31T06:00:00Z",
@@ -3301,6 +3468,61 @@ Object.assign(LISTS, {
     suggested: { effectiveFrom: "2026-04-01", source: "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)", missing: 4 },
     data: CLAIM_TYPES,
   },
+  // UX-D-014 (D-81 (4)): the employee's issued Form 16 for 2025-26 (both parts), and payroll's list
+  // of the year (the mock ignores the taxYear query).
+  // UX-D-021 (D-78 (4)): voluntary PF, off; and payroll's one request waiting.
+  "/api/v1/me/vpf": {
+    percent: 0, since: null, taxYear: 2026, changedThisYear: false, pending: null, wagesMonthly: "50000.00", pfMember: true, pfOption: "none", history: [],
+  },
+  "/api/v1/payroll/vpf": {
+    data: [
+      {
+        employee: { id: id(1964), code: "ATS-000031", name: "Venkataraghavan Subramaniam Iyer-Rajagopalachari" },
+        election: { id: id(1965), percent: 15, status: "pending", requestedAt: "2026-12-20T05:30:00Z", decidedAt: null, decisionReason: null, startPeriod: null },
+        current: 0,
+      },
+      {
+        employee: { id: id(1966), code: "ATS-000012", name: "Meera Krishnan" },
+        election: { id: id(1967), percent: 10, status: "approved", requestedAt: "2026-11-02T05:30:00Z", decidedAt: "2026-11-03T05:30:00Z", decisionReason: null, startPeriod: "2026-11" },
+        current: 10,
+      },
+    ],
+  },
+  "/api/v1/me/tax-certificates": {
+    data: ["A", "B"].map((part, i) => ({
+      id: id(1790 + i), taxYear: 2025, form: "form16", part, issuedAt: "2026-06-10T05:31:00Z",
+      file: { id: id(1792 + i), purpose: "tax_certificate", originalName: `ABCDE1234F_Part${part}_2025-26.pdf`, contentType: "application/pdf", sizeBytes: 88211, status: "ready", createdAt: "2026-06-10T05:30:00Z" },
+    })),
+  },
+  "/api/v1/payroll/tax-certificates": {
+    taxYear: 2025,
+    form: "form16",
+    parts: ["A", "B"],
+    data: [
+      { employee: { id: id(5), code: "ATS-000001", name: "Asha Rao" }, certificates: [
+        { id: id(1790), taxYear: 2025, form: "form16", part: "A", issuedAt: "2026-06-10T05:31:00Z",
+          file: { id: id(1792), purpose: "tax_certificate", originalName: "ABCDE1234F_PartA_2025-26.pdf", contentType: "application/pdf", sizeBytes: 88211, status: "ready", createdAt: "2026-06-10T05:30:00Z" } },
+      ] },
+      { employee: { id: id(6), code: "ATS-000002", name: "Bala Iyer" }, certificates: [] },
+    ],
+  },
+  // UX-D-014: the employee's salary revisions (the Salary tab and the overview's annual CTC).
+  "/api/v1/me/salary": {
+    data: [
+      { id: id(1795), effectiveFrom: "2026-04-01", annualCtc: "1260000.00", monthlyCtc: "105000.00", ctcBasis: "ctc", monthlyGross: "98333.00",
+        employerPf: "1800.00", employerEsi: "0.00", gratuity: "4867.00", rounding: "0.00", structure: { id: id(1796), name: "Standard monthly" },
+        reason: "Annual increment", createdAt: "2026-03-20T09:00:00Z",
+        lines: [
+          { componentId: id(1797), code: "BASIC", name: "Basic", monthly: "49167.00" },
+          { componentId: id(1798), code: "HRA", name: "House rent allowance", monthly: "24583.00" },
+          { componentId: id(1799), code: "SPECIAL", name: "Special allowance", monthly: "24583.00" },
+        ] },
+      { id: id(1794), effectiveFrom: "2025-04-01", annualCtc: "1080000.00", monthlyCtc: "90000.00", ctcBasis: "ctc", monthlyGross: "84300.00",
+        employerPf: "1800.00", employerEsi: "0.00", gratuity: "3900.00", rounding: "0.00", structure: { id: id(1796), name: "Standard monthly" },
+        reason: "Joining", createdAt: "2025-03-20T09:00:00Z",
+        lines: [{ componentId: id(1797), code: "BASIC", name: "Basic", monthly: "42150.00" }, { componentId: id(1799), code: "SPECIAL", name: "Special allowance", monthly: "42150.00" }] },
+    ],
+  },
   "/api/v1/me/payslips": {
     data: ["2026-11", "2026-10", "2026-09", "2026-08", "2026-07", "2026-06", "2026-05", "2026-04"].map((period, i) => ({
       lineId: id(1740 + i),
@@ -3324,14 +3546,22 @@ Object.assign(LISTS, {
     employee: { id: "01937000-0000-7000-8000-0000000d0102", code: "ATS-000102", name: "Divya Natarajan" },
     pan: "•••••3412K",
     branch: "Chennai Head Office and Delivery Centre",
+    // UX-D-003, UX-D-005: the position in the month, joining, the masked UAN and account, the words.
+    designation: "Senior Software Engineer",
+    department: "Platform Engineering",
+    joiningDate: "2021-07-12",
+    uan: "•••• •••• 7781",
+    bankAccount: "••••4417",
     periodDays: 30,
     paidDays: 28.5,
     lopDays: 1.5,
     gross: "98333.00",
     deductions: "8200.00",
     net: "90133.00",
+    netInWords: "Rupees Ninety thousand one hundred thirty-three only",
     tds: "6000.00",
     held: false,
+    yearToDate: { gross: "811664.00", deductions: "65600.00", tds: "48000.00" },
     taxable: "98333.00",
     projectedTaxable: "1180000.00", loanPerquisite: "0.00",
     items: [
@@ -3409,11 +3639,14 @@ Object.assign(LISTS, {
   "/api/v1/me/asset-requests": {
     data: ASSET_REQUESTS.filter((r) => r.employee === AS_HOLDER),
     page: { limit: 25, nextCursor: null },
+    sla: { repairDays: 3, replacementDays: 5 },
   },
   "/api/v1/assets": { data: ASSETS, page: { limit: 25, nextCursor: null } },
   [`/api/v1/assets/${id(1601)}`]: {
     ...ASSETS[0],
     custody: AS_CUSTODY,
+    // UX-E-110 (D-78 (5)): the holder's open exit, with a recovery in force for this device.
+    holderExit: { id: "01937000-0000-7000-8000-0000000f1201", recovery: true },
     // Z-37c (D-27 (7)): the maintenance log, one long entry.
     maintenance: [
       { id: id(1631), performedOn: "2026-11-02", kind: "repair", description: "Keyboard replaced after a spill; the palm rest and trackpad cable were reseated and the battery health checked at 91 per cent", vendor: "Lenovo authorised service centre, Guindy", cost: "2450.00" },
@@ -3431,7 +3664,32 @@ Object.assign(LISTS, {
   "/api/v1/asset-requests": {
     data: ASSET_REQUESTS,
     page: { limit: 25, nextCursor: null },
+    // UX-E-119, 121: the counts beside the list, by stage and by kind. This mock lists every
+    // request whatever the stage asked, so the kinds are counted over all of them.
+    statusCounts: Object.fromEntries(["submitted", "approved", "rejected", "with_vendor", "ready", "closed", "cancelled"].map((s) => [s, ASSET_REQUESTS.filter((r) => r.status === s).length])),
+    kindCounts: Object.fromEntries(["new_item", "repair", "replacement", "return"].map((k) => [k, ASSET_REQUESTS.filter((r) => r.kind === k).length])),
+    sla: { repairDays: 3, replacementDays: 5 },
   },
+  // UX-E-100, 101, 105, 107: the inventory's figures, counted from the devices above; the two
+  // licences are those of /api/v1/licences below.
+  "/api/v1/asset-summary": (() => {
+    const today = new Date().toISOString().slice(0, 10);
+    const soon = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10);
+    const live = ASSETS.filter((a) => a.status !== "retired" && a.warrantyEnd);
+    return {
+      total: ASSETS.length,
+      byStatus: Object.fromEntries(["in_stock", "assigned", "in_repair", "retired"].map((s) => [s, ASSETS.filter((a) => a.status === s).length])),
+      // UX-E-109 (D-79): by category, and in stock by category.
+      byCategory: Object.fromEntries(["laptop", "desktop", "monitor", "phone", "tablet", "accessory", "other"].map((c) => [c, ASSETS.filter((a) => a.category === c).length])),
+      inStockByCategory: Object.fromEntries(
+        ["laptop", "desktop", "monitor", "phone", "tablet", "accessory", "other"].map((c) => [c, ASSETS.filter((a) => a.category === c && a.status === "in_stock").length]),
+      ),
+      withinDays: 90,
+      warrantyEndingSoon: live.filter((a) => a.warrantyEnd >= today && a.warrantyEnd <= soon).length,
+      warrantyEnded: live.filter((a) => a.warrantyEnd < today).length,
+      licences: 2,
+    };
+  })(),
   // IMP-169: Assets › Accessories (e2e/accessories.spec.ts): counted stock, one low and one out,
   // a long name for the layout, who holds the mouse (one return lost with a note), the owner's
   // categories (Charger hidden) and what the employee holds.
@@ -3486,6 +3744,8 @@ Object.assign(LISTS, {
   "/api/v1/accessory-settings": {
     lowStockLevel: 2,
     licenceWarningDays: 30,
+    repairSlaDays: 3,
+    replacementSlaDays: 5,
     categories: [
       { id: ACC_MOUSE, name: "Mouse", active: true, items: 1 },
       { id: ACC_HEADSET, name: "Headset", active: true, items: 1 },
@@ -3497,6 +3757,19 @@ Object.assign(LISTS, {
   "/api/v1/me/timesheets": {
     data: TS_WEEKS.slice(0, 3),
     page: { limit: 6, nextCursor: null },
+  },
+  // UX-C-019: the review's last 6 weeks and median turnaround (fictional).
+  "/api/v1/timesheets/review-summary": {
+    weeks: [
+      { weekStart: "2026-10-26", approvedHours: 212 },
+      { weekStart: "2026-11-02", approvedHours: 230 },
+      { weekStart: "2026-11-09", approvedHours: 224 },
+      { weekStart: "2026-11-16", approvedHours: 238 },
+      { weekStart: "2026-11-23", approvedHours: 226 },
+      { weekStart: "2026-11-30", approvedHours: 231 },
+    ],
+    approvedWeeks: 31,
+    medianTurnaroundHours: 28.8,
   },
   "/api/v1/timesheets": {
     data: TS_WEEKS,
@@ -3535,7 +3808,7 @@ Object.assign(LISTS, {
   },
   // Z-20 (D-10): Payroll › Settings › Statutory rules (e2e/statutory-rules.spec.ts): the owner-approved
   // defaults as migration 00122 seeds them, none confirmed yet; the payroll settings holder may add versions.
-  "/api/v1/payroll/statutory-rules": {"data":[{"family":"bonus","locked":false,"versions":[{"effectiveFrom":"2025-11-21","rule":{"maxPercent":"20.00","minPercent":"8.33","calculationFloor":"7000.00","eligibleWageLimit":"21000.00"},"source":{"ref":"Code on Wages ss.26, 31; S.O. 4710(E) and 4711(E), 25 Aug 2026 (central sphere; secondary)","tag":"S","alternative":null},"origin":"default","ruleSha":"40c5fac4139555d75f3b63bbec2310ee06aec5fe3380513ec5be1abf16579644","confirmation":null}]},{"family":"esi","locked":false,"versions":[{"effectiveFrom":"2025-11-21","rule":{"ceiling":"21000.00","disabledCeiling":"25000.00","employeePercent":"0.75","employerPercent":"3.25","lowDailyWage":"176.00"},"source":{"ref":"ESI rates from 1 Jul 2019; ceiling 21,000 (25,000 for persons with disability), re-notified under the Code (S.O. 6339(E), read on an unofficial host); contributions on actual wages, each share rounded up to the rupee (SS (Central) Rules 2026 r.19(1)); covered to the contribution period's end after a rise above the ceiling (S.O. 2351(E), 8 May 2026); no employee share at an average daily wage up to 176 (S.O. 6338(E) citing the 1950 Rules r.52, G.S.R. 638(E) of 2019; Z-21)","tag":"C","alternative":"the rule S.O. 6338(E) cites for the low daily wage was not readable in its text; rule 52 and 176 come from secondary sources"},"origin":"default","ruleSha":"a61d0b852b9ec1e63ed8e5466023542fab336bf075489e38cd643617f7e8e333","confirmation":null}]},{"family":"gratuity","locked":false,"versions":[{"effectiveFrom":"2025-11-21","rule":{"ceiling":"2000000.00","divisor":26,"minYears":5,"taxFreeCap":"2000000.00","daysPerYear":15,"fixedTermMinYears":1},"source":{"ref":"Code on Social Security 2020 s.53(1)-(3), in force 21 Nov 2025 (S.O. 5319(E)); fixed-term one year: Social Security (Central) Rules 2026 r.33(1)(a), G.S.R. 344(E); ceiling 20 lakh: S.O. 1420(E) of 29 Mar 2018 carried over by s.164(2)(a), gazette original not read; tax-free 20 lakh (old s.10(10)(iii))","tag":"S","alternative":null},"origin":"default","ruleSha":"d164264b403cd9a4078d823cc70213dfea299e4a4170e44d1d4350a948860e69","confirmation":null}]},{"family":"lwf:KA","locked":false,"versions":[{"effectiveFrom":"2025-01-10","rule":{"months":[12],"employee":"50.00","employer":"100.00"},"source":{"ref":"Karnataka LWF (Amendment) Act 2024, Gazette 10 Jan 2025 (secondary)","tag":"S","alternative":null},"origin":"default","ruleSha":"925e85ae580b7952748d3c951920f320c9e01ce8a803bf9945446604baf28eb6","confirmation":null}]},{"family":"lwf:MH","locked":false,"versions":[{"effectiveFrom":"2025-01-01","rule":{"months":[6,12],"employee":"25.00","employer":"75.00"},"source":{"ref":"Maharashtra LWF, half-yearly (secondary)","tag":"S","alternative":null},"origin":"default","ruleSha":"a80a8553da29273441dacb13859583b901e7bbc28d5e99b54962f3d3fdcb2c64","confirmation":null}]},{"family":"lwf:TN","locked":false,"versions":[{"effectiveFrom":"2022-12-02","rule":{"months":[12],"employee":"20.00","employer":"40.00"},"source":{"ref":"TN LWF (Amendment) Act 2021, G.O.(Ms) No. 161 (secondary)","tag":"C","alternative":"labour.tn.gov.in shows employee 10, employer 20 (G.O. Ms. No. 16, 2015)"},"origin":"default","ruleSha":"1b2e7231fe0baaf8a3f487fcab6736731a5e880395973ddb20f99f0b3a13f1c4","confirmation":null}]},{"family":"lwf:TS","locked":false,"versions":[{"effectiveFrom":"2025-01-01","rule":{"months":[12],"employee":"2.00","employer":"5.00"},"source":{"ref":"Telangana LWF (secondary)","tag":"S","alternative":null},"origin":"default","ruleSha":"cc12ed8e99690ee9ed4243e90ffd06be554161ac0a697988f316b522865384d5","confirmation":null}]},{"family":"no_pan","locked":false,"versions":[{"effectiveFrom":"2026-04-01","rule":{"percent":"20.00"},"source":{"ref":"Income-tax Act 2025 s.397(2)(b)(i), read: the highest of the rate in the provision, the rates in force and 20%; Rule 162(3)(c), read: the same while a PAN is inoperative. Nil below the taxable limit and no cess at 20% come only from CBDT Circular 08/2013 para 4.8.1 under the 1961 Act, not re-issued under the 2025 Act (none found)","tag":"C","alternative":"s.397(2) has no salary carve-out: without a current circular, 20% could apply below the taxable limit"},"origin":"default","ruleSha":"748424a996489742b0e4d51bb8994f58e08195dd5f136c566b2d907fd68ecd39","confirmation":null}]},{"family":"pf","locked":false,"versions":[{"effectiveFrom":"2025-11-21","rule":{"ceiling":"15000.00","epsPercent":"8.33","edliPercent":"0.50","adminMinimum":"500.00","adminPercent":"0.50","govtEpsCeiling":"15000.00","employeePercent":"12.00","employerPercent":"12.00","higherPensionExtraPercent":"1.16","deferredPensionAge":60},"source":{"ref":"Code on Social Security, 2020 in force (PIB factsheet 22 Nov 2025); ceiling 15,000 and rates unchanged (secondary); an EPS-1995 higher-pension member's employer EPS 9.49% above 15,000 and deferral to 60 (EPS 1995, not read; Z-21c)","tag":"S","alternative":null},"origin":"default","ruleSha":"fec705dfa929843f0c94d5129bc9267c07d753db0c353f26a53f7756b493cdc5","confirmation":null},{"effectiveFrom":"2026-09-17","rule":{"ceiling":"25000.00","epsPercent":"8.33","edliPercent":"0.50","adminMinimum":"500.00","adminPercent":"0.50","govtEpsCeiling":"15000.00","employeePercent":"12.00","employerPercent":"12.00","higherPensionExtraPercent":"1.16","deferredPensionAge":60},"source":{"ref":"S.O. 5109(E), Gazette 17 Sep 2026 (read official 2026-12-16): wage ceiling 25,000 for EPF, EPS and EDLI; September 2026 split by calendar days (EPFO FAQ Q7); EPS 8.33% rounded to the rupee (EPS 2026 para 4(3)); Central Government 1.16% on 15,000 (G.S.R. 890(E)); an EPS-1995 higher-pension member's employer EPS 9.49% on wages above 15,000 (EPS 2026 para 4(2) second proviso, G.S.R. 527(E), read); a member who defers the pension contributes to 60 (para 12(9)); EPF on higher wages by joint option (EPF Scheme 2026 para 9(4), G.S.R. 525(E), read); provisional, CA to confirm","tag":"C","alternative":"EPS 2026 para 4(2)'s 9.49% may be read as on the whole wage of a higher-pension member, not 8.33% up to 15,000 and 9.49% above it"},"origin":"default","ruleSha":"fa9825cf3088e2750340c12f99dec3b84071fa254089e9367f104a75077565f4","confirmation":null}]},{"family":"pt:GJ","locked":false,"versions":[{"effectiveFrom":"2022-04-01","rule":{"bands":[{"tax":"200.00","above":"12000.00"}],"exempt":[],"exemptAge":0,"halfYearly":false},"source":{"ref":"Gujarat Commercial Tax rate schedule (commercialtax.gujarat.gov.in, read 2026-12-14)","tag":"P","alternative":null},"origin":"default","ruleSha":"c344ef8509a13e3d0dc7f87091476ebdc9729661a6f3d46f62fd8ce7d9eb7742","confirmation":null}]},{"family":"pt:KA","locked":false,"versions":[{"effectiveFrom":"2025-04-01","rule":{"bands":[{"tax":"200.00","above":"24999.99","february":"300.00"}],"exempt":[],"exemptAge":65,"halfYearly":false},"source":{"ref":"Karnataka Act No. 33 of 2025","tag":"C","alternative":"threshold given as below 25,000 or up to 24,999; equal for whole rupees"},"origin":"default","ruleSha":"5dc308428582404404c4a6dca56f4cf82ca0cbeb5a5a0227dce6404d9f3bbfdf","confirmation":null}]},{"family":"pt:MH","locked":false,"versions":[{"effectiveFrom":"2023-04-01","rule":{"bands":[{"tax":"175.00","above":"7500.00"},{"tax":"200.00","above":"10000.00","february":"300.00"}],"women":[{"tax":"200.00","above":"25000.00","february":"300.00"}],"exempt":["armed_forces","disability","disability_guardian"],"exemptAge":65,"halfYearly":false},"source":{"ref":"MahaGST rate schedule, Profession Tax Act 1975","tag":"P","alternative":null},"origin":"default","ruleSha":"752da5e4be67d318a0d9a9eb251d03c1ad88dc05a64ffc9e329eb6779aceac6a","confirmation":null}]},{"family":"pt:TN-CHENNAI","locked":false,"versions":[{"effectiveFrom":"2024-10-01","rule":{"bands":[{"tax":"180.00","above":"21000.00"},{"tax":"425.00","above":"30000.00"},{"tax":"930.00","above":"45000.00"},{"tax":"1025.00","above":"60000.00"},{"tax":"1250.00","above":"75000.00"}],"exempt":[],"exemptAge":0,"halfYearly":true},"source":{"ref":"Greater Chennai Corporation revenue department page, half-year II/2024-25 table (chennaicorporation.gov.in, read 2026-12-14)","tag":"P","alternative":null},"origin":"default","ruleSha":"32b63ebdc5a16cc4ed80ca6190f782d17c7212055caeea83b2385e5d16175e5c","confirmation":null}]},{"family":"pt:TS","locked":false,"versions":[{"effectiveFrom":"2025-04-01","rule":{"bands":[{"tax":"150.00","above":"15000.00"},{"tax":"200.00","above":"20000.00"}],"exempt":["disability"],"exemptAge":0,"halfYearly":false},"source":{"ref":"Telangana Tax on Professions Act, First Schedule (tgct.gov.in, read 2026-12-14; no date of effect shown)","tag":"P","alternative":null},"origin":"default","ruleSha":"cd2503af6dd8e633fb597c1a61a8f0f46c5e5a66f2993b5f3864e66a3133cfdb","confirmation":null}]},{"family":"pt:WB","locked":false,"versions":[{"effectiveFrom":"2026-10-01","rule":{"bands":[{"tax":"100.00","above":"20000.00"},{"tax":"140.00","above":"30000.00"},{"tax":"170.00","above":"50000.00"},{"tax":"208.00","above":"100000.00"}],"exempt":[],"exemptAge":0,"halfYearly":false},"source":{"ref":"WB Finance Act 2026 s.3(2A) (Gazette, read); Schedule Part A Sl. 1 read on wbxpress, notification 1407-F.T. of 18 Aug 2026","tag":"C","alternative":"the notification is also cited as 1607-F.T. of 16 Sep 2026; the Schedule was not read on an official host"},"origin":"default","ruleSha":"ae25058929fed81d31ab3286542344ec867c2f938b03acd61d306cacbd20b1a3","confirmation":null}]},{"family":"tax","locked":false,"versions":[{"effectiveFrom":"2026-04-01","rule":{"new":{"slabs":[{"above":"0.00","percent":"0.00"},{"above":"400000.00","percent":"5.00"},{"above":"800000.00","percent":"10.00"},{"above":"1200000.00","percent":"15.00"},{"above":"1600000.00","percent":"20.00"},{"above":"2000000.00","percent":"25.00"},{"above":"2400000.00","percent":"30.00"}],"rebateMax":"60000.00","rebateLimit":"1200000.00","rebateMarginal":true,"allowsDeductions":false,"standardDeduction":"75000.00","surchargeCapPercent":"25.00","allowsProfessionalTax":false},"old":{"slabs":[{"above":"0.00","percent":"0.00"},{"above":"250000.00","percent":"5.00"},{"above":"500000.00","percent":"20.00"},{"above":"1000000.00","percent":"30.00"}],"rebateMax":"12500.00","rebateLimit":"500000.00","seniorSlabs":[{"above":"0.00","percent":"0.00"},{"above":"300000.00","percent":"5.00"},{"above":"500000.00","percent":"20.00"},{"above":"1000000.00","percent":"30.00"}],"rebateMarginal":false,"allowsDeductions":true,"superSeniorSlabs":[{"above":"0.00","percent":"0.00"},{"above":"500000.00","percent":"20.00"},{"above":"1000000.00","percent":"30.00"}],"standardDeduction":"50000.00","surchargeCapPercent":"0.00","allowsProfessionalTax":true},"cap80c":"150000.00","surcharge":[{"above":"5000000.00","percent":"10.00"},{"above":"10000000.00","percent":"15.00"},{"above":"20000000.00","percent":"25.00"},{"above":"50000000.00","percent":"37.00"}],"cap80dSelf":"25000.00","capHomeLoan":"200000.00","cessPercent":"4.00","cap80dSenior":"50000.00","cap80dd":"75000.00","cap80ddSevere":"125000.00","cap80ddb":"40000.00","cap80ddbSenior":"100000.00","cap80gPercent":"10.00","capNps":"50000.00","capSavingsInterest":"10000.00","capSeniorInterest":"50000.00","landlordPanAbove":"100000.00"},"source":{"ref":"Income-tax Act 2025 (s.392 TDS, s.202 new regime); Finance Bill 2026 First Schedule (cess, surcharge, old slabs); new-regime slabs, standard deduction and rebate (secondary); old-regime deductions ss.124(3), 126-129, 133, 153 read on incometaxindia.gov.in 2026-12-20 (Z-21; the site's text may predate Finance Act 2026)","tag":"S","alternative":null},"origin":"default","ruleSha":"df975bba23228894543a5898fcfbb14a8fc610382ba7dacf7d75551611c25219","confirmation":null}]}],"formats":[{"key":"epfo_ecr_2_0","name":"EPFO ECR 2.0, regular return, member lines","source":"EPFO, Introduction: Electronic Challan cum Return Version II (epfindia.gov.in)","tag":"C","provisional":true,"confirmation":null,"unverified":["the #~# separator and no header line (official file-structure PDF not reachable)","how a member with no EPF wages in the month is shown"]},{"key":"esic_mc_upload_v1","name":"ESIC monthly contribution upload: the template's six columns","source":"The six columns of the ESIC monthly contribution template as given by secondary sources","tag":"S","provisional":true,"confirmation":null,"unverified":["the template itself and its guidance sheet (no official copy read)","the portal takes an Excel (.xls) file: copy the rows into its template"]},{"key":"esic_monthly_v1","name":"ESI contribution register (not an upload file)","source":"This product's register for checking: the upload's columns with the employee code and each contribution added","tag":"S","provisional":true,"confirmation":null,"unverified":["the contributions are the run's, rounded up to the rupee; the portal's own may differ"]},{"key":"ka_pt_monthly_v1","name":"Professional tax monthly register with the statement's totals","source":"Karnataka Tax on Professions, Trades, Callings and Employments Act 1976, s.6A (secondary text)","tag":"S","provisional":true,"confirmation":null,"unverified":["the prescribed statement form (Karnataka PT Rules not reachable)"]},{"key":"form130_bc_draft_v1","name":"Form No. 130 Parts B and C, draft computation","source":"Income-tax Rules 2026, rule 215; owner decision 2026-12-16 F5","tag":"S","provisional":true,"confirmation":null,"unverified":["the layout of Form No. 130 as the portal generates it"]}],"closedThrough":"2026-11-30","canEdit":true,"canConfirm":false},
+  "/api/v1/payroll/statutory-rules": {"data":[{"family":"filing_due","locked":false,"versions":[{"effectiveFrom":"2020-01-01","rule":{"pfDays":15,"esiDays":15,"lwfDays":{"KA":15,"MH":15,"TN":31,"TS":31},"statementDue":["07-31","10-31","01-31","05-31"],"tdsDepositDay":7,"tdsMarchDepositDay":30},"source":{"ref":"Provisional default (Z-28e; owner decisions D-10, D-15; STATUTORY_RESEARCH_2026-12-21_FILING_DUE.md)","tag":"C","alternative":"PF's month is argued to be the month wages are paid, not earned; Form 138's Q2 to Q4 dates are from a secondary source"},"origin":"default","ruleSha":"7c0d4b1e0f2a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4","confirmation":null}]},{"family":"bonus","locked":false,"versions":[{"effectiveFrom":"2025-11-21","rule":{"maxPercent":"20.00","minPercent":"8.33","calculationFloor":"7000.00","eligibleWageLimit":"21000.00"},"source":{"ref":"Code on Wages ss.26, 31; S.O. 4710(E) and 4711(E), 25 Aug 2026 (central sphere; secondary)","tag":"S","alternative":null},"origin":"default","ruleSha":"40c5fac4139555d75f3b63bbec2310ee06aec5fe3380513ec5be1abf16579644","confirmation":null}]},{"family":"esi","locked":false,"versions":[{"effectiveFrom":"2025-11-21","rule":{"ceiling":"21000.00","disabledCeiling":"25000.00","employeePercent":"0.75","employerPercent":"3.25","lowDailyWage":"176.00"},"source":{"ref":"ESI rates from 1 Jul 2019; ceiling 21,000 (25,000 for persons with disability), re-notified under the Code (S.O. 6339(E), read on an unofficial host); contributions on actual wages, each share rounded up to the rupee (SS (Central) Rules 2026 r.19(1)); covered to the contribution period's end after a rise above the ceiling (S.O. 2351(E), 8 May 2026); no employee share at an average daily wage up to 176 (S.O. 6338(E) citing the 1950 Rules r.52, G.S.R. 638(E) of 2019; Z-21)","tag":"C","alternative":"the rule S.O. 6338(E) cites for the low daily wage was not readable in its text; rule 52 and 176 come from secondary sources"},"origin":"default","ruleSha":"a61d0b852b9ec1e63ed8e5466023542fab336bf075489e38cd643617f7e8e333","confirmation":null}]},{"family":"gratuity","locked":false,"versions":[{"effectiveFrom":"2025-11-21","rule":{"ceiling":"2000000.00","divisor":26,"minYears":5,"taxFreeCap":"2000000.00","daysPerYear":15,"fixedTermMinYears":1},"source":{"ref":"Code on Social Security 2020 s.53(1)-(3), in force 21 Nov 2025 (S.O. 5319(E)); fixed-term one year: Social Security (Central) Rules 2026 r.33(1)(a), G.S.R. 344(E); ceiling 20 lakh: S.O. 1420(E) of 29 Mar 2018 carried over by s.164(2)(a), gazette original not read; tax-free 20 lakh (old s.10(10)(iii))","tag":"S","alternative":null},"origin":"default","ruleSha":"d164264b403cd9a4078d823cc70213dfea299e4a4170e44d1d4350a948860e69","confirmation":null}]},{"family":"lwf:KA","locked":false,"versions":[{"effectiveFrom":"2025-01-10","rule":{"months":[12],"employee":"50.00","employer":"100.00"},"source":{"ref":"Karnataka LWF (Amendment) Act 2024, Gazette 10 Jan 2025 (secondary)","tag":"S","alternative":null},"origin":"default","ruleSha":"925e85ae580b7952748d3c951920f320c9e01ce8a803bf9945446604baf28eb6","confirmation":null}]},{"family":"lwf:MH","locked":false,"versions":[{"effectiveFrom":"2025-01-01","rule":{"months":[6,12],"employee":"25.00","employer":"75.00"},"source":{"ref":"Maharashtra LWF, half-yearly (secondary)","tag":"S","alternative":null},"origin":"default","ruleSha":"a80a8553da29273441dacb13859583b901e7bbc28d5e99b54962f3d3fdcb2c64","confirmation":null}]},{"family":"lwf:TN","locked":false,"versions":[{"effectiveFrom":"2022-12-02","rule":{"months":[12],"employee":"20.00","employer":"40.00"},"source":{"ref":"TN LWF (Amendment) Act 2021, G.O.(Ms) No. 161 (secondary)","tag":"C","alternative":"labour.tn.gov.in shows employee 10, employer 20 (G.O. Ms. No. 16, 2015)"},"origin":"default","ruleSha":"1b2e7231fe0baaf8a3f487fcab6736731a5e880395973ddb20f99f0b3a13f1c4","confirmation":null}]},{"family":"lwf:TS","locked":false,"versions":[{"effectiveFrom":"2025-01-01","rule":{"months":[12],"employee":"2.00","employer":"5.00"},"source":{"ref":"Telangana LWF (secondary)","tag":"S","alternative":null},"origin":"default","ruleSha":"cc12ed8e99690ee9ed4243e90ffd06be554161ac0a697988f316b522865384d5","confirmation":null}]},{"family":"no_pan","locked":false,"versions":[{"effectiveFrom":"2026-04-01","rule":{"percent":"20.00"},"source":{"ref":"Income-tax Act 2025 s.397(2)(b)(i), read: the highest of the rate in the provision, the rates in force and 20%; Rule 162(3)(c), read: the same while a PAN is inoperative. Nil below the taxable limit and no cess at 20% come only from CBDT Circular 08/2013 para 4.8.1 under the 1961 Act, not re-issued under the 2025 Act (none found)","tag":"C","alternative":"s.397(2) has no salary carve-out: without a current circular, 20% could apply below the taxable limit"},"origin":"default","ruleSha":"748424a996489742b0e4d51bb8994f58e08195dd5f136c566b2d907fd68ecd39","confirmation":null}]},{"family":"pf","locked":false,"versions":[{"effectiveFrom":"2025-11-21","rule":{"ceiling":"15000.00","epsPercent":"8.33","edliPercent":"0.50","adminMinimum":"500.00","adminPercent":"0.50","govtEpsCeiling":"15000.00","employeePercent":"12.00","employerPercent":"12.00","higherPensionExtraPercent":"1.16","deferredPensionAge":60},"source":{"ref":"Code on Social Security, 2020 in force (PIB factsheet 22 Nov 2025); ceiling 15,000 and rates unchanged (secondary); an EPS-1995 higher-pension member's employer EPS 9.49% above 15,000 and deferral to 60 (EPS 1995, not read; Z-21c)","tag":"S","alternative":null},"origin":"default","ruleSha":"fec705dfa929843f0c94d5129bc9267c07d753db0c353f26a53f7756b493cdc5","confirmation":null},{"effectiveFrom":"2026-09-17","rule":{"ceiling":"25000.00","epsPercent":"8.33","edliPercent":"0.50","adminMinimum":"500.00","adminPercent":"0.50","govtEpsCeiling":"15000.00","employeePercent":"12.00","employerPercent":"12.00","higherPensionExtraPercent":"1.16","deferredPensionAge":60},"source":{"ref":"S.O. 5109(E), Gazette 17 Sep 2026 (read official 2026-12-16): wage ceiling 25,000 for EPF, EPS and EDLI; September 2026 split by calendar days (EPFO FAQ Q7); EPS 8.33% rounded to the rupee (EPS 2026 para 4(3)); Central Government 1.16% on 15,000 (G.S.R. 890(E)); an EPS-1995 higher-pension member's employer EPS 9.49% on wages above 15,000 (EPS 2026 para 4(2) second proviso, G.S.R. 527(E), read); a member who defers the pension contributes to 60 (para 12(9)); EPF on higher wages by joint option (EPF Scheme 2026 para 9(4), G.S.R. 525(E), read); provisional, CA to confirm","tag":"C","alternative":"EPS 2026 para 4(2)'s 9.49% may be read as on the whole wage of a higher-pension member, not 8.33% up to 15,000 and 9.49% above it"},"origin":"default","ruleSha":"fa9825cf3088e2750340c12f99dec3b84071fa254089e9367f104a75077565f4","confirmation":null}]},{"family":"pt:GJ","locked":false,"versions":[{"effectiveFrom":"2022-04-01","rule":{"bands":[{"tax":"200.00","above":"12000.00"}],"exempt":[],"exemptAge":0,"halfYearly":false},"source":{"ref":"Gujarat Commercial Tax rate schedule (commercialtax.gujarat.gov.in, read 2026-12-14)","tag":"P","alternative":null},"origin":"default","ruleSha":"c344ef8509a13e3d0dc7f87091476ebdc9729661a6f3d46f62fd8ce7d9eb7742","confirmation":null}]},{"family":"pt:KA","locked":false,"versions":[{"effectiveFrom":"2025-04-01","rule":{"bands":[{"tax":"200.00","above":"24999.99","february":"300.00"}],"exempt":[],"exemptAge":65,"halfYearly":false},"source":{"ref":"Karnataka Act No. 33 of 2025","tag":"C","alternative":"threshold given as below 25,000 or up to 24,999; equal for whole rupees"},"origin":"default","ruleSha":"5dc308428582404404c4a6dca56f4cf82ca0cbeb5a5a0227dce6404d9f3bbfdf","confirmation":null}]},{"family":"pt:MH","locked":false,"versions":[{"effectiveFrom":"2023-04-01","rule":{"bands":[{"tax":"175.00","above":"7500.00"},{"tax":"200.00","above":"10000.00","february":"300.00"}],"women":[{"tax":"200.00","above":"25000.00","february":"300.00"}],"exempt":["armed_forces","disability","disability_guardian"],"exemptAge":65,"halfYearly":false},"source":{"ref":"MahaGST rate schedule, Profession Tax Act 1975","tag":"P","alternative":null},"origin":"default","ruleSha":"752da5e4be67d318a0d9a9eb251d03c1ad88dc05a64ffc9e329eb6779aceac6a","confirmation":null}]},{"family":"pt:TN-CHENNAI","locked":false,"versions":[{"effectiveFrom":"2024-10-01","rule":{"bands":[{"tax":"180.00","above":"21000.00"},{"tax":"425.00","above":"30000.00"},{"tax":"930.00","above":"45000.00"},{"tax":"1025.00","above":"60000.00"},{"tax":"1250.00","above":"75000.00"}],"exempt":[],"exemptAge":0,"halfYearly":true},"source":{"ref":"Greater Chennai Corporation revenue department page, half-year II/2024-25 table (chennaicorporation.gov.in, read 2026-12-14)","tag":"P","alternative":null},"origin":"default","ruleSha":"32b63ebdc5a16cc4ed80ca6190f782d17c7212055caeea83b2385e5d16175e5c","confirmation":null}]},{"family":"pt:TS","locked":false,"versions":[{"effectiveFrom":"2025-04-01","rule":{"bands":[{"tax":"150.00","above":"15000.00"},{"tax":"200.00","above":"20000.00"}],"exempt":["disability"],"exemptAge":0,"halfYearly":false},"source":{"ref":"Telangana Tax on Professions Act, First Schedule (tgct.gov.in, read 2026-12-14; no date of effect shown)","tag":"P","alternative":null},"origin":"default","ruleSha":"cd2503af6dd8e633fb597c1a61a8f0f46c5e5a66f2993b5f3864e66a3133cfdb","confirmation":null}]},{"family":"pt:WB","locked":false,"versions":[{"effectiveFrom":"2026-10-01","rule":{"bands":[{"tax":"100.00","above":"20000.00"},{"tax":"140.00","above":"30000.00"},{"tax":"170.00","above":"50000.00"},{"tax":"208.00","above":"100000.00"}],"exempt":[],"exemptAge":0,"halfYearly":false},"source":{"ref":"WB Finance Act 2026 s.3(2A) (Gazette, read); Schedule Part A Sl. 1 read on wbxpress, notification 1407-F.T. of 18 Aug 2026","tag":"C","alternative":"the notification is also cited as 1607-F.T. of 16 Sep 2026; the Schedule was not read on an official host"},"origin":"default","ruleSha":"ae25058929fed81d31ab3286542344ec867c2f938b03acd61d306cacbd20b1a3","confirmation":null}]},{"family":"tax","locked":false,"versions":[{"effectiveFrom":"2026-04-01","rule":{"new":{"slabs":[{"above":"0.00","percent":"0.00"},{"above":"400000.00","percent":"5.00"},{"above":"800000.00","percent":"10.00"},{"above":"1200000.00","percent":"15.00"},{"above":"1600000.00","percent":"20.00"},{"above":"2000000.00","percent":"25.00"},{"above":"2400000.00","percent":"30.00"}],"rebateMax":"60000.00","rebateLimit":"1200000.00","rebateMarginal":true,"allowsDeductions":false,"standardDeduction":"75000.00","surchargeCapPercent":"25.00","allowsProfessionalTax":false},"old":{"slabs":[{"above":"0.00","percent":"0.00"},{"above":"250000.00","percent":"5.00"},{"above":"500000.00","percent":"20.00"},{"above":"1000000.00","percent":"30.00"}],"rebateMax":"12500.00","rebateLimit":"500000.00","seniorSlabs":[{"above":"0.00","percent":"0.00"},{"above":"300000.00","percent":"5.00"},{"above":"500000.00","percent":"20.00"},{"above":"1000000.00","percent":"30.00"}],"rebateMarginal":false,"allowsDeductions":true,"superSeniorSlabs":[{"above":"0.00","percent":"0.00"},{"above":"500000.00","percent":"20.00"},{"above":"1000000.00","percent":"30.00"}],"standardDeduction":"50000.00","surchargeCapPercent":"0.00","allowsProfessionalTax":true},"cap80c":"150000.00","surcharge":[{"above":"5000000.00","percent":"10.00"},{"above":"10000000.00","percent":"15.00"},{"above":"20000000.00","percent":"25.00"},{"above":"50000000.00","percent":"37.00"}],"cap80dSelf":"25000.00","capHomeLoan":"200000.00","cessPercent":"4.00","cap80dSenior":"50000.00","cap80dd":"75000.00","cap80ddSevere":"125000.00","cap80ddb":"40000.00","cap80ddbSenior":"100000.00","cap80gPercent":"10.00","capNps":"50000.00","capSavingsInterest":"10000.00","capSeniorInterest":"50000.00","landlordPanAbove":"100000.00"},"source":{"ref":"Income-tax Act 2025 (s.392 TDS, s.202 new regime); Finance Bill 2026 First Schedule (cess, surcharge, old slabs); new-regime slabs, standard deduction and rebate (secondary); old-regime deductions ss.124(3), 126-129, 133, 153 read on incometaxindia.gov.in 2026-12-20 (Z-21; the site's text may predate Finance Act 2026)","tag":"S","alternative":null},"origin":"default","ruleSha":"df975bba23228894543a5898fcfbb14a8fc610382ba7dacf7d75551611c25219","confirmation":null}]}],"formats":[{"key":"epfo_ecr_2_0","name":"EPFO ECR 2.0, regular return, member lines","source":"EPFO, Introduction: Electronic Challan cum Return Version II (epfindia.gov.in)","tag":"C","provisional":true,"confirmation":null,"unverified":["the #~# separator and no header line (official file-structure PDF not reachable)","how a member with no EPF wages in the month is shown"]},{"key":"esic_mc_upload_v1","name":"ESIC monthly contribution upload: the template's six columns","source":"The six columns of the ESIC monthly contribution template as given by secondary sources","tag":"S","provisional":true,"confirmation":null,"unverified":["the template itself and its guidance sheet (no official copy read)","the portal takes an Excel (.xls) file: copy the rows into its template"]},{"key":"esic_monthly_v1","name":"ESI contribution register (not an upload file)","source":"This product's register for checking: the upload's columns with the employee code and each contribution added","tag":"S","provisional":true,"confirmation":null,"unverified":["the contributions are the run's, rounded up to the rupee; the portal's own may differ"]},{"key":"ka_pt_monthly_v1","name":"Professional tax monthly register with the statement's totals","source":"Karnataka Tax on Professions, Trades, Callings and Employments Act 1976, s.6A (secondary text)","tag":"S","provisional":true,"confirmation":null,"unverified":["the prescribed statement form (Karnataka PT Rules not reachable)"]},{"key":"form130_bc_draft_v1","name":"Form No. 130 Parts B and C, draft computation","source":"Income-tax Rules 2026, rule 215; owner decision 2026-12-16 F5","tag":"S","provisional":true,"confirmation":null,"unverified":["the layout of Form No. 130 as the portal generates it"]}],"closedThrough":"2026-11-30","canEdit":true,"canConfirm":false},
   // IMP-179: Payroll › Settings › Statutory outputs (e2e/statutory-filings.spec.ts), the owner's default
   // (NCP half days rounded up) and every format with its source and what is not verified; IMP-191 adds the
   // EPS age limit and new-member cutoff and the PT statement period (provisional defaults); IMP-187 the PF
@@ -3577,10 +3850,24 @@ Object.assign(LISTS, {
     source: "Owner decision 2026-12-16 (item 25, F5): NCP half days rounded up; formats from EPFO's ECR 2.0 and secondary sources; provisional, CA to confirm",
     provisional: true,
     version: '"1"',
-  },  "/api/v1/loan-settings": {
+  },
+  // UX-D-027 (D-79): Payroll › Settings › Payslip template (e2e/payslip-template.spec.ts), the defaults.
+  "/api/v1/payroll/settings/payslip-template": {
+    showPan: true,
+    showBank: true,
+    showUan: true,
+    showDays: true,
+    showLeave: false,
+    showYtd: true,
+    showProjectedTax: false,
+    showSignatory: false,
+    source: "The design's payslip template (owner decision D-79, 2026-12-27; IMP-399; provisional)",
+    version: '"1"',
+  },
+  "/api/v1/loan-settings": {
     advancesEnabled: true,
     advanceNetPercent: 100,
-    advanceMonths: { min: 2, max: 6 },
+    advanceMonths: { min: 1, max: 3 }, // D-81 (3), 00281
     personalLoansEnabled: false,
     loanLimit: "300000.00",
     loanMinServiceYears: 1,
@@ -3588,7 +3875,7 @@ Object.assign(LISTS, {
     interestFreeUpTo: "20000.00",
     annualRateBp: 600,
     shareGuidelinePct: 40,
-    source: "Owner decision 2026-12-16 (item 12); provisional default (BR-LOAN-001)",
+    source: "Owner decisions 2026-12-16 (item 12) and D-81 (3) 2026-12-27; provisional default (BR-LOAN-001)",
     version: '"1"',
   },
   "/api/v1/timesheet-settings": {
@@ -3619,6 +3906,10 @@ Object.assign(LISTS, {
   // Shifts and attendance policy (IMP-147).
   "/api/v1/shifts": { data: SHIFTS, rules: STATE_RULES },
   "/api/v1/attendance-settings": ATT_SETTINGS,
+  // UX-C-032 (D-82): the attendance policy the attendance headers link.
+  "/api/v1/attendance/policy": {
+    policy: { documentId: "0190a0a0-0000-7000-8000-000000000d02", title: "Leave policy", versionId: "0190a0a0-0000-7000-8000-000000000d12", versionNumber: 1, label: "1.0", chapterCount: 4, fileId: null },
+  },
   // Z-33b (D-22): one device online with a long name, one retired.
   "/api/v1/attendance/devices": {
     devicesEnabled: true,
@@ -4307,6 +4598,23 @@ function exitsAnswer(path, token) {
   if (path === "/api/v1/me/exit/settlement") return token === "e2e-former" ? [200, ST[207]] : [404, "not_found"];
   if (path === "/api/v1/hr/exits/settings") return token === "e2e-exits" ? [200, EX_SETTINGS] : [403, "forbidden"];
   if (path === "/api/v1/hr/exits") return sees ? [200, exOverview(clearer ? EX_CLEARER_ROWS : EX_ROWS)] : [403, "forbidden"];
+  // UX-E-110 (D-78 (5)): Kavya's laptop not returned, with HR's recovery (a long note); a returned
+  // phone's withdrawn recovery on record. Exit managers only.
+  const ar = /^\/api\/v1\/hr\/exits\/([^/]+)\/asset-recoveries$/.exec(path);
+  if (ar) {
+    if (token !== "e2e-exits") return [403, "forbidden"];
+    const rec = (n, over) => ({
+      id: id(2500 + n), custodyId: id(2510 + n), asset: "ThinkPad T14 Gen 4 with docking station and charger (LAP-0101)", value: "30000.00",
+      note: "Not returned by the last working day; written-down value after three years, as the asset policy sets for laptops",
+      status: "active", addedBy: "Priya Venkatesh", addedAt: "2026-12-14T05:00:00Z", withdrawnAt: null, ...over,
+    });
+    const active = rec(1);
+    return [200, {
+      canChange: true,
+      assets: [{ custodyId: id(2511), assetId: id(1601), tag: "LAP-0101", name: "ThinkPad T14 Gen 4 with docking station and charger", category: "laptop", assignedOn: "2024-04-15", purchaseValue: "142000.00", recovery: active }],
+      recoveries: [active, rec(2, { custodyId: id(2512), asset: "Pixel 8 (PH-0007)", value: "12000.00", note: "Phone not returned", status: "withdrawn", withdrawnAt: "2026-12-15T05:00:00Z" })],
+    }];
+  }
   const m = /^\/api\/v1\/hr\/exits\/([^/]+)$/.exec(path);
   if (!m) return undefined;
   const r = (clearer ? EX_CLEARER_ROWS : sees ? EX_ROWS : []).find((x) => x.id === m[1]);
@@ -4518,8 +4826,13 @@ Object.assign(LISTS["/api/v1/me/profile"], {
   editable: ["preferredName", "mobilePhone", "personalEmail", "currentAddress", "currentCity", "currentPin", "emergencyContactName", "emergencyContactRelation", "emergencyContactPhone"],
   hrOwned: ["legalName", "birthDate", "gender", "joiningDate", "employeeCode", "workEmail", "position", "department", "designation", "branch", "reportingManager", "status", "permanentAddress", "permanentCity", "permanentPin"],
   changeRequest: ["bankAccount", "pan"],
+  // UX-B-019 (00274): the person's own joining date and About paragraph, and the designation's grade.
+  joiningDate: "2021-07-12",
+  about: "Builds the services behind the retail and insurance products, and mentors two engineers on the Platform team.",
 });
+LISTS["/api/v1/me/profile"].employee.position.grade = { id: id(961), code: "G4", name: "Senior" };
 LISTS[`/api/v1/employees/${id(802)}`].contact = PC_CONTACT;
+LISTS[`/api/v1/employees/${id(802)}`].about = LISTS["/api/v1/me/profile"].about;
 LISTS["/api/v1/me/change-requests"] = { data: PC_MINE };
 LISTS["/api/v1/change-requests"] = { data: PC_INBOX };
 for (const c of PC_INBOX) LISTS[`/api/v1/change-requests/${c.id}`] = { ...c, current: PC_CURRENT };
@@ -4596,6 +4909,7 @@ const P_TENANT_LIST = P_TENANTS.map(([id, name, slug, prefix, status]) => ({
   timezone: slug === "tidewater" ? "Asia/Dubai" : "Asia/Kolkata",
   suspendedAt: status === "suspended" ? "2026-12-02T05:00:00Z" : null,
   createdAt: "2026-11-01T05:00:00Z",
+  demo: false,
 }));
 const P_EVENTS = [
   ["platform.tenant_suspended", "Banyan Retail"],

@@ -2,18 +2,23 @@
 // Payroll's tax declarations (TAX-001, TAX-003; IMP-106; Declarations.dc.html): the year's key
 // figures, everyone employed in it with status tabs, search and the regime filter, and a 480px
 // sheet with the declaration read-only, previous/next and Esc. Salary managers change someone
-// else's with a reason (audited beside it, IMP-105); payroll settings set the window. Not drawn,
-// because they wait for proofs (TAX-002) and email: proofs columns, review decisions,
-// "Remind pending" and "Export for TDS".
+// else's with a reason (audited beside it, IMP-105); payroll settings set the window. "Remind
+// pending" tells those not submitted, in the app and by email, once a day each (D-80 (7)).
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { ChevronDown, ChevronUp, Search } from "lucide-react";
+import { toasts } from "@/components/app/toast";
+import { CalendarDays, ChevronDown, ChevronUp, Save, Scale, Search, Send } from "lucide-react";
+import { FilterMenu, type FilterValue } from "@/components/app/filter-menu";
+import { SortMenu, sortRows, type SortKey, type SortValue } from "@/components/app/sort-menu";
+import { RadioGroup } from "@/components/app/radio-group";
 import type { ApiClient } from "@acube/api-client";
 import {
+  Busy,
   buttonClass,
   cardClass,
   EmptyState,
   ErrorState,
   FormDialog,
+  IconTip,
   inputClass,
   LoadingRows,
   PageHeader,
@@ -31,6 +36,7 @@ import {
 import { goToSignIn } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
+import { ListExportButton } from "@/features/files/list-export";
 import { formatDate } from "@/features/employees/employees";
 import {
   DeclarationSection,
@@ -46,6 +52,7 @@ import {
   changeDeclaration,
   getDeclaration,
   listDeclarations,
+  remindDeclarations,
   setDeclarationWindow,
   type TaxDeclaration,
   type TaxDeclarationValues,
@@ -99,19 +106,26 @@ export function TaxDeclarations({
   canChange,
   canWindow,
   selfId,
+  canExport = false,
 }: {
   api: ApiClient;
   canChange: boolean;
   canWindow: boolean;
   selfId: string | null;
+  /** D-75 (UX-D-039): Export for TDS, the tax year's declarations as a private CSV file. */
+  canExport?: boolean;
 }) {
   const [state, setState] = useState<Load>({ kind: "loading" });
   const [version, setVersion] = useState(0);
   const [tab, setTab] = useState<Tab>("all");
   const [q, setQ] = useState("");
-  const [regime, setRegime] = useState<"" | "new" | "old">("");
+  // UX-D-036: the regime filter is the kit's Filter menu (Regime: New, Old, with counts).
+  const [filters, setFilters] = useState<FilterValue>({});
+  // UX-D-036: Sort over the declarations loaded (the year's, in one answer), the API's employee code first.
+  const [sort, setSort] = useState<SortValue>({ by: "code", dir: "asc" });
   const [open, setOpen] = useState<string | null>(null);
   const [windowOpen, setWindowOpen] = useState(false);
+  const [reminding, setReminding] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -131,16 +145,20 @@ export function TaxDeclarations({
   const shown = useMemo(() => {
     if (!data) return [];
     const needle = q.trim().toLowerCase();
-    return data.data.filter(
-      (d) =>
-        (tab === "all" || d.status === tab) &&
-        (regime === "" || d.regime === regime) &&
-        (!needle ||
-          `${d.employee.name} ${d.employee.code}`
-            .toLowerCase()
-            .includes(needle)),
+    return sortRows(
+      data.data.filter(
+        (d) =>
+          (tab === "all" || d.status === tab) &&
+          (!filters.regime?.length || filters.regime.includes(d.regime ?? "")) &&
+          (!needle ||
+            `${d.employee.name} ${d.employee.code}`
+              .toLowerCase()
+              .includes(needle)),
+      ),
+      sort,
+      DECLARATION_SORT_KEYS,
     );
-  }, [data, q, tab, regime]);
+  }, [data, q, tab, filters, sort]);
 
   if (state.kind === "loading")
     return <LoadingRows rows={5} label="Loading tax declarations" />;
@@ -149,6 +167,21 @@ export function TaxDeclarations({
   const list = state.data;
   const year = list.taxYear;
   const index = open ? shown.findIndex((d) => d.employee.id === open) : -1;
+  const pending = list.counts.employees - list.counts.submitted;
+  async function remind() {
+    setReminding(true);
+    const r = await remindDeclarations(api, year);
+    setReminding(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") return void toasts.error({ title: "Couldn't send the reminders", description: failMessage(r) });
+    // No Undo: a reminder is a notification already sent (D-68).
+    const n = r.data.reminded;
+    if (n === 0) return void toasts.success({ title: "Already reminded today", description: "Everyone waiting was reminded today already. One reminder a day." });
+    toasts.success({
+      title: "Reminders sent",
+      description: `${n} ${n === 1 ? "person was" : "people were"} reminded in the app and by email.${r.data.alreadyToday > 0 ? ` ${r.data.alreadyToday} had been reminded today already.` : ""}`,
+    });
+  }
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
@@ -156,48 +189,67 @@ export function TaxDeclarations({
         title="Tax declarations"
         description={`Tax Year ${taxYearName(year)} investment declarations. Submitted declarations feed TDS from the next payroll run.`}
         actions={
-          canWindow && (
-            <button
-              type="button"
-              className={buttonClass}
-              onClick={() => setWindowOpen(true)}
-            >
-              Set window
-            </button>
-          )
+          <>
+              <button type="button" className={buttonClass} disabled={reminding || pending === 0} onClick={() => void remind()}>
+                <Busy busy={reminding} label="Reminding…" icon={Send}>
+                  Remind pending ({pending})
+                </Busy>
+              </button>
+              {canWindow && (
+                <button
+                  type="button"
+                  className={buttonClass}
+                  onClick={() => setWindowOpen(true)}
+                >
+                  <CalendarDays aria-hidden="true" className="size-4" />
+                  Set window
+                </button>
+              )}
+              {canExport && (
+                <ListExportButton
+                  api={api}
+                  kind="taxDeclarations"
+                  body={{ taxYear: year }}
+                  label="Export for TDS"
+                  primary
+                />
+              )}
+          </>
+        }
+        stats={
+          <Kpis label="Declarations at a glance" stats inHeader>
+            <Kpi
+              label="Employees"
+              value={list.counts.employees}
+              detail="On payroll this tax year"
+            />
+            <Kpi
+              label="New regime"
+              value={list.counts.newRegime}
+              detail="Declarations don't reduce TDS"
+            />
+            <Kpi
+              label="Old regime"
+              value={list.counts.oldRegime}
+              detail="Deductions reduce TDS"
+            />
+            <Kpi
+              label="Submitted to payroll"
+              value={list.counts.submitted}
+              detail={`${list.counts.draft} draft · ${list.counts.notStarted} not started`}
+            />
+            <Kpi
+              label="Declarations close"
+              value={list.window ? formatDate(list.window.closesOn) : "No window"}
+              detail={
+                list.window
+                  ? `Proofs due ${formatDate(list.window.proofsDue)}`
+                  : "Employees can change theirs at any time"
+              }
+            />
+          </Kpis>
         }
       />
-      <Kpis label="Declarations at a glance" className="tablet:grid-cols-3 md:grid-cols-3 lg:grid-cols-5">
-        <Kpi
-          label="Employees"
-          value={list.counts.employees}
-          detail="On payroll this tax year"
-        />
-        <Kpi
-          label="New regime"
-          value={list.counts.newRegime}
-          detail="Declarations don't reduce TDS"
-        />
-        <Kpi
-          label="Old regime"
-          value={list.counts.oldRegime}
-          detail="Deductions reduce TDS"
-        />
-        <Kpi
-          label="Submitted to payroll"
-          value={list.counts.submitted}
-          detail={`${list.counts.draft} draft · ${list.counts.notStarted} not started`}
-        />
-        <Kpi
-          label="Declarations close"
-          value={list.window ? formatDate(list.window.closesOn) : "No window"}
-          detail={
-            list.window
-              ? `Proofs due ${formatDate(list.window.proofsDue)}`
-              : "Employees can change theirs at any time"
-          }
-        />
-      </Kpis>
 
       {list.data.length === 0 ? (
         <EmptyState
@@ -217,31 +269,9 @@ export function TaxDeclarations({
             >
               Declarations
             </h2>
-            <div
-              role="tablist"
-              aria-label="Declaration status"
-              className="flex flex-wrap gap-1"
-            >
-              {TABS.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === t.id}
-                  onClick={() => setTab(t.id)}
-                  className={cn(
-                    "inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-ac-fg-2 outline-none hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-                    tab === t.id && "bg-ac-selected text-ac-fg",
-                  )}
-                >
-                  {t.label}
-                  <span className="rounded-full bg-ac-surface-2 px-1.5 text-[11px] text-ac-muted tabular-nums">
-                    {t.count(list.counts)}
-                  </span>
-                </button>
-              ))}
-            </div>
-            <div className="ml-auto flex flex-wrap items-center gap-2">
+            {/* UX-D-036 (Declarations.dc.html L1033 .tblbar): search and the regime filter on the
+                left, the status segment (.tseg) on the right. */}
+            <div className="flex flex-wrap items-center gap-2">
               <span className="relative">
                 <Search
                   aria-hidden="true"
@@ -253,24 +283,50 @@ export function TaxDeclarations({
                   placeholder="Search employees"
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
-                  className={cn(inputClass, "h-8 w-56 pl-8")}
+                  className={cn(inputClass, "h-8 w-[250px] max-w-full pl-8 text-[13px]")}
                 />
               </span>
-              <label className="flex items-center gap-2 text-[13px] text-ac-fg-2">
-                Regime
-                <select
-                  value={regime}
-                  onChange={(e) =>
-                    setRegime(e.target.value as "" | "new" | "old")
-                  }
-                  className={cn(inputClass, "h-8 w-auto")}
-                >
-                  <option value="">Any</option>
-                  <option value="new">New</option>
-                  <option value="old">Old</option>
-                </select>
-              </label>
+              <FilterMenu
+                fields={[
+                  {
+                    id: "regime",
+                    label: "Regime",
+                    icon: Scale,
+                    options: [
+                      { value: "new", label: "New regime", count: list.counts.newRegime },
+                      { value: "old", label: "Old regime", count: list.counts.oldRegime },
+                    ],
+                  },
+                ]}
+                value={filters}
+                onChange={setFilters}
+              />
+              <SortMenu options={DECLARATION_SORTS} value={sort} onChange={setSort} />
             </div>
+            {/* UX-F-023: a filter, not tabs (no panels): the export's .tseg as a radio group. */}
+            <RadioGroup
+              aria-label="Declaration status"
+              className="ml-auto flex flex-wrap gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5 max-[720px]:ml-0"
+            >
+              {TABS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={tab === t.id}
+                  onClick={() => setTab(t.id)}
+                  className={cn(
+                    "inline-flex h-[26px] items-center gap-1.5 rounded-[7px] px-2.5 text-[12px] text-ac-fg-2 outline-none hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                    tab === t.id && "bg-ac-card font-semibold text-ac-fg shadow-xs",
+                  )}
+                >
+                  {t.label}
+                  <span className="text-[11px] text-ac-muted tabular-nums">
+                    {t.count(list.counts)}
+                  </span>
+                </button>
+              ))}
+            </RadioGroup>
           </div>
           {shown.length === 0 ? (
             <p className="px-4 py-8 text-center text-[13px] text-ac-muted">
@@ -369,6 +425,23 @@ export function TaxDeclarations({
   );
 }
 
+const DECLARATION_SORTS = [
+  { value: "code", label: "Employee code" },
+  { value: "name", label: "Name" },
+  { value: "regime", label: "Regime" },
+  { value: "declared", label: "Deductions" },
+  { value: "status", label: "Status" },
+  { value: "updated", label: "Updated" },
+];
+const DECLARATION_SORT_KEYS: Record<string, SortKey<Item>> = {
+  code: (d) => d.employee.code,
+  name: (d) => d.employee.name,
+  regime: (d) => d.regime,
+  declared: (d) => (paise(d.declared) ? Number(d.declared) : null),
+  status: (d) => d.status,
+  updated: (d) => d.updatedAt,
+};
+
 type SheetState =
   | { kind: "loading" }
   | { kind: "ok"; data: TaxDeclaration }
@@ -397,7 +470,6 @@ function DeclarationSheet({
 }) {
   const [state, setState] = useState<SheetState>({ kind: "loading" });
   const [editing, setEditing] = useState(false);
-  const [message, setMessage] = useState("");
   const who = item.employee;
 
   useEffect(() => {
@@ -424,10 +496,14 @@ function DeclarationSheet({
 
   function keys(e: React.KeyboardEvent) {
     if (!e.altKey || editing) return;
-    if (e.key === "ArrowUp" && position.index > 0)
-      (e.preventDefault(), onMove(-1));
-    if (e.key === "ArrowDown" && position.index < position.total - 1)
-      (e.preventDefault(), onMove(1));
+    if (e.key === "ArrowUp" && position.index > 0) {
+      e.preventDefault();
+      onMove(-1);
+    }
+    if (e.key === "ArrowDown" && position.index < position.total - 1) {
+      e.preventDefault();
+      onMove(1);
+    }
   }
 
   return (
@@ -446,24 +522,28 @@ function DeclarationSheet({
           <span className="flex-1 tabular-nums">
             {position.index + 1} of {position.total}
           </span>
-          <button
-            type="button"
-            className={cn(buttonClass, "h-7 px-2")}
-            aria-label="Previous declaration"
-            disabled={editing || position.index === 0}
-            onClick={() => onMove(-1)}
-          >
-            <ChevronUp aria-hidden="true" className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            className={cn(buttonClass, "h-7 px-2")}
-            aria-label="Next declaration"
-            disabled={editing || position.index === position.total - 1}
-            onClick={() => onMove(1)}
-          >
-            <ChevronDown aria-hidden="true" className="size-3.5" />
-          </button>
+          <IconTip tip="Previous declaration">
+            <button
+              type="button"
+              className={cn(buttonClass, "h-7 px-2")}
+              aria-label="Previous declaration"
+              disabled={editing || position.index === 0}
+              onClick={() => onMove(-1)}
+            >
+              <ChevronUp aria-hidden="true" className="size-3.5" />
+            </button>
+          </IconTip>
+          <IconTip tip="Next declaration">
+            <button
+              type="button"
+              className={cn(buttonClass, "h-7 px-2")}
+              aria-label="Next declaration"
+              disabled={editing || position.index === position.total - 1}
+              onClick={() => onMove(1)}
+            >
+              <ChevronDown aria-hidden="true" className="size-3.5" />
+            </button>
+          </IconTip>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           {state.kind === "loading" && (
@@ -472,14 +552,6 @@ function DeclarationSheet({
           {state.kind === "fail" && <ErrorState message={state.message} />}
           {decl && !editing && (
             <div className="grid gap-4">
-              {message && (
-                <p
-                  role="status"
-                  className="rounded-lg bg-ac-success-soft px-3 py-2 text-[13px] text-ac-success"
-                >
-                  {message}
-                </p>
-              )}
               {decl.status === "not_started" ? (
                 <p className="text-[13px] text-ac-muted">
                   {who.name} hasn&apos;t started a declaration for Tax Year{" "}
@@ -498,7 +570,7 @@ function DeclarationSheet({
                     <button
                       type="button"
                       className={buttonClass}
-                      onClick={() => (setMessage(""), setEditing(true))}
+                      onClick={() => setEditing(true)}
                     >
                       Change declaration
                     </button>
@@ -516,9 +588,10 @@ function DeclarationSheet({
               onSaved={(next, submitted) => {
                 setState({ kind: "ok", data: next });
                 setEditing(false);
-                setMessage(
-                  `${who.name}'s declaration changed${submitted ? " and submitted" : ""}.`,
-                );
+                toasts.success({
+                  title: submitted ? "Declaration submitted" : "Declaration changed",
+                  description: `${who.name}'s declaration changed${submitted ? " and submitted" : ""}.`,
+                });
                 onChanged();
               }}
             />
@@ -664,14 +737,6 @@ function ChangeForm({
 
   return (
     <form noValidate onSubmit={save} className="grid gap-5">
-      {problem && (
-        <p
-          role="alert"
-          className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg"
-        >
-          {problem}
-        </p>
-      )}
       <SelectField
         label="Tax regime"
         value={draft.regime}
@@ -715,6 +780,15 @@ function ChangeForm({
           />
           Submit for payroll
         </label>
+        {/* UX-F-047: a refusal sits by the buttons, so the form does not move under the pointer. */}
+          {problem && (
+            <p
+              role="alert"
+              className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg"
+            >
+              {problem}
+            </p>
+          )}
         <div className="flex justify-end gap-2">
           <button
             type="button"
@@ -728,9 +802,10 @@ function ChangeForm({
             type="submit"
             className={primaryClass}
             disabled={busy}
-            aria-busy={busy}
           >
-            Save change
+            <Busy busy={busy} label="Saving the change" icon={Save}>
+              Save change
+            </Busy>
           </button>
         </div>
       </div>

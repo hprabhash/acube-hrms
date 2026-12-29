@@ -10,16 +10,19 @@
 // The confirmations say who gets a notification (IMP-135: a handler's reply or question goes to the
 // requester; the requester's reply to the assignee, else the team).
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronUp, LifeBuoy, Mail, MessageSquare, Pause, RotateCcw, Star, StickyNote, User, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, LifeBuoy, Mail, Pause, Star, StickyNote, Undo2, User, X } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { useFirstErrorFocus } from "@/components/app/first-error-focus";
 import { useFocusAfter } from "@/components/app/focus-after";
-import { buttonClass, ErrorState, FormDialog, inputClass, LoadingRows, primaryClass } from "@/components/app/kit";
+import { buttonClass, ErrorState, FormDialog, inputClass, LoadingRows, primaryClass, TabCount, TabIcon, tabClass, tabStripClass } from "@/components/app/kit";
+import type { TabIconName } from "@/components/app/tab-icons";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { FlashMessage, Problem, type Flash } from "@/features/announcements/announcement-parts";
+import { toastFlash, Problem, type Flash } from "@/features/announcements/announcement-parts";
+import { toasts } from "@/components/app/toast";
 import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import {
   addTicketNote,
@@ -36,6 +39,7 @@ import {
   type TicketMessage,
 } from "./helpdesk-client";
 import { TicketAttachments } from "./ticket-attachments";
+import { FileQueue, sendQueue, TICKET_FILE_LIMIT, useFileQueue } from "./file-queue";
 import {
   activityWords,
   CATEGORY_WORDS,
@@ -45,6 +49,7 @@ import {
   PRIORITY,
   progressSteps,
   slaWords,
+  statusWords,
   ticketRefusal,
   updatedWords,
   whenWords,
@@ -52,7 +57,13 @@ import {
   type Step,
   type Viewer,
 } from "./helpdesk-logic";
-import { StatusPill } from "./helpdesk-parts";
+import { SOFT, type Neighbour } from "./helpdesk-parts";
+
+/** The sheet's status badge (L1450): 20px, rectangular, no dot. */
+function SheetBadge({ status, viewer }: { status: TicketDetail["ticket"]["status"]; viewer: Viewer }) {
+  const [label, tone] = statusWords(status, viewer);
+  return <span className={cn("inline-flex h-5 shrink-0 items-center rounded-[4px] px-1.5 text-[11.5px] font-semibold whitespace-nowrap", SOFT[tone])}>{label}</span>;
+}
 
 /** Who is told of a reply or a question (IMP-135; helpdesk.go AddTicketMessage, AskRequester). */
 const toldOf = (viewer: Viewer, requester: string) => (viewer === "requester" ? "The help desk gets a notification." : `${firstName(requester)} gets a notification.`);
@@ -136,6 +147,19 @@ type Modal = MessageKind | "rate" | null;
 // Z-44a (IMP-357): "note" for handlers and "rate" for the requester, when the API offers them.
 const ORDER: Record<Viewer, TicketAction[]> = { requester: ["reply", "rate", "close", "reopen"], handler: ["assign", "ask", "reply", "note", "resolve", "reopen"] };
 
+/** The verb of an action, for a late refusal's toast ("Couldn't resolve HD-2026-0010"). */
+const LATE_VERB: Record<TicketAction, string> = {
+  assign: "assign",
+  ask: "send the question on",
+  reply: "send the reply on",
+  resolve: "resolve",
+  close: "close",
+  reopen: "reopen",
+  note: "add the note to",
+  rate: "rate",
+  attach: "attach the file to",
+};
+
 export function TicketSheet({
   api,
   id,
@@ -144,13 +168,16 @@ export function TicketSheet({
   onMove,
   onClose,
   onChanged,
+  onGoTo,
   putFetch,
 }: {
   api: ApiClient;
   id: string;
   timeZone: string;
-  position: { index: number; total: number };
+  position: { index: number; total: number; prev?: Neighbour; next?: Neighbour };
   onMove: (by: -1 | 1) => void;
+  /** Opens a ticket of the list by id: the Open action of a late refusal's toast (D-74). */
+  onGoTo?: (id: string) => void;
   onClose: () => void;
   /** The ticket changed: reload the list. */
   onChanged: () => void;
@@ -160,10 +187,13 @@ export function TicketSheet({
   const [state, reload] = useLoad(() => getTicket(api, id), [api, id]);
   // A change's answer shows at once; the reload follows.
   const [fresh, setFresh] = useState<{ of: unknown; data: TicketDetail } | null>(null);
-  const d = fresh && fresh.of === state ? fresh.data : state.kind === "ok" ? state.data : null;
+  const loaded = fresh && fresh.of === state ? fresh.data : state.kind === "ok" ? state.data : null;
+  // The sheet stays mounted on Previous and Next, and a load keeps its last answer until the new
+  // one arrives. A ticket that is not this id's is not shown, so the ticket just left and its
+  // actions are never drawn in the place of the one being opened.
+  const d = loaded && loaded.ticket.id === id ? loaded : null;
   const [tab, setTab] = useState<Tab>("details");
   const [busy, setBusy] = useState<TicketAction | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [modal, setModal] = useState<Modal>(null);
   const tabsId = useId();
@@ -171,7 +201,6 @@ export function TicketSheet({
   // Moving to another ticket starts on its details, with nothing said yet.
   useEffect(() => {
     setTab("details");
-    setFlash(null);
     setProblem(null);
   }, [id]);
 
@@ -184,22 +213,46 @@ export function TicketSheet({
   const refocus = (a: TicketAction) =>
     focusAfter(() => [actionsRef.current?.querySelector<HTMLElement>(`[data-act="${a}"]`), actionsRef.current?.querySelector<HTMLElement>("button"), titleRef.current]);
 
+  // The ticket now open, for an action's answer that arrives after Previous or Next.
+  const openId = useRef(id);
+  useEffect(() => {
+    openId.current = id;
+  }, [id]);
+
   function done(a: TicketAction, next: TicketDetail, said: Flash) {
+    // The sheet moved to another ticket while the action ran: the answer is said and the list is
+    // read again, but the ticket now open keeps its own load and focus. Reading again from here
+    // would read the ticket just left, and the sheet would wait on it for good.
+    if (next.ticket.id !== openId.current) {
+      toastFlash(said);
+      onChanged();
+      return;
+    }
     setFresh({ of: state, data: next });
     setProblem(null);
-    setFlash(said);
+    toastFlash(said);
     refocus(a);
     reload();
     onChanged();
   }
 
   async function run(a: TicketAction, act: () => Promise<Result<TicketDetail>>, said: (n: TicketDetail) => Flash) {
+    const started = d?.ticket;
     setBusy(a);
-    setFlash(null);
     setProblem(null);
     const r = await act();
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
+    // D-74: refused after the sheet moved on: the refusal is about the ticket left, so it is said in
+    // a toast that names it, with Open back to it, not in the pane of the ticket now open.
+    if (r.kind !== "ok" && started && started.id !== openId.current) {
+      toasts.error({
+        title: `Couldn't ${LATE_VERB[a]} ${started.number}`,
+        description: ticketRefusal(r),
+        ...(onGoTo ? { actions: [{ label: "Open", onClick: () => onGoTo(started.id) }] } : {}),
+      });
+      return;
+    }
     if (r.kind !== "ok") {
       refocus(a);
       return setProblem(ticketRefusal(r));
@@ -209,70 +262,79 @@ export function TicketSheet({
 
   function keys(e: KeyboardEvent) {
     if (!e.altKey) return;
-    if (e.key === "ArrowUp" && position.index > 0) (e.preventDefault(), onMove(-1));
-    if (e.key === "ArrowDown" && position.index < position.total - 1) (e.preventDefault(), onMove(1));
+    if (e.key === "ArrowUp" && position.index > 0) {
+      e.preventDefault();
+      onMove(-1);
+    }
+    if (e.key === "ArrowDown" && position.index < position.total - 1) {
+      e.preventDefault();
+      onMove(1);
+    }
   }
 
   const viewer: Viewer = d?.viewerRole ?? "requester";
   const t = d?.ticket;
 
+  // The sheet's buttons (L1455-1456; UX-E-210): 30px, 14px icons, weight 600. Below 900px the kit's
+  // 44px touch area still applies (candidate accessibility.md).
+  const sheetBtn = "h-[30px] font-semibold [&_svg]:size-3.5";
   function button(a: TicketAction): ReactNode {
     if (!t) return null;
     const common = { "data-act": a, type: "button" as const, disabled: busy !== null };
     switch (a) {
       case "assign":
         return (
-          <button {...common} key={a} className={cn(buttonClass, "h-8")} onClick={() => void run(a, () => assignTicket(api, t.id), () => ({ title: "Assigned to you" }))}>
+          <button {...common} key={a} className={cn(buttonClass, sheetBtn)} onClick={() => void run(a, () => assignTicket(api, t.id), () => ({ title: "Assigned to you" }))}>
             <User aria-hidden="true" className="size-4" />
             Assign to me
           </button>
         );
       case "ask":
         return (
-          <button {...common} key={a} className={cn(buttonClass, "h-8")} onClick={() => setModal("ask")}>
+          <button {...common} key={a} className={cn(buttonClass, sheetBtn)} onClick={() => setModal("ask")}>
             <Mail aria-hidden="true" className="size-4" />
             Ask requester
           </button>
         );
       case "reply":
         return (
-          <button {...common} key={a} className={cn(viewer === "requester" ? primaryClass : buttonClass, "h-8")} onClick={() => setModal("reply")}>
-            <MessageSquare aria-hidden="true" className="size-4" />
+          <button {...common} key={a} className={cn(viewer === "requester" ? primaryClass : buttonClass, sheetBtn)} onClick={() => setModal("reply")}>
+            <Mail aria-hidden="true" className="size-4" />
             Add a reply
           </button>
         );
       case "note":
         return (
-          <button {...common} key={a} className={cn(buttonClass, "h-8")} onClick={() => setModal("note")}>
+          <button {...common} key={a} className={cn(buttonClass, sheetBtn)} onClick={() => setModal("note")}>
             <StickyNote aria-hidden="true" className="size-4" />
             Add internal note
           </button>
         );
       case "rate":
         return (
-          <button {...common} key={a} className={cn(buttonClass, "h-8")} onClick={() => setModal("rate")}>
+          <button {...common} key={a} className={cn(buttonClass, sheetBtn)} onClick={() => setModal("rate")}>
             <Star aria-hidden="true" className="size-4" />
             Rate the help
           </button>
         );
       case "resolve":
         return (
-          <button {...common} key={a} className={cn(primaryClass, "h-8")} onClick={() => setModal("resolve")}>
+          <button {...common} key={a} className={cn(primaryClass, sheetBtn)} onClick={() => setModal("resolve")}>
             <Check aria-hidden="true" className="size-4" />
             Resolve
           </button>
         );
       case "close":
         return (
-          <button {...common} key={a} className={cn(buttonClass, "h-8")} onClick={() => void run(a, () => closeTicket(api, t.id), () => ({ title: `${t.number} closed` }))}>
+          <button {...common} key={a} className={cn(buttonClass, sheetBtn)} onClick={() => void run(a, () => closeTicket(api, t.id), () => ({ title: `${t.number} closed` }))}>
             <X aria-hidden="true" className="size-4" />
             Close ticket
           </button>
         );
       case "reopen":
         return (
-          <button {...common} key={a} className={cn(buttonClass, "h-8")} onClick={() => void run(a, () => reopenTicket(api, t.id), () => ({ title: `${t.number} reopened` }))}>
-            <RotateCcw aria-hidden="true" className="size-4" />
+          <button {...common} key={a} className={cn(buttonClass, sheetBtn)} onClick={() => void run(a, () => reopenTicket(api, t.id), () => ({ title: `${t.number} reopened` }))}>
+            <Undo2 aria-hidden="true" className="size-4" />
             Reopen
           </button>
         );
@@ -282,7 +344,7 @@ export function TicketSheet({
   let body: ReactNode;
   if (!d || !t) {
     body =
-      state.kind === "loading" ? <LoadingRows rows={4} label="Loading the ticket" /> : <ErrorState message={`This ticket could not be loaded. ${failMessage(state as Fail)}`} onRetry={reload} />;
+      state.kind === "loading" || state.kind === "ok" ? <LoadingRows rows={4} label="Loading the ticket" /> : <ErrorState message={`This ticket could not be loaded. ${failMessage(state as Fail)}`} onRetry={reload} />;
   } else if (tab === "details") {
     const question = [...d.messages].reverse().find((m) => m.kind === "question");
     body = (
@@ -336,10 +398,10 @@ export function TicketSheet({
     );
   }
 
-  const tabs: [Tab, string, number | null][] = [
-    ["details", "Details", null],
-    ["conversation", "Conversation", d ? d.messages.length : null],
-    ["activity", "Activity", d ? d.activity.length : null],
+  const tabs: [Tab, string, number | null, TabIconName][] = [
+    ["details", "Details", null, "info"],
+    ["conversation", "Conversation", d ? d.messages.length : null, "chat"],
+    ["activity", "Activity", d ? d.activity.length : null, "clock"],
   ];
   function tabKeys(e: KeyboardEvent) {
     const i = tabs.findIndex(([x]) => x === tab);
@@ -358,7 +420,9 @@ export function TicketSheet({
       <Dialog open onOpenChange={(o) => !o && onClose()}>
         <DialogContent onKeyDown={keys} className={cn(drawerClass, "sm:max-w-[480px]")}>
           <div className="flex items-start gap-3 border-b border-ac-border px-5 pt-4 pr-12 pb-3">
-            <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-ac-primary-soft text-ac-primary-soft-fg">
+            {/* The sheet head (L1448-1450; UX-E-209): a bordered neutral tile and a 20px rectangular
+                status badge with no dot. */}
+            <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-ac-border bg-ac-surface-2 text-ac-fg-2">
               <LifeBuoy className="size-[18px]" />
             </span>
             <div className="grid min-w-0 flex-1 gap-1">
@@ -366,7 +430,7 @@ export function TicketSheet({
                 <DialogTitle ref={titleRef} tabIndex={-1} className="pr-0 break-words outline-none">
                   {t?.subject ?? "Ticket"}
                 </DialogTitle>
-                {t && <StatusPill status={t.status} viewer={viewer} />}
+                {t && <SheetBadge status={t.status} viewer={viewer} />}
               </div>
               <DialogDescription asChild>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -376,7 +440,7 @@ export function TicketSheet({
                       <span className="inline-flex h-[22px] items-center rounded-full bg-ac-surface-2 px-2 text-[11.5px] font-semibold text-ac-fg-2">{`Updated ${updatedWords(t.updatedAt, timeZone)}`}</span>
                     </>
                   ) : (
-                    <span>Loading</span>
+                    <Skeleton role="status" aria-label="Loading" className="h-4 w-64 max-w-full rounded" />
                   )}
                 </div>
               </DialogDescription>
@@ -387,8 +451,8 @@ export function TicketSheet({
               {actions.map(button)}
             </div>
           )}
-          <div role="tablist" aria-label="Ticket" onKeyDown={tabKeys} className="flex gap-1 overflow-x-auto border-b border-ac-border px-3">
-            {tabs.map(([x, label, n]) => (
+          <div role="tablist" aria-label="Ticket" onKeyDown={tabKeys} className={cn(tabStripClass, "mx-0 px-3")}>
+            {tabs.map(([x, label, n, icon]) => (
               <button
                 key={x}
                 id={`${tabsId}-tab-${x}`}
@@ -398,13 +462,11 @@ export function TicketSheet({
                 aria-controls={`${tabsId}-pane`}
                 tabIndex={tab === x ? 0 : -1}
                 onClick={() => setTab(x)}
-                className={cn(
-                  "-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-[13px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-                  tab === x ? "border-ac-primary text-ac-fg" : "border-transparent text-ac-muted hover:text-ac-fg",
-                )}
+                className={cn(tabClass(tab === x), "h-9")}
               >
+                <TabIcon icon={icon} />
                 {label}
-                {n !== null && <span className="inline-grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ac-surface-2 px-1 text-[11px] font-semibold text-ac-fg-2 tabular-nums">{n}</span>}
+                {n !== null && <TabCount n={n} />}
               </button>
             ))}
           </div>
@@ -415,19 +477,35 @@ export function TicketSheet({
             tabIndex={0}
             className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-5 py-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 focus-visible:ring-inset"
           >
-            {flash && <FlashMessage flash={flash} />}
             {problem && <Problem>{problem}</Problem>}
             {body}
           </div>
-          <div className="flex items-center gap-2 border-t border-ac-border px-5 py-2.5 text-[12px] text-ac-muted">
-            <span className="flex-1 tabular-nums">
-              {position.index + 1} of {position.total}
-            </span>
-            <button type="button" className={cn(buttonClass, "h-7 px-2")} aria-label="Previous ticket" disabled={position.index === 0} onClick={() => onMove(-1)}>
-              <ChevronUp aria-hidden="true" className="size-3.5" />
+          {/* Previous and Next (.shnav L1589-1592; UX-E-204): cards naming the neighbouring tickets,
+              with Alt+Up and Alt+Down kept. A card's name is its own two lines (WCAG 2.5.3). */}
+          <div className="grid grid-cols-2 gap-2 border-t border-ac-border px-5 py-2.5">
+            <button
+              type="button"
+              disabled={position.index === 0}
+              onClick={() => onMove(-1)}
+              className="flex min-w-0 items-center gap-2 rounded-[8px] border border-ac-border px-2.5 py-1.5 text-left outline-none ac-hit hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:opacity-50"
+            >
+              <ChevronLeft aria-hidden="true" className="size-3.5 shrink-0 text-ac-muted" />
+              <span className="grid min-w-0">
+                <span className="text-[11px] text-ac-muted">Previous</span>{" "}
+                <span className="truncate text-[12.5px] font-semibold text-ac-fg">{position.prev?.subject ?? "None"}</span>
+              </span>
             </button>
-            <button type="button" className={cn(buttonClass, "h-7 px-2")} aria-label="Next ticket" disabled={position.index >= position.total - 1} onClick={() => onMove(1)}>
-              <ChevronDown aria-hidden="true" className="size-3.5" />
+            <button
+              type="button"
+              disabled={position.index >= position.total - 1}
+              onClick={() => onMove(1)}
+              className="flex min-w-0 items-center justify-end gap-2 rounded-[8px] border border-ac-border px-2.5 py-1.5 text-right outline-none ac-hit hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:opacity-50"
+            >
+              <span className="grid min-w-0">
+                <span className="text-[11px] text-ac-muted">Next</span>{" "}
+                <span className="truncate text-[12.5px] font-semibold text-ac-fg">{position.next?.subject ?? "None"}</span>
+              </span>
+              <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-ac-muted" />
             </button>
           </div>
         </DialogContent>
@@ -446,6 +524,13 @@ export function TicketSheet({
         <MessageDialog
           kind={modal}
           detail={d}
+          api={api}
+          putFetch={putFetch}
+          onAttached={(next) => {
+            // The files are on the ticket whether or not the reply then goes out: show them.
+            setFresh({ of: state, data: next });
+            onChanged();
+          }}
           send={(text) =>
             modal === "reply"
               ? replyToTicket(api, t.id, text)
@@ -507,8 +592,34 @@ const WORDS: Record<MessageKind, { title: (d: TicketDetail) => string; descripti
   },
 };
 
-function MessageDialog({ kind, detail, send, onClose, onDone }: { kind: MessageKind; detail: TicketDetail; send: (text: string) => Promise<Result<TicketDetail>>; onClose: () => void; onDone: (d: TicketDetail) => void }) {
+function MessageDialog({
+  kind,
+  detail,
+  api,
+  putFetch,
+  onAttached,
+  send,
+  onClose,
+  onDone,
+}: {
+  kind: MessageKind;
+  detail: TicketDetail;
+  api: ApiClient;
+  putFetch?: typeof fetch;
+  /** The ticket after a reply's files were attached to it. */
+  onAttached: (d: TicketDetail) => void;
+  send: (text: string) => Promise<Result<TicketDetail>>;
+  onClose: () => void;
+  onDone: (d: TicketDetail) => void;
+}) {
   const [text, setText] = useState("");
+  // "Attach a file" on a reply (L2336; UX-E-203), while the ticket takes files: the chosen files are
+  // attached to the ticket first, then the reply is sent, so a reply never goes out saying "see the
+  // file" without it. A file that fails holds the reply back with its reason beside it.
+  const queue = useFileQueue();
+  const takesFiles = kind === "reply" && detail.actions.includes("attach");
+  // Room left on the ticket: its files (those just attached from here are among them) and the ones still queued.
+  const room = TICKET_FILE_LIMIT - (detail.attachments?.length ?? 0) - queue.items.filter((q) => q.state !== "attached").length;
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -523,6 +634,15 @@ function MessageDialog({ kind, detail, send, onClose, onDone }: { kind: MessageK
     setProblem(null);
     if (messageError(kind, text)) return focusFirstError();
     setBusy(true);
+    if (queue.items.some((q) => q.state !== "attached")) {
+      const out = await sendQueue(api, detail.ticket.id, queue.items, queue.patch, putFetch);
+      if (out.signedOut) return goToSignIn();
+      if (out.detail) onAttached(out.detail);
+      if (out.failed > 0) {
+        setBusy(false);
+        return setProblem("The reply was not sent: a file couldn't be attached. Remove it or try again.");
+      }
+    }
     const r = await send(text.trim());
     setBusy(false);
     if (r.kind === "ok") return onDone(r.data);
@@ -561,6 +681,7 @@ function MessageDialog({ kind, detail, send, onClose, onDone }: { kind: MessageK
             {error}
           </p>
         )}
+        {takesFiles && <FileQueue label="Attach a file" items={queue.items} room={room} disabled={busy} onAdd={queue.add} onRemove={queue.remove} />}
       </div>
     </FormDialog>
   );

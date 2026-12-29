@@ -11,14 +11,14 @@
 // {company} and {link} only; one design for every email (no Classic/Minimal/... choice, X-25); no
 // "Turn all off", no button label or sender to edit. "Send test" (IMP-151) sends the saved template,
 // with the sample values, to the caller alone (the demo console in the demo).
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Eye, Lock, Mail, PenLine, Search, Send } from "lucide-react";
+import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Eye, Lock, Mail, Pencil, Search, Send, Save } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Busy, buttonClass, cardClass, ErrorState, inputClass, LoadingRows, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
+import { toasts } from "@/components/app/toast";
 import { sendTemplateTest } from "@/features/integrations/integrations-client";
 import { getSettings, updateSettings, type NotificationSettings, type NotificationTemplate } from "./notifications-client";
 import { checkTemplate, notificationRefusal, PLACEHOLDERS, previewSegments, type TemplateText } from "./notifications-logic";
@@ -40,11 +40,14 @@ export function EmailTemplates({ api, organization }: { api: ApiClient; organiza
   const [query, setQuery] = useState("");
   const [drafts, setDrafts] = useState<Record<string, TemplateText>>({});
 
-  useEffect(() => {
-    if (state.kind !== "ok") return;
+  // Each answer replaces the templates, and the first one is chosen if none is yet. Copied while
+  // rendering (the answer last copied is kept), so the editor is drawn with it at once.
+  const [from, setFrom] = useState<unknown>(null);
+  if (state.kind === "ok" && from !== state) {
+    setFrom(state);
     setData(state.data);
     setCurrent((c) => c ?? state.data.templates[0]?.notificationType ?? null);
-  }, [state]);
+  }
 
   if (state.kind === "loading" || (state.kind === "ok" && !data)) return <LoadingRows rows={4} label="Loading email templates" />;
   if (state.kind !== "ok") return <ErrorState message={notificationRefusal(state)} onRetry={reload} />;
@@ -200,7 +203,6 @@ function Editor({
   const [highlight, setHighlight] = useState(true);
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [busy, setBusy] = useState<"save" | "switch" | "test" | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const subjectRef = useRef<HTMLInputElement>(null);
   const introRef = useRef<HTMLTextAreaElement>(null);
@@ -218,7 +220,6 @@ function Editor({
 
   async function put(body: { subject: string; intro: string; enabled: boolean }, kind: "save" | "switch") {
     setBusy(kind);
-    setFlash(null);
     setProblem(null);
     const r = await updateSettings(api, { templates: [{ notificationType: t.notificationType, ...body }] });
     setBusy(null);
@@ -245,28 +246,30 @@ function Editor({
     const first = (["subject", "intro"] as const).find((f) => found[f]);
     if (first) return focusField(first);
     if (await put({ subject: draft.subject.trim(), intro: draft.intro.trim(), enabled: t.enabled }, "save"))
-      setFlash({ title: `${t.name} saved`, detail: "Used for every email from now on." });
+      toasts.success({ title: `${t.name} saved`, description: "Used for every email from now on." });
   }
 
-  async function toggle(enabled: boolean) {
+  // Outcomes are toasts (D-68); turning an email on or off can be undone from the toast, which
+  // switches it back.
+  async function toggle(enabled: boolean, undoable = true) {
     if (await put({ subject: t.subject, intro: t.intro, enabled }, "switch"))
-      setFlash(
-        enabled
-          ? { title: `${t.name} turned on`, detail: "It will be sent automatically again." }
-          : { title: `${t.name} turned off`, detail: "The portal won't send this email until you turn it back on." },
-      );
+      toasts.success({
+        ...(enabled
+          ? { title: `${t.name} turned on`, description: "It will be sent automatically again." }
+          : { title: `${t.name} turned off`, description: "The portal won't send this email until you turn it back on." }),
+        ...(undoable ? { actions: [{ label: "Undo", onClick: () => void toggle(!enabled, false) }] } : {}),
+      });
   }
 
   async function sendTest() {
     setBusy("test");
-    setFlash(null);
     setProblem(null);
     const r = await sendTemplateTest(api, t.notificationType);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") {
       const subject = t.subject.replace(/\{(first_name|company|link)\}/g, (_, k: keyof typeof sample) => sample[k]);
-      return setFlash({ title: "Test sent to your email", detail: `“${subject}” with sample data, to the demo console.` });
+      return void toasts.success({ title: "Test sent to your email", description: `“${subject}” with sample data, to the demo console.` });
     }
     if (r.kind === "conflict" && r.code === "email_not_configured") return setProblem("No outgoing email is set up, so no test can be sent.");
     if (r.kind === "limited") return setProblem(`Too many tests. Try again in ${r.minutes} minute${r.minutes === 1 ? "" : "s"}.`);
@@ -312,14 +315,13 @@ function Editor({
           <Switch id={`${id}-on`} checked={t.enabled} disabled={t.mandatory || busy !== null || locked} onCheckedChange={(v) => void toggle(v)} />
         </label>
         <button type="button" className={buttonClass} disabled={busy !== null} onClick={() => void sendTest()}>
-          <Busy busy={busy === "test"} label="Sending…">
-            <Send aria-hidden="true" className="size-3.5" />
+          <Busy busy={busy === "test"} label="Sending…" icon={Send}>
             Send test
           </Busy>
         </button>
         {view === "edit" && (
           <button type="button" className={primaryClass} disabled={busy !== null || !dirty || locked} onClick={() => void save()}>
-            <Busy busy={busy === "save"} label="Saving…">
+            <Busy icon={Save} busy={busy === "save"} label="Saving…">
               Save
             </Busy>
           </button>
@@ -332,7 +334,6 @@ function Editor({
             This email is mandatory and can&apos;t be turned off.
           </p>
         )}
-        {flash && <FlashMessage flash={flash} />}
         {problem && (
           <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
             {problem}
@@ -353,7 +354,7 @@ function Editor({
             {(
               [
                 { v: "preview", label: "Preview", icon: Eye },
-                { v: "edit", label: "Edit", icon: PenLine },
+                { v: "edit", label: "Edit", icon: Pencil },
               ] as const
             ).map(({ v, label, icon: Icon }) => (
               <button
@@ -370,7 +371,7 @@ function Editor({
                   view === v ? "bg-ac-card font-semibold text-ac-fg shadow-xs" : "font-medium text-ac-fg-2 hover:text-ac-fg",
                 )}
               >
-                <Icon aria-hidden="true" className="size-3.5" />
+                <Icon aria-hidden="true" className="size-3.5" strokeWidth={1.8} />
                 {label}
               </button>
             ))}

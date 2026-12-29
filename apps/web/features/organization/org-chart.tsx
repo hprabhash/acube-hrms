@@ -22,7 +22,7 @@ import {
   Users,
 } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { EmptyState, ErrorState, LoadingRows } from "@/components/app/kit";
+import { EmptyState, ErrorState, LoadingRows, IconTip } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -178,7 +178,7 @@ function ChartView({ people, canOpenProfiles }: { people: EmployeeSummary[]; can
           className={cn(
             // Separate structures sit side by side, or one above another on a narrow screen.
             "absolute top-[76px] left-1/2 flex w-max gap-12 origin-top max-[720px]:flex-col max-[720px]:items-center",
-            moved && !dragging && "transition-transform duration-300 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none",
+            moved && !dragging && "transition-transform duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none",
           )}
           style={{ transform: `translate(-50%, 0) translate(${view.x}px, ${view.y}px) scale(${view.z})` }}
         >
@@ -210,15 +210,15 @@ function ChartView({ people, canOpenProfiles }: { people: EmployeeSummary[]; can
           className="absolute bottom-4 left-1/2 z-[3] flex max-w-[calc(100%-16px)] -translate-x-1/2 flex-wrap items-center justify-center gap-1 rounded-xl border border-ac-glass-border bg-ac-glass p-1 backdrop-blur-md"
         >
           <Group label="Move chart">
-            <Ctl label="Move left" onClick={() => pan(PAN, 0)} icon={<ChevronLeft className="size-[15px]" />} />
-            <Ctl label="Move up" onClick={() => pan(0, PAN)} icon={<ChevronUp className="size-[15px]" />} />
-            <Ctl label="Move down" onClick={() => pan(0, -PAN)} icon={<ChevronDown className="size-[15px]" />} />
-            <Ctl label="Move right" onClick={() => pan(-PAN, 0)} icon={<ChevronRight className="size-[15px]" />} />
-            <Ctl label="Re-centre" onClick={() => setView((v) => ({ ...v, x: 0, y: 0 }))} icon={<Crosshair className="size-3.5" />} />
+            <Ctl label="Move left" onClick={() => pan(PAN, 0)} icon={<ChevronLeft className="size-4" />} />
+            <Ctl label="Move up" onClick={() => pan(0, PAN)} icon={<ChevronUp className="size-4" />} />
+            <Ctl label="Move down" onClick={() => pan(0, -PAN)} icon={<ChevronDown className="size-4" />} />
+            <Ctl label="Move right" onClick={() => pan(-PAN, 0)} icon={<ChevronRight className="size-4" />} />
+            <Ctl label="Re-centre" onClick={() => setView((v) => ({ ...v, x: 0, y: 0 }))} icon={<Crosshair className="size-4" />} />
           </Group>
           <span aria-hidden="true" className="mx-[3px] h-5 w-px bg-ac-border" />
           <Group label="Zoom">
-            <Ctl label="Zoom out" disabled={view.z <= MIN_ZOOM} onClick={() => zoom(-ZOOM_STEP)} icon={<Minus className="size-[15px]" />} />
+            <Ctl label="Zoom out" disabled={view.z <= MIN_ZOOM} onClick={() => zoom(-ZOOM_STEP)} icon={<Minus className="size-4" />} />
             <button
               type="button"
               aria-label={`Zoom ${pct}. Reset to 100%`}
@@ -227,15 +227,15 @@ function ChartView({ people, canOpenProfiles }: { people: EmployeeSummary[]; can
             >
               {pct}
             </button>
-            <Ctl label="Zoom in" disabled={view.z >= MAX_ZOOM} onClick={() => zoom(ZOOM_STEP)} icon={<Plus className="size-[15px]" />} />
-            <Ctl label="Fit to screen" onClick={fit} icon={<Maximize className="size-[15px]" />} />
+            <Ctl label="Zoom in" disabled={view.z >= MAX_ZOOM} onClick={() => zoom(ZOOM_STEP)} icon={<Plus className="size-4" />} />
+            <Ctl label="Fit to screen" onClick={fit} icon={<Maximize className="size-4" />} />
           </Group>
           {toggles.length > 0 && (
             <>
               <span aria-hidden="true" className="mx-[3px] h-5 w-px bg-ac-border" />
               <Group label="Teams">
-                <Ctl label="Expand all teams" text="Expand" onClick={() => setOpen(new Set(toggles))} icon={<ChevronsUpDown className="size-3.5" />} />
-                <Ctl label="Collapse all teams" text="Collapse" onClick={() => setOpen(new Set())} icon={<ChevronsDownUp className="size-3.5" />} />
+                <Ctl label="Expand all teams" text="Expand" onClick={() => setOpen(new Set(toggles))} icon={<ChevronsUpDown className="size-4" />} />
+                <Ctl label="Collapse all teams" text="Collapse" onClick={() => setOpen(new Set())} icon={<ChevronsDownUp className="size-4" />} />
               </Group>
             </>
           )}
@@ -255,19 +255,20 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
 
 function Ctl({ label, text, icon, onClick, disabled }: { label: string; text?: string; icon: ReactNode; onClick: () => void; disabled?: boolean }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-      className="inline-flex h-[30px] min-w-[30px] items-center justify-center gap-[5px] rounded-lg px-1.5 text-[12px] font-medium text-ac-fg-2 outline-none hover:bg-ac-hover hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:cursor-not-allowed disabled:opacity-35"
-    >
-      <span aria-hidden="true" className="grid">
-        {icon}
-      </span>
-      {text && <span aria-hidden="true">{text}</span>}
-    </button>
+    <IconTip tip={label}>
+      <button
+        type="button"
+        aria-label={label}
+        disabled={disabled}
+        onClick={onClick}
+        className="inline-flex h-[30px] min-w-[30px] items-center justify-center gap-[5px] rounded-lg px-1.5 text-[12px] font-medium text-ac-fg-2 outline-none hover:bg-ac-hover hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:cursor-not-allowed disabled:opacity-35"
+      >
+        <span aria-hidden="true" className="grid">
+          {icon}
+        </span>
+        {text && <span aria-hidden="true">{text}</span>}
+      </button>
+    </IconTip>
   );
 }
 
@@ -290,7 +291,7 @@ function Name({ p, canOpenProfiles, className, children }: { p: ChartPerson; can
   );
 }
 
-const card = "transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(.2,.8,.2,1)] hover:-translate-y-0.5 hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0";
+const card = "transition-[transform,box-shadow] duration-200 ease-(--ease-out) ac-lift hover:-translate-y-0.5 hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0";
 // Connectors (L169-174): a stem above the row, a stem above each child and a rail between them.
 const kidsRow = "relative flex justify-center gap-4 pt-7 before:absolute before:top-0 before:left-1/2 before:h-3.5 before:w-px before:bg-ac-border-strong";
 const kid =
@@ -354,15 +355,17 @@ function Second({ node, open, toggle, canOpenProfiles }: { node: ChartNode; open
           <span className="block truncate text-[11px] text-ac-muted">{b.title}</span>
         </Name>
         {node.kids.length > 0 && (
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-label={`Show the team of ${b.name}`}
-            onClick={toggle}
-            className="grid size-6 place-items-center rounded-md border border-ac-border bg-ac-surface-2 text-ac-fg-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50"
-          >
-            <ChevronDown aria-hidden="true" className={cn("size-[13px] transition-transform duration-200 motion-reduce:transition-none", open && "rotate-180")} />
-          </button>
+          <IconTip tip={`Show the team of ${b.name}`}>
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-label={`Show the team of ${b.name}`}
+              onClick={toggle}
+              className="grid size-6 place-items-center rounded-md border border-ac-border bg-ac-surface-2 text-ac-fg-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50"
+            >
+              <ChevronDown aria-hidden="true" className={cn("size-3.5 transition-transform duration-200 motion-reduce:transition-none", open && "rotate-180")} />
+            </button>
+          </IconTip>
         )}
       </div>
       {open && (

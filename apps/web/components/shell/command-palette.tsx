@@ -26,16 +26,15 @@ interface Row extends PaletteItem {
 }
 
 const GROUPS: PaletteGroup[] = ["Pages", "Actions", "People"];
+const NOBODY: { q: string; rows: Row[] } = { q: "", rows: [] };
 
 /** People matching the query; `pending` until the answer for this exact query is in. */
 function usePeople(query: string, enabled: boolean, csrfToken: string) {
   const api = useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
-  const [found, setFound] = useState<{ q: string; rows: Row[] }>({ q: "", rows: [] });
+  const [found, setFound] = useState<{ q: string; rows: Row[] }>(NOBODY);
   const q = query.trim();
   const wanted = enabled && q.length >= 2;
-  useEffect(() => {
-    if (!enabled) setFound({ q: "", rows: [] }); // drop people's names once closed
-  }, [enabled]);
+  if (!enabled && found !== NOBODY) setFound(NOBODY); // drop people's names once closed
   useEffect(() => {
     if (!wanted) return;
     let live = true;
@@ -122,11 +121,15 @@ export function CommandPalette({
 
   return (
     <Dialog open={open} onOpenChange={(o) => (o ? onOpenChange(true) : close())}>
-      <DialogContent className="top-[12vh] max-h-[min(560px,76vh)] max-w-[580px] translate-y-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0">
+      {/* UX-A-014 (Main.dc.html L1241-1262): a 580px shell on --ac-surface-2 with 18px corners; the
+          52px input row has no divider; the results are an inset popover card; group headers are
+          12px/500 in sentence case; rows are 34px with a bare 16px muted icon and the sub-text
+          inline; people get a 20px avatar; the 13px key legend has no top border. */}
+      <DialogContent className="top-[12vh] max-h-[min(560px,76vh)] max-w-[580px] translate-y-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-[18px] bg-ac-surface-2 p-0 text-[14px] shadow-ac-pop">
         <DialogTitle className="sr-only">{label}</DialogTitle>
         <DialogDescription className="sr-only">Type to filter. Use the arrow keys to move and Enter to open.</DialogDescription>
-        <div className="flex items-center gap-2.5 border-b border-ac-border px-4">
-          <Search aria-hidden="true" className="size-4 shrink-0 text-ac-muted" />
+        <div className="flex h-[52px] items-center gap-2.5 px-5">
+          <Search aria-hidden="true" className="size-4 shrink-0 text-ac-muted" strokeWidth={1.75} />
           <input
             role="combobox"
             aria-expanded="true"
@@ -155,62 +158,70 @@ export function CommandPalette({
                 choose(rows[index]);
               }
             }}
-            className="h-[52px] min-w-0 flex-1 bg-transparent pr-8 text-[15px] text-ac-fg outline-none placeholder:text-ac-muted"
+            className="h-full min-w-0 flex-1 bg-transparent pr-8 text-[15px] text-ac-fg outline-none placeholder:text-ac-muted"
           />
         </div>
-        <div ref={listRef} id={listId} role="listbox" aria-label={label} className="min-h-0 overflow-y-auto p-1.5">
-          {GROUPS.map((group, g) => {
-            const inGroup = rows.map((row, i) => ({ row, i })).filter((x) => x.row.group === group);
-            if (!inGroup.length) return null;
-            const first = rows.findIndex((r) => r.group === group) === 0;
-            return (
-              <div key={group} role="group" aria-labelledby={`${listId}-g${g}`}>
-                <div
-                  id={`${listId}-g${g}`}
-                  className={`px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-ac-muted ${first ? "pt-1.5" : "mt-1.5 border-t border-ac-border pt-2.5"}`}
-                >
-                  {group}
+        <div className="mx-1.5 flex min-h-0 flex-col overflow-hidden rounded-[14px] border border-ac-border bg-ac-popover shadow-[0_1px_2px_var(--ac-scrim)]">
+          <div ref={listRef} id={listId} role="listbox" aria-label={label} className={rows.length ? "min-h-0 overflow-y-auto px-2 pt-1.5 pb-2" : ""}>
+            {GROUPS.map((group, g) => {
+              const inGroup = rows.map((row, i) => ({ row, i })).filter((x) => x.row.group === group);
+              if (!inGroup.length) return null;
+              const first = rows.findIndex((r) => r.group === group) === 0;
+              return (
+                <div key={group} role="group" aria-labelledby={`${listId}-g${g}`}>
+                  <div
+                    id={`${listId}-g${g}`}
+                    data-palette-group=""
+                    className={`px-2 pb-1.5 text-[12px] font-medium text-ac-muted ${first ? "pt-1.5" : "mt-1.5 border-t border-ac-border pt-2.5"}`}
+                  >
+                    {group}
+                  </div>
+                  {inGroup.map(({ row, i }) => {
+                    const on = i === index;
+                    const sub = row.person ? row.person.sub : row.hint;
+                    return (
+                      <div
+                        key={row.id}
+                        id={optionId(i)}
+                        role="option"
+                        aria-selected={on}
+                        onMouseMove={() => setActive(i)}
+                        onClick={() => choose(row)}
+                        className={`flex h-[34px] cursor-pointer items-center gap-2.5 rounded-lg px-2 text-ac-fg ${on ? "bg-ac-hover" : ""}`}
+                      >
+                        {row.person ? (
+                          <UserAvatar name={row.person.name} className="size-5 text-[8px]" />
+                        ) : (
+                          <span aria-hidden="true" className="grid shrink-0 text-ac-muted">
+                            {row.icon ? <NavIcon name={row.icon} size={16} /> : <CornerDownLeft className="size-4" strokeWidth={1.75} />}
+                          </span>
+                        )}
+                        <span className="min-w-0 flex-1 truncate font-medium">
+                          {row.label}
+                          {sub && <span className="font-normal text-ac-muted">{`  ${sub}`}</span>}
+                        </span>
+                        {row.keys && (
+                          <span aria-hidden="true" className="hidden items-center gap-1 text-[12px] text-ac-muted sm:inline-flex">
+                            {row.keys.map((k) => (
+                              <kbd key={k} className="min-w-3.5 px-0.5 text-center font-sans font-medium">
+                                {k}
+                              </kbd>
+                            ))}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
-                {inGroup.map(({ row, i }) => {
-                  const on = i === index;
-                  return (
-                    <div
-                      key={row.id}
-                      id={optionId(i)}
-                      role="option"
-                      aria-selected={on}
-                      onMouseMove={() => setActive(i)}
-                      onClick={() => choose(row)}
-                      className={`flex h-10 cursor-pointer items-center gap-2.5 rounded-lg px-2 text-[13px] text-ac-fg ${on ? "bg-ac-hover" : ""}`}
-                    >
-                      {row.person ? (
-                        <UserAvatar name={row.person.name} className="size-6 text-[9.5px]" />
-                      ) : (
-                        <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-md bg-ac-surface-2 text-ac-fg-2">
-                          {row.icon ? <NavIcon name={row.icon} size={14} /> : <CornerDownLeft className="size-3.5" />}
-                        </span>
-                      )}
-                      <span className="min-w-0 flex-1 truncate font-medium">{row.label}</span>
-                      <span className="truncate text-[12px] text-ac-muted">{row.person ? row.person.sub : row.hint}</span>
-                      {row.keys && (
-                        <span aria-hidden="true" className="hidden gap-1 sm:inline-flex">
-                          {row.keys.map((k) => (
-                            <Kbd key={k}>{k}</Kbd>
-                          ))}
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
+          <p role="status" className={rows.length ? "sr-only" : "px-4 py-9 text-center text-[13px] text-ac-muted"}>
+            {status}
+          </p>
         </div>
-        <p role="status" className={rows.length ? "sr-only" : "px-4 py-8 text-center text-[13px] text-ac-muted"}>
-          {status}
-        </p>
-        <div aria-hidden="true" className="flex items-center gap-4 border-t border-ac-border px-4 py-2.5 text-[12px] text-ac-muted max-sm:hidden">
-          <span className="inline-flex items-center gap-2"><Kbd>↑</Kbd><Kbd>↓</Kbd>Navigate</span>
+        <div aria-hidden="true" className="flex items-center gap-3.5 px-5 py-2.5 text-[13px] text-ac-muted max-sm:hidden">
+          <span className="inline-flex items-center gap-2"><span className="inline-flex gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd></span>Navigate</span>
           <span className="inline-flex items-center gap-2"><Kbd>↵</Kbd>Open</span>
           <span className="ml-auto inline-flex items-center gap-2"><Kbd>Esc</Kbd>Close</span>
         </div>

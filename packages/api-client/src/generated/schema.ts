@@ -454,7 +454,7 @@ export type paths = {
         };
         /**
          * Requests to IT
-         * @description Everyone's requests, newest first, by status.
+         * @description Everyone's requests, newest first, by status. The answer also counts the requests in the caller's reach by stage and by kind (`statusCounts`, `kindCounts`).
          */
         readonly get: operations["listAssetRequests"];
         readonly put?: never;
@@ -481,6 +481,88 @@ export type paths = {
          * @description submitted → approved or rejected (with a note); approved → with_vendor, ready or closed; with_vendor → ready; ready → closed. Another move is a 409 bad_stage. Nobody moves their own request (404).
          */
         readonly post: operations["advanceAssetRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/asset-requests/{requestId}/loaner": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Hand over a loaner for a repair
+         * @description D-80 (12): for a repair request that asked for one, IT hands an in-stock device (409 not_in_stock) to the requester as an ordinary custody due back on the return-by date, once (409 loaner_given), while the request is open (409 not_open). A request without the ask is a 409 no_loaner_asked. Nobody hands a loaner for their own request (404). The loaner is out until that custody is returned through the asset's return.
+         */
+        readonly post: operations["handOverAssetLoaner"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/asset-requests/bulk-advance": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Approve or reject several submitted requests at once
+         * @description UX-E-120 (owner decision D-79): one confirmation approves, or rejects with one note, up to 50 submitted requests, as advanceAssetRequest would one by one: each in its own transaction, each audited (asset_request.advanced), each requester told. A rejection needs the note, given to each request. A request no longer submitted is refused (bad_stage), one the caller may not act on is refused (not_found or forbidden), and nobody moves their own (not_found). One refusal never stops the others; each request's outcome is returned in the order sent.
+         */
+        readonly post: operations["advanceAssetRequestsInBulk"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/asset-requests/exports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Export the asset requests as CSV
+         * @description D-75 (owner decision 2026-12-26; D-08): Every request GET /asset-requests lists to the caller, every page: requester, kind, urgency, asset, details, status, raised and last updated dates and the resolution note. Kept as a private CSV export file of the caller's; it needs assets.requests.export besides the read access, held by no role by default.
+         */
+        readonly post: operations["exportAssetRequests"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/asset-summary": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Inventory figures
+         * @description Counts of the devices and licences the caller's own lists return (`GET /assets`, `GET /licences`): devices by status, and those not retired whose warranty ends within the days asked (90 by default, as for the due report) or has already ended. Nothing is stored; every figure is counted on request.
+         */
+        readonly get: operations["getAssetSummary"];
+        readonly put?: never;
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -682,6 +764,26 @@ export type paths = {
          * @description Records which safeguards are in place, confirmed by the caller now. All eight are needed before a woman is rostered at night.
          */
         readonly put: operations["confirmNightSafeguards"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/attendance-settings/policy-document": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Choose the attendance policy
+         * @description UX-C-032 (owner decision D-82; IMP-401): links one of the company's policy documents, not archived and with a published version, as the attendance policy, or none (null). Versioned and locked with the attendance area.
+         */
+        readonly put: operations["setAttendancePolicyDocument"];
         readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
@@ -931,6 +1033,52 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/attendance/locks/{period}/relock": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                /** @description The month, `YYYY-MM`. */
+                readonly period: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Lock an unlocked payroll month's attendance again
+         * @description Ends HR's open unlock of the month: corrections for its days are refused again. 409 not_unlocked when the month has no open unlock. Audited by the database (attendance.relocked).
+         */
+        readonly post: operations["relockAttendanceMonth"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/attendance/locks/{period}/unlock": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                /** @description The month, `YYYY-MM`. */
+                readonly period: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Unlock a payroll month's attendance
+         * @description Approving a month's regular payroll run locks that month's attendance: no correction for a day in it may be asked for or approved (409 period_closed). HR unlocks it with a reason so corrections can be made again, until it is locked again. 409 not_locked when the month is not locked (no approved run, or already unlocked); 404 is not answered for a well-formed month. Audited by the database (attendance.unlocked).
+         */
+        readonly post: operations["unlockAttendanceMonth"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/attendance/overtime": {
         readonly parameters: {
             readonly query?: never;
@@ -943,6 +1091,26 @@ export type paths = {
          * @description Z-32g1 (owner decision D-22b (5); research 2026-12-15 section 2, provisional defaults; no compliance claimed): the overtime of the people the caller's attendance.view or attendance.manage grant covers, counted for everyone whether or not it is paid. A week runs Monday to Sunday and counts in the month of its Sunday. It counts the larger of the minutes beyond each day's state daily cap and the minutes beyond the weekly limit (48 hours by default, a company setting), the more favourable to the worker (OSH Code s.27). The week's total is rounded as the Central Rules r.69(2) do: under 15 minutes of an hour nothing, 15 to 30 minutes half an hour, over 30 minutes an hour. Only people and weeks with overtime are listed.
          */
         readonly get: operations["listAttendanceOvertime"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/attendance/policy": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The attendance policy to read
+         * @description UX-C-032 (owner decision D-82; IMP-401): the attendance policy's version in force, for the attendance pages, when HR chose one and the caller may read it in Policies; null otherwise.
+         */
+        readonly get: operations["getAttendancePolicy"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
@@ -1013,6 +1181,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/attendance/team/reminders": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remind reports who have not checked in today
+         * @description UX-C-030 (D-80 (7)): tells each named report who has not checked in today, on a working day of their shift and not on approved leave, in the app and by email, at most once a day per person whoever sends it. Anyone else named is counted in notPending. Audited (reminder.sent).
+         */
+        readonly post: operations["remindTeamCheckIn"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/attendance/today": {
         readonly parameters: {
             readonly query?: never;
@@ -1067,6 +1255,26 @@ export type paths = {
          * @description Starts a background export to CSV (ADR-009; owner decision D-08). Poll the operation; the result is a file only the starter may download, through a 5-minute link, until it is deleted 24 hours later. Needs audit.export, never implied by audit.view. One export runs at a time in a company (409 export_running) and a person starts at most 10 a day (409 export_limit). The start is audited (audit.export_started), as is each download link (file.download_link_issued).
          */
         readonly post: operations["startAuditExport"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/audit-events/summary": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Audit log figures for today
+         * @description Counts of the log's own events for the company's business date (its time zone): every event since midnight, and the failed sign-ins among them (`auth.sign_in_failed` and `auth.oidc_sign_in_failed`). Counted on request; nothing is stored and nothing is classified beyond the action names the log already holds.
+         */
+        readonly get: operations["getAuditSummary"];
+        readonly put?: never;
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -1436,6 +1644,28 @@ export type paths = {
          * @description The branch head of the design's branch card (Z-51b, IMP-347): an active employee of the company (422 `/employeeId` invalid otherwise), or null to clear it. At the branch's version.
          */
         readonly put: operations["setBranchHead"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/branches/{branchId}/head-office": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly branchId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Make a branch the head office
+         * @description The design's "Head office" tag (UX-B-026, D-79): the company has at most one, so the branch that was it stops being it. An active branch only (409 `branch_inactive`). At the branch's version; both branches are audited as branch.updated (fields: head_office).
+         */
+        readonly put: operations["setHeadOffice"];
         readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
@@ -1840,7 +2070,7 @@ export type paths = {
         };
         /**
          * Aadhaar (last 4 digits, masked)
-         * @description The last 4 digits as XXXX XXXX 1234 with the consent they were recorded with, and the notice in force. Never the full number, which is not stored.
+         * @description The last 4 digits as XXXX XXXX 1234 with the consent they were recorded with, and the notice in force. Never the full number, which is not stored. Each read is audited as employee.aadhaar_viewed, marked sensitive (aadhaar) when the person read is not the reader (D-80 (4)).
          */
         readonly get: operations["getEmployeeAadhaar"];
         /**
@@ -2573,6 +2803,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/employees/{employeeId}/profile-status": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * Whether the person is online, verified by HR, and their profile strength
+         * @description UX-B-016, UX-B-019 (D-80 (1), (2), (3)): online (active in the last 5 minutes, never a last-seen time), "Verified by HR" with its last clearing, and the company's Profile strength items each done or not, never a value. For readers of the record only.
+         */
+        readonly get: operations["getEmployeeProfileStatus"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/employees/{employeeId}/pt-exemption": {
         readonly parameters: {
             readonly query?: never;
@@ -2918,6 +3170,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/employees/{employeeId}/verification": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Mark the record verified by HR
+         * @description UX-B-016 (D-80 (3)): a records manager covering the person marks their record checked, never their own; audited (employee.verified). An approved profile change, or a bank account, PAN or address change, clears it.
+         */
+        readonly post: operations["verifyEmployee"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/employees/{employeeId}/visas": {
         readonly parameters: {
             readonly query?: never;
@@ -2962,6 +3236,126 @@ export type paths = {
          * @description Removes the visa, with the version read (If-Match).
          */
         readonly delete: operations["removeEmployeeVisa"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/bulk/announce": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Announce to the selected people
+         * @description UX-B-013 (D-80 (13)): publishes an announcement now to the selected people only (audience kind people), in their feed and notified (by email too when asked). At most 200 people; a person the caller cannot see is skipped (not_found), as one who has left (exited). Each person is audited (employee.bulk_action) and the post as any (announcement.created).
+         */
+        readonly post: operations["bulkAnnounce"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/bulk/branch": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Move the selected people to a branch
+         * @description UX-B-013 (D-80 (13)): a new position for each person from the date, in the branch, with the same department, designation and manager, as one person's transfer. The branch must be active and within the caller's grant. Skipped: not_found, exited, no_position, same_branch, not_after_current. At most 200 people; each audited.
+         */
+        readonly post: operations["bulkMoveBranch"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/bulk/document-request": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Ask the selected people to upload a document
+         * @description UX-B-013 (D-80 (13); migration 00275): an open request a person for the document type (any but the Aadhaar card) with an optional note, and a notification (document.requested). The request is fulfilled when the person adds a document of that type. Skipped: not_found (outside the caller's documents grant), exited, already_requested (one open a type). At most 200 people; each audited.
+         */
+        readonly post: operations["bulkRequestDocument"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/bulk/manager": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Assign a reporting manager to the selected people
+         * @description UX-B-013 (D-80 (13)): a new position for each person from the date, the same branch, department and designation with the new manager, as one person's change (the current one ends the day before). Skipped: not_found (outside the caller's branches), exited, no_position, self_manager (the manager themself), same_manager, not_after_current. At most 200 people; each audited (employee.bulk_action, and employee.position_changed when done).
+         */
+        readonly post: operations["bulkAssignManager"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/bulk/revoke-access": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Revoke the selected people's portal access
+         * @description UX-B-013 (D-80 (13)): disables sign-in (reason left_company) and ends every session, as Disable sign-in, only for people with an exit date. Skipped: not_found, no_exit_date, no_account, already_disabled, refused (the account rules refuse it, for example the last administrator or someone the caller cannot outrank). At most 200 people; each audited (employee.bulk_action, and user.disabled when done).
+         */
+        readonly post: operations["bulkRevokeAccess"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/exports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Export the employee directory as CSV
+         * @description D-75 (owner decision 2026-12-26; D-08): The whole directory as GET /employees lists it to the caller, every page: code, name, work email, status, department, designation, branch, reporting manager and joining date (the date only where the caller may read the person's record). Kept as a private CSV export file of the caller's; it needs employees.export besides the read access, held by no role by default.
+         */
+        readonly post: operations["exportEmployeeDirectory"];
+        readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
         readonly patch?: never;
@@ -3488,6 +3882,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/hr/appraisal-cycles/{cycleId}/exports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly cycleId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Export a cycle's ratings as CSV
+         * @description UX-E-407 (D-78 (7), owner decision 2026-12-27; D-08): "Export ratings" on HR's cycle: every appraisal of the cycle GET /hr/appraisal-cycles/{cycleId} lists to the caller, with the employee, department, appraiser, stage, when the self-review was submitted, the rating and its label, when it was rated and signed off, and whether HR took the person out. Never a comment or a review. Kept as a private CSV export file of the caller's; it needs appraisals.export besides appraisals.manage, held by no role by default. An unknown cycle is 404.
+         */
+        readonly post: operations["exportAppraisalRatings"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/hr/appraisal-cycles/{cycleId}/people": {
         readonly parameters: {
             readonly query?: never;
@@ -3523,7 +3939,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Remind the people the cycle waits for
-         * @description Z-39b (KL-166): HR reminds, in the app and by email where the company sends it, the employees whose self-review waits (kind self_review) or the appraisers whose rating waits (kind rating), among the employees the caller covers. Once a day per cycle and kind for the company (409 already_reminded); nobody waiting: 409 nobody_waiting; a closed cycle: 409 cycle_closed.
+         * @description Z-39b (KL-166): HR reminds, in the app and by email where the company sends it, the employees whose self-review waits (kind self_review) or the appraisers whose rating waits (kind rating), among the employees the caller covers. Once a day per cycle and kind for the company (409 already_reminded); nobody waiting: 409 nobody_waiting; a closed cycle: 409 cycle_closed. With employeeIds (UX-E-406, D-80 (7)), only those of them, each person at most once a day per cycle and kind whoever sends it; all of them reminded already today: 409 already_reminded.
          */
         readonly post: operations["remindAppraisalCycle"];
         readonly delete?: never;
@@ -3784,6 +4200,55 @@ export type paths = {
         readonly get: operations["getExit"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/exits/{exitId}/asset-recoveries": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly exitId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * Assets not returned and their recoveries
+         * @description UX-E-110 (owner decision D-78 (5)): the devices the leaver still holds, each with the recovery in force for it, and every recovery HR added (withdrawn ones too), newest first. canChange is true while a recovery may be added or withdrawn: the exit is neither withdrawn nor cancelled and its settlement is not approved. Never on the caller's own exit.
+         */
+        readonly get: operations["listExitAssetRecoveries"];
+        readonly put?: never;
+        /**
+         * Recover an asset not returned from the final settlement
+         * @description UX-E-110 (owner decision D-78 (5)): HR enters the value to recover and a note (3 to 300 characters; 422 /note) for a device the leaver still holds (422 /custodyId when they do not). Nothing is worked out or added by the system. The settlement recovers it after loans and advances within what is left of the deduction cap; the rest is shown as receivable. One in force per device (409 recovery_exists); not on a withdrawn or cancelled exit nor once the settlement is approved (409 not_open). Adding one after the settlement is computed marks its inputs changed. Never on the caller's own exit.
+         */
+        readonly post: operations["addExitAssetRecovery"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/exits/{exitId}/asset-recoveries/{recoveryId}/withdraw": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly exitId: string;
+                readonly recoveryId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Withdraw a recovery
+         * @description Withdraws a recovery in force (409 not_active otherwise), for example once the device comes back; kept on record. Not once the settlement is approved (409 not_open). Never on the caller's own exit.
+         */
+        readonly post: operations["withdrawExitAssetRecovery"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -4209,6 +4674,36 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/hr/policies/{documentId}/draft": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * The next version's draft
+         * @description D-66; the draft HR is preparing, never shown to employees. 404 when there is none.
+         */
+        readonly get: operations["getPolicyDraft"];
+        /**
+         * Save the next version's draft
+         * @description D-66: creates the document's one draft, or replaces it as a whole (its label, summary and every chapter, in order). Each chapter is checked as on publishing (422 /chapters/{i}/...); a label already published for the document is 409 version_label_taken. Replacing needs the draft's ETag (If-Match: 428 without it, 412 when stale). An archived document is 409 document_archived.
+         */
+        readonly put: operations["savePolicyDraft"];
+        readonly post?: never;
+        /**
+         * Discard the next version's draft
+         * @description D-66; removes the draft and its chapters. 404 when there is none.
+         */
+        readonly delete: operations["discardPolicyDraft"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/hr/policies/{documentId}/remind": {
         readonly parameters: {
             readonly query?: never;
@@ -4222,7 +4717,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Remind the people who have not acknowledged
-         * @description Tells everyone who has not acknowledged the latest version, in the app (never by email). Once a day per document (409 reminded_recently); a document that asks for no acknowledgement, is archived or has no version is 409 nothing_to_acknowledge. Nobody waiting reminds nobody.
+         * @description Tells everyone who has not acknowledged the latest version, in the app and by email where the company sends it. Once a day per document (409 reminded_recently); a document that asks for no acknowledgement, is archived or has no version is 409 nothing_to_acknowledge. Nobody waiting reminds nobody. With employeeIds (UX-E-008, D-80 (7)): only those of them still waiting, each at most once a day per version whoever sends it, instead of the document's once-a-day reminder.
          */
         readonly post: operations["remindPolicyAcknowledgements"];
         readonly delete?: never;
@@ -4244,7 +4739,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Publish a new version
-         * @description Publishes a ready PDF of purpose policy_document the caller uploaded (the malware scan passed; 422 /fileId otherwise) as the document's next version, with its effective date (422 /effectiveFrom: within a year either side of today) and an optional summary of changes up to 500 (422 /changeSummary). Everyone is asked to acknowledge again. With notify (the default), the employees are told in the app; never by email. An archived document is 409 document_archived.
+         * @description Publishes the document's next version: its text as chapters (D-66; 1 to 200, each checked as PolicyChapterInput says, 422 /chapters/{i}/...), a ready PDF of purpose policy_document the caller uploaded (the malware scan passed; 422 /fileId otherwise), or both; with neither, 422 /chapters. An optional label such as "4.2", unique per document (409 version_label_taken), its effective date (422 /effectiveFrom: within a year either side of today) and an optional summary of changes up to 500 (422 /changeSummary). The chapters are written with the version, never later. While the document has a draft, the publish names the draft's current version (draftVersion; 409 draft_pending without it, 409 draft_changed when it is stale) and the draft is removed in the same transaction. Everyone is asked to acknowledge again. With notify (the default), the employees are told in the app; never by email. An archived document is 409 document_archived.
          */
         readonly post: operations["publishPolicyVersion"];
         readonly delete?: never;
@@ -4286,6 +4781,52 @@ export type paths = {
          */
         readonly get: operations["listIntegrations"];
         readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/job-openings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * List job openings
+         * @description The job openings of the branches the caller's recruitment.manage grant covers (D-80 (5)), newest first; open ones by default.
+         */
+        readonly get: operations["listJobOpenings"];
+        readonly put?: never;
+        /**
+         * Add a job opening
+         * @description An open job opening at a branch the caller covers (D-80 (5)): a title, the department, the branch, optionally the designation, 1 to 999 positions and optionally a target date.
+         */
+        readonly post: operations["createJobOpening"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/job-openings/{openingId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly openingId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Change, close or reopen a job opening
+         * @description Replaces the opening at its version (D-80 (5)); status closed closes it and open opens it again. Never deleted. A move to another branch needs the grant to cover both.
+         */
+        readonly put: operations["updateJobOpening"];
         readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
@@ -4915,7 +5456,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Submit my self-review
-         * @description Once, while the appraisal waits for it (409 self_review_closed otherwise, also once the appraiser has rated), in an open cycle (409 cycle_closed); then it goes to the appraiser, who is told. Up to 4,000 characters (422 /selfReview).
+         * @description Once, while the appraisal waits for it (409 self_review_closed otherwise, also once the appraiser has rated), in an open cycle (409 cycle_closed); then it goes to the appraiser, who is told. Up to 4,000 characters (422 /selfReview). With it, optionally, the employee's own score on the cycle's scale (D-80 (14); 422 /selfScore), shown to the appraiser; it never changes the rating.
          */
         readonly post: operations["submitSelfReview"];
         readonly delete?: never;
@@ -5186,6 +5727,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/attendance/exports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Export my month's attendance as CSV
+         * @description D-75 (owner decision 2026-12-26; D-08): The caller's own month as GET /me/attendance/days shows it: a row per day with the shift, first check-in and last check-out (company time), minutes worked, the marks, leave, work from home and a holiday. Kept as a private CSV export file of the caller's; it needs attendance.own_export besides the read access, held by no role by default.
+         */
+        readonly post: operations["exportMyAttendance"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/attendance/punches": {
         readonly parameters: {
             readonly query?: never;
@@ -5332,6 +5893,26 @@ export type paths = {
          * @description A pending request only; anything else is a 409 not_cancellable (Z-30b).
          */
         readonly post: operations["cancelMyCompOff"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/document-requests": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Documents HR asked me to upload
+         * @description UX-B-013 (00275) the caller's open document requests, newest first.
+         */
+        readonly get: operations["listMyDocumentRequests"];
+        readonly put?: never;
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -6046,6 +6627,52 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/on-duty": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My on-duty requests
+         * @description The caller's on-duty requests, newest first by start date (at most 100).
+         */
+        readonly get: operations["listMyOnDuty"];
+        readonly put?: never;
+        /**
+         * Ask to be on duty
+         * @description UX-A-034 (D-82). Whole days (startDate to endDate, within one month, at least one working day: 422 /startDate no_working_days) or part of one day (fromTime and toTime, the end after the start: 422 /toTime invalid), with the place and the reason. Not over leave, work from home or another on-duty request asked for or approved (409 overlapping_request). Goes to the leave approver (approval request type `on_duty.request`; 409 no_approver without one). An approved day counts as present; a part day counts its hours as worked.
+         */
+        readonly post: operations["requestOnDuty"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/on-duty/{onDutyId}/cancel": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly onDutyId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Withdraw my on-duty request
+         * @description A pending request, or an approved one that has not started; anything else is a 409 not_cancellable.
+         */
+        readonly post: operations["cancelMyOnDuty"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/onboarding": {
         readonly parameters: {
             readonly query?: never;
@@ -6174,6 +6801,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/payslips/{lineId}/email": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly lineId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Email me a link to one of my payslips
+         * @description UX-D-006 (owner decision D-80 (8)): "Email to me" on the payslip sends the caller, at their work email, a link to sign in and open the payslip; the email never carries the payslip, its figures or a file. Only the caller's own payslip in a run marked paid (404 otherwise). One a payslip in 10 minutes: another within them is 409 recently_sent. Mandatory once asked for, so the person's notification choices do not suppress it; the company's email switch still does. The notification it writes is the record.
+         */
+        readonly post: operations["emailMyPayslipLink"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/payslips/{lineId}/pdf": {
         readonly parameters: {
             readonly query?: never;
@@ -6216,6 +6865,46 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/profile-status": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My profile's verification and strength
+         * @description UX-B-016, UX-B-019 (D-80 (1), (3)): "Verified by HR" with its last clearing, and the company's Profile strength items each done or not, for the caller's own record.
+         */
+        readonly get: operations["getMyProfileStatus"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/profile/about": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Write my About paragraph
+         * @description UX-B-019 (owner decision D-79; migration 00274): the caller's own About paragraph on the profile, at most 500 characters, plain text; empty clears it. Read with the record by those who may read it. If-Match carries the profile's ETag (428 without, 412 when stale). Audited (employee.about_updated), never the text.
+         */
+        readonly put: operations["updateMyAbout"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/profile/contact": {
         readonly parameters: {
             readonly query?: never;
@@ -6250,6 +6939,26 @@ export type paths = {
         readonly get: operations["getMyProjectHours"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/project-hours/exports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Export my project hours as CSV
+         * @description D-75 (owner decision 2026-12-26; D-08): The caller's own hours by project as GET /me/project-hours shows them: client, project, project manager, this month's hours and all hours. Kept as a private CSV export file of the caller's; it needs projects.own_export besides the read access, held by no role by default.
+         */
+        readonly post: operations["exportMyProjectHours"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -6499,6 +7208,26 @@ export type paths = {
          * @description Removes the skill, with the version read (If-Match).
          */
         readonly delete: operations["removeMySkill"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/tax-certificates": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My tax certificates
+         * @description The caller's issued Form 16 (to 2025-26) and Form 130 (from 2026-27) parts in force, newest tax year first. Each file downloads through getDownloadLink. Drafts are never listed (the Form 130 Part B/C draft stays payroll's export).
+         */
+        readonly get: operations["getMyTaxCertificates"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
         readonly patch?: never;
@@ -7012,6 +7741,52 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/vpf": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My voluntary PF
+         * @description The percentage in force, a request waiting for payroll, whether this tax year's change is used, the monthly basic plus DA it is worked on, the PF option payroll recorded, and the caller's requests. Needs an employee record (409 no_employee_record).
+         */
+        readonly get: operations["getMyVpf"];
+        readonly put?: never;
+        /**
+         * Ask for a voluntary PF percentage
+         * @description Asks payroll for a percentage of basic plus DA, 0 to turn it off; 422 /percent when it is the percentage in force. One request at a time (409 vpf_pending); once an approval starts in this tax year, the next waits for April (409 changed_this_year); PF must be deducted from the caller's salary (409 not_pf_member).
+         */
+        readonly post: operations["requestMyVpf"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/vpf/{electionId}/cancel": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly electionId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Cancel my voluntary PF request
+         * @description Withdraws a request payroll has not decided (409 not_pending). Someone else's is 404.
+         */
+        readonly post: operations["cancelMyVpf"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/work-from-home": {
         readonly parameters: {
             readonly query?: never;
@@ -7099,6 +7874,28 @@ export type paths = {
          * @description Sends the template, with its saved subject and intro and fictional sample values, to the caller's own sign-in email only, through the encrypted outbox (IMP-150). It creates no notification and changes no setting. A mandatory email may be tested too. In the demo it goes to the console sink. An unknown type, or one that sends no email, is 404; with no outgoing email set up, 409 email_not_configured. At most 5 an hour per user (429). Audited with the type only.
          */
         readonly post: operations["sendNotificationTemplateTest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/on-duty/{onDutyId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly onDutyId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * An on-duty request
+         * @description UX-A-034. Visible to the employee, the approvers of its request, their manager and attendance.view holders in scope, so an approver never decides it unseen.
+         */
+        readonly get: operations["getOnDuty"];
+        readonly put?: never;
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -7733,6 +8530,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/loans/exports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Export the loan recovery schedule as CSV
+         * @description D-75 (owner decision 2026-12-26; D-08): Each active loan or advance GET /payroll/loans lists, a row per instalment of its recovery schedule: the period, the opening balance, principal, interest, instalment and closing balance. Kept as a private CSV export file of the caller's; it needs payroll.loans.export besides the read access, held by no role by default.
+         */
+        readonly post: operations["exportLoanRecoverySchedule"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/reimbursements": {
         readonly parameters: {
             readonly query?: never;
@@ -7819,6 +8636,72 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/reimbursements/exports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Export the reimbursement claims as CSV
+         * @description D-75 (owner decision 2026-12-26; D-08): Every claim GET /payroll/reimbursements lists: number, employee, category, purpose, expense date, amount, status, submitted date, approver, the payroll month it was paid in and the project. Kept as a private CSV export file of the caller's; it needs payroll.reimbursements.export besides the read access, held by no role by default.
+         */
+        readonly post: operations["exportPayrollReimbursements"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/report-schedules": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My payroll report email schedules
+         * @description The caller's schedules of payroll report reminder emails (UX-D-032; D-81 (2)), each a sign-in link, never the figures.
+         */
+        readonly get: operations["listMyPayrollReportSchedules"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/report-schedules/{report}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly report: components["schemas"]["PayrollReportName"];
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Schedule a payroll report's email
+         * @description Sets (or changes) the caller's schedule of the report's reminder email: weekly on a weekday or monthly on a day (1 to 28); the first goes on the next such day after today. 403 without the report's permission for every branch; 422 /weekday or /monthDay required or not_allowed for the frequency. Audited as payroll_report.schedule_set.
+         */
+        readonly put: operations["setPayrollReportSchedule"];
+        readonly post?: never;
+        /**
+         * Stop a payroll report's email
+         * @description Removes the caller's schedule of the report. 404 when there is none. Audited as payroll_report.schedule_removed.
+         */
+        readonly delete: operations["removePayrollReportSchedule"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/reports/department-cost": {
         readonly parameters: {
             readonly query?: never;
@@ -7849,8 +8732,8 @@ export type paths = {
         readonly get?: never;
         readonly put?: never;
         /**
-         * Export a payroll table as CSV
-         * @description Makes the payroll register, the journal or a payroll report as its GET would show it, under the caller's read access, into a private CSV export file of the caller's (owner decision D-08): it needs payroll.reports.export besides the table's own read access; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); a table over export_max_rows rows is refused (422, field error too_many_rows) and leaves no file. The register and the journal are made from approved or paid runs only (409 not_approved) and must add up to the run's totals. Download it through getFileDownloadLink; it is deleted after 24 hours. Audited with the table and its parameters, never the figures.
+         * Export a payroll table as CSV, Excel or PDF
+         * @description Makes the payroll register, the journal or a payroll report as its GET would show it, under the caller's read access, into a private export file of the caller's (owner decision D-08), CSV unless format asks for an Excel workbook or an A4 PDF (UX-D-031, D-79; the same files as the Reports page makes): it needs payroll.reports.export besides the table's own read access; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); a table over export_max_rows rows is refused (422, field error too_many_rows) and leaves no file. The register and the journal are made from approved or paid runs only (409 not_approved) and must add up to the run's totals. Download it through getFileDownloadLink; it is deleted after 24 hours. Audited with the table and its parameters, never the figures.
          */
         readonly post: operations["exportPayrollReport"];
         readonly delete?: never;
@@ -8641,6 +9524,50 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/settings/payslip-template": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The payslip template
+         * @description What the payslip PDF shows beyond the earnings and deductions (UX-D-027): the PAN (masked), the bank and account's last digits, the UAN and PF number, the days paid and loss of pay, the leave left this year, the year to date, the projected annual tax and the authorised signatory with their signature. Defaults keep what the PDF printed before.
+         */
+        readonly get: operations["getPayslipTemplate"];
+        /**
+         * Change the payslip template
+         * @description A new version of the payslip_template area (IMP-152), for payslips downloaded from now on, earlier months included. A locked area is 409 setting_locked.
+         */
+        readonly put: operations["updatePayslipTemplate"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/settings/payslip-template/sample": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * A sample payslip PDF
+         * @description The design's "Download sample PDF": a payslip for a fictional employee with the company's letterhead. show lists the details to include (the switches on screen, saved or not); without it, none beyond the earnings and deductions. Nothing is stored. Not cached.
+         */
+        readonly get: operations["getPayslipTemplateSample"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/settlements": {
         readonly parameters: {
             readonly query?: never;
@@ -8866,6 +9793,30 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/tax-certificates": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Tax certificates of a tax year
+         * @description Everyone with a line in an approved or paid run of the tax year, with the parts of their certificate issued (the latest of each), and the parts the year's form has (A and B for Form 16 to 2025-26; A, B and C for Form 130 from 2026-27, provisional, BR-TAX-002).
+         */
+        readonly get: operations["listPayrollTaxCertificates"];
+        readonly put?: never;
+        /**
+         * Issue a part of an employee's tax certificate
+         * @description Attaches the signed PDF from the income-tax portal (a ready tax_certificate file the caller uploaded) as the employee's part for the tax year; issuing a part again replaces it (the earlier one stays on record). The employee is told, in the app and by email, with no attachment. 404 when the employee is not found; 422 /part (C only from 2026-27, Form 130) or /fileId (not a ready certificate file of the caller's, or already issued); 409 not_paid when the employee has no line in an approved or paid run of the year. Audited as payroll.tax_certificate_issued.
+         */
+        readonly post: operations["issuePayrollTaxCertificate"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/tax-declaration-windows/{taxYear}": {
         readonly parameters: {
             readonly query?: never;
@@ -8931,6 +9882,46 @@ export type paths = {
          */
         readonly put: operations["changeTaxDeclaration"];
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/tax-declarations/exports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Export the tax declarations for TDS as CSV
+         * @description D-75 (owner decision 2026-12-26; D-08): The tax year's declarations as GET /payroll/tax-declarations lists them: each employee with the status, the regime, the total declared and when it last changed. Kept as a private CSV export file of the caller's; it needs payroll.declarations.export besides the read access, held by no role by default.
+         */
+        readonly post: operations["exportTaxDeclarations"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/tax-declarations/reminders": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remind employees whose tax declaration is not submitted
+         * @description UX-D-039 (D-80 (7)): tells each employee of the declarations list (or each one named) whose declaration for the tax year is not submitted, in the app and by email, at most once a day per person whoever sends it. Audited (reminder.sent).
+         */
+        readonly post: operations["remindTaxDeclarations"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -9101,6 +10092,70 @@ export type paths = {
          * @description Verifies a proof under review or waiting for information, at the amount given or, when absent, the lower of the proof and the declared amount. Never above that (422 /verified); a lower amount needs a reason (422 /reason). Never the caller's own proof (403). 409 state from any other status, year_closed once the tax year's March run is approved.
          */
         readonly post: operations["verifyTaxProof"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/vpf": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Voluntary PF requests
+         * @description Requests waiting for a decision, oldest first, then the latest decisions, with each person's percentage in force.
+         */
+        readonly get: operations["listPayrollVpf"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/vpf/{electionId}/approve": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly electionId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Approve a voluntary PF request
+         * @description It starts with this month (the company's today): the regular run not yet approved deducts it. Only a pending request (409 not_pending); one approval a tax year (409 changed_this_year). The employee is told.
+         */
+        readonly post: operations["approvePayrollVpf"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/vpf/{electionId}/reject": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly electionId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Reject a voluntary PF request
+         * @description With a reason the employee sees. Only a pending request (409 not_pending). The employee is told.
+         */
+        readonly post: operations["rejectPayrollVpf"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -9459,6 +10514,32 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/platform/tenants/{tenantId}/demo-data": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly tenantId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * The demo data of a demo organization
+         * @description D-86. The load's state, its steps and the demo users. 404 for an organization that is not marked Demo.
+         */
+        readonly get: operations["getTenantDemoData"];
+        readonly put?: never;
+        /**
+         * Load demo data into a demo organization
+         * @description D-86. Starts the load, which goes on after the answer: read its progress with getTenantDemoData. It fills the organization with fictional data through the product's own operations, as one demo user a standard role, all with the password given. Only an active organization marked Demo when it was created, once: `not_demo`, `company_suspended`, `demo_data_running` and `demo_data_loaded` are 409. A failed or interrupted load is started again the same way and goes on where it stopped.
+         */
+        readonly post: operations["loadTenantDemoData"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/platform/tenants/{tenantId}/first-admin-invitation/reissue": {
         readonly parameters: {
             readonly query?: never;
@@ -9650,9 +10731,101 @@ export type paths = {
         readonly put?: never;
         /**
          * Acknowledge the latest version
-         * @description Records that the caller read the version, once: acknowledging it again changes nothing. Only the latest version (409 version_superseded), only of a document that asks for acknowledgement (409 acknowledgement_not_required), only for the caller's own employee record (404 without one).
+         * @description Records that the caller read the version, once: acknowledging it again changes nothing. Only the latest version (409 version_superseded), only of a document that asks for acknowledgement (409 acknowledgement_not_required), only for the caller's own employee record (404 without one). D-67: a version with chapters marked changed waits until the caller has read every one of them (recordPolicyChapterRead; 409 chapters_unread); a PDF-only version does not.
          */
         readonly post: operations["acknowledgePolicy"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/policies/{documentId}/versions": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A document's versions
+         * @description D-66: every published version of the document the caller may read (as the feed shows them), newest first, each with its status today: current (in force), upcoming (published ahead of its effective date) or superseded; derived, never stored. A document the caller may not read is 404.
+         */
+        readonly get: operations["listPolicyVersions"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/policies/{documentId}/versions/{versionId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+                readonly versionId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A version's text
+         * @description D-66: the version's chapters in order with the caller's own progress (D-67): which chapters they read, how many, and how many changed chapters they have not. Nobody else's reads are shown, HR's included. A version the caller may not read is 404.
+         */
+        readonly get: operations["getPolicyVersionText"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/policies/{documentId}/versions/{versionId}/chapters/{chapterId}/read": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly chapterId: string;
+                readonly documentId: string;
+                readonly versionId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Record that I read a chapter
+         * @description D-67: records, once, that the caller opened the chapter (doing it again changes nothing), so they see their own progress and Acknowledge knows the changed chapters were read. Only the caller reads these records; HR never does. Not audited: reading is not an audited event (D-67 privacy). 404 without an employee record, or for a chapter of a version the caller may not read.
+         */
+        readonly post: operations["recordPolicyChapterRead"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/policies/{documentId}/versions/{versionId}/pdf": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+                readonly versionId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A version as a PDF
+         * @description D-66: the version's chapters rendered as an A4 PDF (a cover line, then every chapter in order, with page numbers). The standard PDF fonts hold Western European characters only: others print as "?". A version without chapters is 409 use_file_download (download its uploaded PDF through getDownloadLink). A version the caller may not read is 404. Not cached.
+         */
+        readonly get: operations["downloadPolicyVersionPdf"];
+        readonly put?: never;
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -10185,6 +11358,52 @@ export type paths = {
          */
         readonly post: operations["exportReport"];
         readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/reports/favourites": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * List my favourite reports
+         * @description The reports the caller has starred, newest first. Starring changes nothing the caller may open.
+         */
+        readonly get: operations["listReportFavourites"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/reports/favourites/{reportKey}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly reportKey: components["schemas"]["SavedReportKey"];
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Star a report
+         * @description Adds the report to the caller's favourites; starring one already starred changes nothing.
+         */
+        readonly put: operations["addReportFavourite"];
+        readonly post?: never;
+        /**
+         * Unstar a report
+         * @description Removes the report from the caller's favourites; one not starred changes nothing.
+         */
+        readonly delete: operations["removeReportFavourite"];
         readonly options?: never;
         readonly head?: never;
         readonly patch?: never;
@@ -10824,6 +12043,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/roles/{roleId}/holders": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly roleId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * The people who hold a role
+         * @description The users who hold the role, with each grant's branches, two-step status and latest sign-in (D-77; design 04-04 "People with this role"), by name. Only holders the caller may view as users are listed; `others` counts the rest, never who they are. A role of another company is `404`.
+         */
+        readonly get: operations["listRoleHolders"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/roles/{roleId}/permissions": {
         readonly parameters: {
             readonly query?: never;
@@ -11062,6 +12303,26 @@ export type paths = {
          */
         readonly put: operations["rateAppraisal"];
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/team/appraisals/reminders": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remind the people I appraise whose self-review waits
+         * @description UX-E-413 (D-80 (7)): the appraiser's "Remind pending": tells each named person they appraise whose self-review still waits in an open cycle, in the app and by email, at most once a day per person and cycle whoever sends it. Anyone else named is counted in notPending. Audited (reminder.sent).
+         */
+        readonly post: operations["remindTeamSelfReviews"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -11558,6 +12819,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/timesheets/review-summary": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Approved hours and turnaround of the weeks a reviewer sees
+         * @description UX-C-019 (D-79): for the weeks listTimesheetWeeks would show with the same `team`, the actual hours of the approved weeks in each of the last 6 weeks (the current week last, empty weeks as 0), and the median time from submission to approval of those approved weeks, in hours (null when none was approved).
+         */
+        readonly get: operations["getTimesheetReviewSummary"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/timesheets/weeks/{weekId}/reopen": {
         readonly parameters: {
             readonly query?: never;
@@ -12015,6 +13296,10 @@ export type components = {
             /** @description How many days before a licence expires its managers are warned (Z-37b; 30, a provisional default). */
             readonly licenceWarningDays: number;
             readonly lowStockLevel: number;
+            /** @description D-78 (9) - working days a repair request should take from raised to closed (3). */
+            readonly repairSlaDays: number;
+            /** @description D-78 (9) - working days a replacement or new-item request should take (5). */
+            readonly replacementSlaDays: number;
             /** @description The source of the values in force (the latest version's, else the owner's default). */
             readonly source: string;
             /** @description The ETag value for If-Match. */
@@ -12026,6 +13311,10 @@ export type components = {
             /** @description Left out, it is unchanged (Z-37b). */
             readonly licenceWarningDays?: number;
             readonly lowStockLevel: number;
+            /** @description Left out, it keeps its value. */
+            readonly repairSlaDays?: number;
+            /** @description Left out, it keeps its value. */
+            readonly replacementSlaDays?: number;
         };
         readonly AccessoryWrite: {
             /**
@@ -12161,6 +13450,7 @@ export type components = {
             readonly audienceSize: number | null;
             readonly body: string;
             readonly emailRequested: boolean;
+            readonly icon: components["schemas"]["AnnouncementIcon"];
             /** Format: uuid */
             readonly id: string;
             readonly pinned: boolean;
@@ -12182,11 +13472,11 @@ export type components = {
         readonly AnnouncementAudience: {
             /**
              * Format: uuid
-             * @description The branch or department; null for everyone.
+             * @description The branch or department; null for everyone and for selected people.
              */
             readonly id: string | null;
             readonly kind: components["schemas"]["AudienceKind"];
-            /** @description The branch's or department's name; null for everyone. */
+            /** @description The branch's or department's name; null for everyone and for selected people. */
             readonly name: string | null;
         };
         readonly AnnouncementAudienceInput: {
@@ -12201,12 +13491,19 @@ export type components = {
             readonly data: readonly components["schemas"]["FeedAnnouncement"][];
             readonly unread: number;
         };
+        /**
+         * @description The post's icon (UX-E-214, D-79; Announcements.dc.html POSTS): a general notice, a date, a holiday, pay or tax, appraisals, an alert, training, or a celebration. Posts made before it have the megaphone.
+         * @enum {string}
+         */
+        readonly AnnouncementIcon: "megaphone" | "calendar" | "palm" | "receipt" | "star" | "alert" | "graduation" | "party";
         readonly AnnouncementInput: {
             readonly audience: components["schemas"]["AnnouncementAudienceInput"];
             /** @description Plain text. */
             readonly body: string;
             /** @description Stored and shown as "Email requested"; email delivery waits for the notification unit (KL-108). */
             readonly emailRequested: boolean;
+            /** @description The post's icon; the megaphone when left out. */
+            readonly icon?: components["schemas"]["AnnouncementIcon"];
             readonly pinned: boolean;
             /**
              * Format: date-time
@@ -12262,6 +13559,8 @@ export type components = {
             readonly selfReview: string | null;
             /** @description Z-39c (KL-166): the employee's own unsent draft, only in their own view while the self-review is still to be written; absent for everyone else. */
             readonly selfReviewDraft?: components["schemas"]["SelfReviewDraft"] | null;
+            /** @description UX-E-409 (D-80 (14)): the score the employee gave themselves with the self-review, on the cycle's scale (label i is score i); null when none was given, and wherever the self-review is not shown. Never the rating, which stays the appraiser's. */
+            readonly selfScore: number | null;
             /** Format: date-time */
             readonly selfSubmittedAt: string | null;
             /** Format: date-time */
@@ -12404,9 +13703,13 @@ export type components = {
          */
         readonly AppraisalReminderKind: "self_review" | "rating";
         readonly AppraisalRemindInput: {
+            /** @description UX-E-406 (D-80 (7)): only these employees (a department's, say): those of them still waiting are reminded (self_review), or their appraisers (rating), each at most once a day per cycle whoever sends it, instead of the cycle's once-a-day reminder of everyone. */
+            readonly employeeIds?: readonly string[];
             readonly kind: components["schemas"]["AppraisalReminderKind"];
         };
         readonly AppraisalRemindResult: {
+            /** @description With employeeIds, how many were already reminded about this cycle today (D-80 (7)). */
+            readonly alreadyToday?: number;
             readonly kind: components["schemas"]["AppraisalReminderKind"];
             /** @description How many people were reminded. */
             readonly reminded: number;
@@ -12691,6 +13994,15 @@ export type components = {
         };
         /** @enum {string} */
         readonly AssetCategory: "laptop" | "desktop" | "monitor" | "phone" | "tablet" | "accessory" | "other";
+        readonly AssetCategoryCounts: {
+            readonly accessory: number;
+            readonly desktop: number;
+            readonly laptop: number;
+            readonly monitor: number;
+            readonly other: number;
+            readonly phone: number;
+            readonly tablet: number;
+        };
         readonly AssetCustody: {
             /** Format: date-time */
             readonly acknowledgedAt: string | null;
@@ -12713,6 +14025,12 @@ export type components = {
         readonly AssetDetail: components["schemas"]["Asset"] & {
             /** @description Handovers, newest first. */
             readonly custody: readonly components["schemas"]["AssetCustody"][];
+            /** @description UX-E-110 (D-78 (5)): the holder's open exit, only for a caller who manages it (exits.manage covering the holder, never their own); null otherwise. recovery is true when a recovery for this device is in force on it. */
+            readonly holderExit?: {
+                /** Format: uuid */
+                readonly id: string;
+                readonly recovery: boolean;
+            } | null;
             /** @description The maintenance log (Z-37c, D-27 (7)), newest first. */
             readonly maintenance: readonly components["schemas"]["AssetMaintenance"][];
         };
@@ -12741,6 +14059,28 @@ export type components = {
             readonly problems: readonly components["schemas"]["AssetImportProblem"][];
             /** @description Data rows read. */
             readonly rows: number;
+        };
+        readonly AssetLoaner: {
+            readonly asset: components["schemas"]["AssetRef"];
+            /** @description Still out after its return-by date (the company's today). */
+            readonly overdue: boolean;
+            /** Format: date */
+            readonly returnBy: string;
+            /** Format: date */
+            readonly returnedOn: string | null;
+        };
+        readonly AssetLoanerHandover: {
+            /**
+             * Format: uuid
+             * @description A device in stock (409 not_in_stock).
+             */
+            readonly assetId: string;
+            readonly condition?: components["schemas"]["HandoverCondition"];
+            /**
+             * Format: date
+             * @description Today or later (422 /returnBy).
+             */
+            readonly returnBy: string;
         };
         readonly AssetMaintenance: {
             /** @description Rupees, exact decimal as a string. */
@@ -12821,13 +14161,27 @@ export type components = {
         };
         readonly AssetRequest: {
             readonly asset: components["schemas"]["AssetRef"] | null;
+            /**
+             * Format: date-time
+             * @description D-78 (9) - when it closed, recorded by the database; null until then.
+             */
+            readonly closedAt: string | null;
             /** Format: date-time */
             readonly createdAt: string;
             readonly details: string;
+            /**
+             * Format: date
+             * @description D-78 (9): the day the asset settings' SLA ends, counted in working days (the company's weekly offs left out) from the day it was raised; null for a return, which has none.
+             */
+            readonly dueOn: string | null;
             readonly employee: components["schemas"]["PersonRef"];
             /** Format: uuid */
             readonly id: string;
             readonly kind: components["schemas"]["AssetRequestKind"];
+            /** @description D-80 (12) - the loaner IT handed over, while it is out or once returned; null before. */
+            readonly loaner: components["schemas"]["AssetLoaner"] | null;
+            /** @description D-80 (12) - the requester asked for a loaner while the device is repaired (repairs only). */
+            readonly loanerWanted: boolean;
             readonly resolutionNote: string | null;
             readonly status: components["schemas"]["AssetRequestStatus"];
             /** Format: date-time */
@@ -12840,17 +14194,91 @@ export type components = {
             /** @enum {string} */
             readonly status: "approved" | "rejected" | "with_vendor" | "ready" | "closed";
         };
+        readonly AssetRequestBulkAdvance: {
+            /** @description Shown to each requester. Required to reject. */
+            readonly note?: string | null;
+            readonly requestIds: readonly string[];
+            /** @enum {string} */
+            readonly status: "approved" | "rejected";
+        };
+        readonly AssetRequestBulkResult: {
+            readonly data: readonly {
+                /** @description Why a request was refused: bad_stage, not_found, forbidden, or another problem's code. */
+                readonly code: string | null;
+                readonly message: string | null;
+                /** @enum {string} */
+                readonly outcome: "advanced" | "refused";
+                /** Format: uuid */
+                readonly requestId: string;
+            }[];
+        };
+        /** @description D-77 (UX-E-119): the requests in the caller's reach, whatever the stage filter and the page, raised in each of the last 8 weeks (Monday to Sunday in the company's time zone, this week last) and raised this calendar quarter by kind; the loaners out and overdue (D-80 (12)); and how long closed requests took against their SLA (D-78 (9)). */
+        readonly AssetRequestInsights: {
+            readonly loanersOut: number;
+            readonly loanersOverdue: number;
+            /**
+             * Format: date
+             * @description The first day of the company's current calendar quarter.
+             */
+            readonly quarterFrom: string;
+            readonly quarterKinds: components["schemas"]["AssetRequestKindCounts"];
+            readonly resolution: components["schemas"]["AssetRequestResolution"];
+            readonly weeks: readonly components["schemas"]["AssetRequestWeek"][];
+        };
         /** @enum {string} */
         readonly AssetRequestKind: "new_item" | "repair" | "replacement" | "return";
+        readonly AssetRequestKindCounts: {
+            readonly new_item: number;
+            readonly repair: number;
+            readonly replacement: number;
+            readonly return: number;
+        };
         readonly AssetRequestPage: {
             readonly data: readonly components["schemas"]["AssetRequest"][];
+            /** @description Only on `GET /asset-requests`, and only on the first page (no cursor). */
+            readonly insights?: components["schemas"]["AssetRequestInsights"];
+            /** @description Only on `GET /asset-requests`: the requests the stage filter matches by kind, whatever the page. */
+            readonly kindCounts?: components["schemas"]["AssetRequestKindCounts"];
             readonly page: components["schemas"]["PageInfo"];
+            readonly sla: components["schemas"]["AssetRequestSla"];
+            /** @description Only on `GET /asset-requests`: the requests in the caller's reach by stage, whatever the stage filter and the page. */
+            readonly statusCounts?: components["schemas"]["AssetRequestStatusCounts"];
+        };
+        /** @description D-78 (9): the requests closed in the last 90 days (from the company's today): how many, their average days from raised to closed (one decimal), and the share closed by their SLA's last day. */
+        readonly AssetRequestResolution: {
+            readonly averageDays: number | null;
+            readonly closed: number;
+            /** Format: date */
+            readonly from: string;
+            readonly withinSlaPercent: number | null;
+        };
+        /** @description D-78 (9) - the asset settings' SLAs in working days; new items share the replacement SLA, returns have none. */
+        readonly AssetRequestSla: {
+            readonly repairDays: number;
+            readonly replacementDays: number;
         };
         /**
          * @description submitted → approved, rejected or cancelled (by the requester); approved → with_vendor, ready or closed; with_vendor → ready; ready → closed.
          * @enum {string}
          */
         readonly AssetRequestStatus: "submitted" | "approved" | "rejected" | "with_vendor" | "ready" | "closed" | "cancelled";
+        readonly AssetRequestStatusCounts: {
+            readonly approved: number;
+            readonly cancelled: number;
+            readonly closed: number;
+            readonly ready: number;
+            readonly rejected: number;
+            readonly submitted: number;
+            readonly with_vendor: number;
+        };
+        readonly AssetRequestWeek: {
+            readonly count: number;
+            /**
+             * Format: date
+             * @description The week's Monday.
+             */
+            readonly from: string;
+        };
         readonly AssetRequestWrite: {
             /**
              * Format: uuid
@@ -12859,6 +14287,8 @@ export type components = {
             readonly assetId?: string | null;
             readonly details: string;
             readonly kind: components["schemas"]["AssetRequestKind"];
+            /** @description D-80 (12) - ask for a loaner while the device is repaired; repairs only (422 /loanerWanted otherwise). */
+            readonly loanerWanted?: boolean;
             readonly urgency?: components["schemas"]["Urgency"];
         };
         readonly AssetReturn: {
@@ -12870,10 +14300,38 @@ export type components = {
             readonly returnedOn: string;
         };
         /**
+         * @description UX-E-104 (D-79): what the asset list is ordered by; the tag by default.
+         * @enum {string}
+         */
+        readonly AssetSort: "tag" | "name" | "category" | "status" | "holder" | "purchaseDate" | "warrantyEnd";
+        /**
          * @description assigned is set by a handover and cleared by a return; the others are chosen by IT.
          * @enum {string}
          */
         readonly AssetStatus: "in_stock" | "assigned" | "in_repair" | "retired";
+        readonly AssetStatusCounts: {
+            readonly assigned: number;
+            readonly in_repair: number;
+            readonly in_stock: number;
+            readonly retired: number;
+        };
+        readonly AssetSummary: {
+            /** @description UX-E-109 (D-79): the devices by category, for the asset directory's category chips. */
+            readonly byCategory: components["schemas"]["AssetCategoryCounts"];
+            readonly byStatus: components["schemas"]["AssetStatusCounts"];
+            /** @description UX-E-109 (D-79): the devices in stock by category ("8 laptops ready"). */
+            readonly inStockByCategory: components["schemas"]["AssetCategoryCounts"];
+            /** @description The licences `GET /licences` returns to the caller (with `branchId`, that branch's). */
+            readonly licences: number;
+            /** @description The devices `GET /assets` returns to the caller (with `branchId`, that branch's). */
+            readonly total: number;
+            /** @description Devices not retired whose warranty ended before today. */
+            readonly warrantyEnded: number;
+            /** @description Devices not retired whose warranty ends from today to today plus withinDays. */
+            readonly warrantyEndingSoon: number;
+            /** @description The days asked, or the default. */
+            readonly withinDays: number;
+        };
         /** @description The label on the device, like LAP-0042. Unique in the company. */
         readonly AssetTag: string;
         readonly AssetTransfer: {
@@ -13021,6 +14479,8 @@ export type components = {
             /** @description The name of approved leave on the day, if any (a half day too). */
             readonly leave: string | null;
             readonly marks: readonly components["schemas"]["DayMark"][];
+            /** @description UX-A-034 (D-82): an approved on-duty day, or null. A whole day counts as present (kind worked); a part day counts its hours as worked for the day's flags, though workedMinutes stays the punches'. */
+            readonly onDuty?: components["schemas"]["AttendanceDayOnDuty"] | null;
             readonly punches: readonly components["schemas"]["Punch"][];
             /** @description The day's scheduled shift (IMP-146), from the employee's assignment or their branch's default; null when none. A shift crossing midnight keeps its punches on its start date. */
             readonly shift: components["schemas"]["DayShift"] | null;
@@ -13028,6 +14488,12 @@ export type components = {
             readonly workedMinutes: number;
             /** @description An approved work-from-home day (IMP-154, item 21); on a working day without punches it counts as present (kind worked). */
             readonly workFromHome: boolean;
+        };
+        /** @description An approved on-duty day (UX-A-034, D-82). Whole day when fromTime and toTime are null. */
+        readonly AttendanceDayOnDuty: {
+            readonly fromTime: string | null;
+            readonly place: string;
+            readonly toTime: string | null;
         };
         /** @description Z-33b (owner decision D-22): a biometric device speaking the eSSL and ZKTeco push protocol. Its secret is shown once, when registered. A device is offline after 15 minutes without a push. */
         readonly AttendanceDevice: {
@@ -13120,6 +14586,15 @@ export type components = {
          * @enum {string}
          */
         readonly AttendanceFlagStatus: "open" | "confirmed_lop" | "dismissed";
+        readonly AttendanceLock: {
+            /**
+             * Format: date-time
+             * @description When the run was approved, which locked the month's attendance.
+             */
+            readonly lockedAt: string;
+            /** @description HR's open unlock of the month, or null while it is locked. */
+            readonly unlock: components["schemas"]["AttendanceUnlock"] | null;
+        };
         readonly AttendanceMonth: {
             /** @description KL-119 (D-22b (3); IMP-388): how many days back a correction may be asked for, the company's attendance setting; a day in a month whose payroll is approved is never correctable. */
             readonly correctionDays: number;
@@ -13127,6 +14602,45 @@ export type components = {
             /** @description Days of the month marked late (IMP-146). Recorded only; never leave or loss of pay. */
             readonly lateDays: number;
             readonly month: string;
+            readonly rules?: components["schemas"]["OwnAttendanceRules"];
+        };
+        /** @description The policy document chosen as the attendance policy (UX-C-032, D-82). */
+        readonly AttendancePolicyDocument: {
+            /** @description Archived since it was chosen; the attendance pages then link nothing. */
+            readonly archived: boolean;
+            /** Format: uuid */
+            readonly id: string;
+            /** @description Whether it has a published version; until then the attendance pages link nothing. */
+            readonly published: boolean;
+            readonly title: string;
+        };
+        /** @description The attendance policy to link (UX-C-032, D-82), or null for none. */
+        readonly AttendancePolicyDocumentPut: {
+            /**
+             * Format: uuid
+             * @description One of the company's policy documents, not archived and with a published version (422 /documentId otherwise).
+             */
+            readonly documentId: string | null;
+        };
+        /** @description UX-C-032 (owner decision D-82; IMP-401): the attendance policy for the attendance pages, when HR chose one and the caller may read it in Policies (published, not archived, in the version's audience); null otherwise. */
+        readonly AttendancePolicyLink: {
+            readonly policy: components["schemas"]["AttendancePolicyVersionLink"] | null;
+        };
+        /** @description The version in force: read in the app when it has chapters (Policies, ?document=), and as a PDF, the uploaded file (fileId, through getDownloadLink) or else the rendered one (downloadPolicyVersionPdf). */
+        readonly AttendancePolicyVersionLink: {
+            readonly chapterCount: number;
+            /** Format: uuid */
+            readonly documentId: string;
+            /**
+             * Format: uuid
+             * @description The uploaded PDF; null for a version published as chapters only.
+             */
+            readonly fileId: string | null;
+            readonly label: string | null;
+            readonly title: string;
+            /** Format: uuid */
+            readonly versionId: string;
+            readonly versionNumber: number;
         };
         readonly AttendanceReport: {
             /** Format: date */
@@ -13170,6 +14684,8 @@ export type components = {
             readonly overtimeRatePercent: number;
             /** @description Z-32g1 (D-22b (5)): overtime counts the minutes worked in a week beyond this, when that is more than the minutes beyond the daily caps. Default 2880 (48 hours). */
             readonly overtimeWeeklyMinutes: number;
+            /** @description UX-C-032 (owner decision D-82; IMP-401): the policy document the attendance pages link as the attendance policy, versioned and locked with the attendance area; null for none (the default). */
+            readonly policyDocument?: components["schemas"]["AttendancePolicyDocument"] | null;
             readonly rules: readonly components["schemas"]["StateRule"][];
             readonly safeguards: components["schemas"]["NightSafeguards"];
             /** @description The source of the values in force (the attendance area's latest version, IMP-152). */
@@ -13210,23 +14726,57 @@ export type components = {
              * @description The company's today.
              */
             readonly date: string;
+            /** @description UX-A-034 (D-82): of those checked in, people whose last punch today is a check-out more than the early-going minutes before their shift's end, by the day view's early-leave rule (not on leave, work from home or on duty; never a flexi shift or a holiday). */
+            readonly earlyDepartures?: number;
+            /** @description D-77 (UX-A-034): those checked in today without approved work from home. With workFromHome and onLeave it splits the day without overlap. */
+            readonly inOffice?: number;
             /** @description Of them, those whose first check-in is late by the day view's rule. */
             readonly late: number;
+            /** @description UX-A-034 (D-82): people on approved on duty today, for the whole day or, without a check-in, part of it, not working from home. They are not counted in inOffice. */
+            readonly onDuty?: number;
+            /** @description D-77 people on approved full-day leave today who have not checked in; a half day is not counted. */
+            readonly onLeave?: number;
             /** @description Of them, those with a punch outside the branch geofence today and no approved work from home. */
             readonly outsideOffice: number;
+            /** @description D-77 people with approved work from home today, checked in or not. */
+            readonly workFromHome?: number;
+        };
+        readonly AttendanceUnlock: {
+            readonly reason: string;
+            /** Format: date-time */
+            readonly unlockedAt: string;
+            /** @description Display name. */
+            readonly unlockedBy: string | null;
+        };
+        readonly AttendanceUnlockRequest: {
+            readonly reason: string;
         };
         /**
-         * @description Everyone in the company, one branch, or one department (the employee's current position).
+         * @description Everyone in the company, one branch, one department (the employee's current position), or people selected in the directory (UX-B-013; set only by bulkAnnounce, never by the editor).
          * @enum {string}
          */
-        readonly AudienceKind: "all" | "branch" | "department";
+        readonly AudienceKind: "all" | "branch" | "department" | "people";
+        readonly AuditChange: {
+            /** @description The value after; null when it was cleared. */
+            readonly after: unknown;
+            /** @description The value before; null when it was not set. */
+            readonly before: unknown;
+            readonly field: string;
+        };
         readonly AuditEvent: {
             readonly action: string;
             readonly actor: {
-                /** @enum {string} */
-                readonly type: "user" | "system" | "platform";
+                /**
+                 * @description unauthenticated is an attempt before sign-in (a failed or refused sign-in, a password reset asked for), with no user.
+                 * @enum {string}
+                 */
+                readonly type: "user" | "system" | "platform" | "unauthenticated";
                 readonly user: components["schemas"]["UserRef"] | null;
             };
+            /** @description A change of company settings: each field with its value before and after. Never a person's data, a secret or a sensitive value; other events name their fields in details. */
+            readonly changes: readonly components["schemas"]["AuditChange"][] | null;
+            /** @description The user agent of that session; null for the system's events and before 00273. */
+            readonly client: string | null;
             /** @description Event-specific fields. Never contains passwords, tokens or full account numbers. */
             readonly details: Record<string, never>;
             /** Format: uuid */
@@ -13234,13 +14784,28 @@ export type components = {
             readonly entityType: string;
             /** Format: uuid */
             readonly id: string;
+            /** @description The address of the session the event was made in; null for the system's events. */
+            readonly ip: string | null;
             /** Format: date-time */
             readonly occurredAt: string;
             readonly requestId: string | null;
+            /**
+             * @description failure for a refused or failed attempt (a failed or refused sign-in, a failed or locked re-authentication), from the action's name (app.audit_result); success otherwise. A decision to reject something is a success.
+             * @enum {string}
+             */
+            readonly result: "success" | "failure";
+            /** @description D-80 (4): what a read of someone else's record showed; null for every other event, a read of one's own record included. These events are the log's "Sensitive data". */
+            readonly sensitive: ("bank" | "pan" | "aadhaar" | "salary" | "payslip" | "document") | null;
+            /** @description D-77 (UX-A-037): for an event on an employee record, the employee it is about, given only when the reader may also view that employee's record (employees.records.view or employees.records.manage covering them); audit.view alone names nobody. */
+            readonly subject?: components["schemas"]["PersonRef"];
         };
         readonly AuditEventPage: {
             readonly data: readonly components["schemas"]["AuditEvent"][];
             readonly page: components["schemas"]["PageInfo"];
+            /** @description UX-B-009 (D-79): the events that match the filters, sent with the first page only (no cursor), counted up to 10,000; totalCapped says there are more. */
+            readonly total?: number;
+            /** @description Sent with total; true when more than 10,000 events match. */
+            readonly totalCapped?: boolean;
         };
         /** @description The period to export, at most export_max_rows events (owner decision D-08: 100,000); an export over the limit fails with the code too_many_rows. Optionally one action and one entity type. */
         readonly AuditExportRequest: {
@@ -13250,6 +14815,19 @@ export type components = {
             readonly from: string;
             /** Format: date-time */
             readonly to: string;
+        };
+        readonly AuditSummary: {
+            /**
+             * Format: date
+             * @description The company's business date the figures are for.
+             */
+            readonly date: string;
+            /** @description Events of the company since midnight in its time zone. */
+            readonly eventsToday: number;
+            /** @description Of those, the `auth.sign_in_failed` and `auth.oidc_sign_in_failed` events. */
+            readonly failedSignInsToday: number;
+            /** @description Of those, reads of someone else's bank details, PAN, Aadhaar, salary, payslips or documents (D-80 (4)). */
+            readonly sensitiveViewsToday: number;
         };
         /** @description Masked. The full account number is never returned (HR-009, SEC-004). */
         readonly BankAccount: {
@@ -13397,6 +14975,8 @@ export type components = {
             readonly defaultShiftId: string | null;
             /** @description The branch head (Z-51b, IMP-347), set with PUT /branches/{branchId}/head; null when none. */
             readonly head?: components["schemas"]["PersonRef"] | null;
+            /** @description The company's head office, at most one (UX-B-026, D-79); moved with PUT /branches/{branchId}/head-office. */
+            readonly headOffice: boolean;
             /** Format: uuid */
             readonly id: string;
             readonly name: string;
@@ -13482,9 +15062,61 @@ export type components = {
             readonly geofenceRadiusM: number | null;
             /** @description Holidays this year in the branch's published calendar, else the company-wide one; null when neither is published. */
             readonly holidaysThisYear: number | null;
+            /** @description The positions of the branch's open job openings (D-80 (5)); a count only. */
+            readonly openPositions: number;
             /** @description Whether the branch's Professional Tax registration is recorded in the company's legal details. */
             readonly ptRegistered: boolean;
         };
+        readonly BulkActionResult: {
+            /**
+             * Format: uuid
+             * @description The announcement published to the people (bulkAnnounce); null otherwise or when no one was left.
+             */
+            readonly announcementId: string | null;
+            readonly done: number;
+            readonly results: readonly {
+                /** Format: uuid */
+                readonly employeeId: string;
+                /** @description The person's name; null when skipped as not_found. */
+                readonly name: string | null;
+                readonly outcome: components["schemas"]["BulkOutcome"];
+                readonly reason: components["schemas"]["BulkSkipReason"] | null;
+            }[];
+            readonly skipped: number;
+        };
+        readonly BulkAnnounce: {
+            /** @description Plain text. */
+            readonly body: string;
+            readonly emailRequested: boolean;
+            readonly employeeIds: components["schemas"]["employeeIds"];
+            readonly title: string;
+        };
+        readonly BulkAssignManager: {
+            /** Format: date */
+            readonly effectiveFrom: string;
+            readonly employeeIds: components["schemas"]["employeeIds"];
+            /** Format: uuid */
+            readonly managerId: string;
+        };
+        readonly BulkDocumentRequest: {
+            readonly documentType: components["schemas"]["RequestableDocumentType"];
+            readonly employeeIds: components["schemas"]["employeeIds"];
+            readonly note?: string;
+        };
+        readonly BulkMoveBranch: {
+            /** Format: uuid */
+            readonly branchId: string;
+            /** Format: date */
+            readonly effectiveFrom: string;
+            readonly employeeIds: components["schemas"]["employeeIds"];
+        };
+        /** @enum {string} */
+        readonly BulkOutcome: "done" | "skipped";
+        readonly BulkPeople: {
+            readonly employeeIds: readonly string[];
+        };
+        /** @enum {string} */
+        readonly BulkSkipReason: "not_found" | "exited" | "no_position" | "self_manager" | "same_manager" | "same_branch" | "not_after_current" | "already_requested" | "no_account" | "no_exit_date" | "already_disabled" | "refused";
         /** @description A business limit: at most perUnit a km, night or day (Z-26a; D-18 (1)). A claim above the rate times its quantity is flagged, not refused; approving the excess needs a reason. Null without one; on an update, leaving it out removes it. */
         readonly BusinessLimit: {
             readonly perUnit: components["schemas"]["Rupees"];
@@ -13964,6 +15596,8 @@ export type components = {
         readonly Correction: {
             /** Format: uuid */
             readonly approvalRequestId: string | null;
+            /** @description The branch of the employee's position today (the company's date); left out when they have no position today. Shown wherever the correction itself is. */
+            readonly branch?: components["schemas"]["Ref"];
             readonly checkIn: components["schemas"]["LocalTime"];
             readonly checkOut: components["schemas"]["LocalTime"];
             /** @description Z-32b (D-22b (7)): the check-out falls the next day (a night shift); the day stays the start date. */
@@ -13996,6 +15630,8 @@ export type components = {
         readonly CorrectionPage: {
             readonly data: readonly components["schemas"]["Correction"][];
             readonly page: components["schemas"]["PageInfo"];
+            /** @description On the first page of GET /attendance/corrections only (no cursor): how many corrections match the filters (`team`, `status`), whatever the page size. Counts the rows this list can return to the caller (D-70). */
+            readonly total?: number;
         };
         /** @enum {string} */
         readonly CorrectionStatus: "pending" | "approved" | "rejected" | "cancelled";
@@ -14122,7 +15758,49 @@ export type components = {
                 readonly userDisabled: number;
             };
         };
+        /** @description D-86. The load of fictional data into a demo company. The shared password is never returned. */
+        readonly DemoData: {
+            /** Format: date-time */
+            readonly finishedAt: string | null;
+            /** @description Where a failed load stopped: the step, the operation and its answer. */
+            readonly problem: string | null;
+            /** Format: date-time */
+            readonly startedAt: string | null;
+            readonly state: components["schemas"]["DemoDataState"];
+            readonly steps: readonly components["schemas"]["DemoDataStep"][];
+            /** @description The demo users, one a standard role. */
+            readonly users: readonly components["schemas"]["DemoDataUser"][];
+        };
+        readonly DemoDataInput: {
+            /**
+             * Format: password
+             * @description The password every demo user gets, under the normal password rules. Kept only as its hash; typed again when a load is started again.
+             */
+            readonly password: string;
+        };
+        /**
+         * @description none: never started. running: being loaded now. interrupted: it showed no sign of life for two minutes, for example because the server restarted; it may be started again and goes on where it stopped, as may a failed one. loaded: done, once for a company.
+         * @enum {string}
+         */
+        readonly DemoDataState: "none" | "running" | "interrupted" | "failed" | "loaded";
+        readonly DemoDataStep: {
+            readonly done: boolean;
+            readonly key: string;
+            /** @description What the step loads, in plain words. */
+            readonly title: string;
+        };
+        readonly DemoDataUser: {
+            readonly displayName: string;
+            /** Format: email */
+            readonly email: string;
+            /** @description The standard role's name. */
+            readonly role: string;
+            /** @description The role requires two-step verification, which the user sets up at first sign-in. */
+            readonly setsUpTwoStep: boolean;
+        };
         readonly Department: {
+            /** @description Only on `GET /departments`, and only for a caller who may read the directory (`employees.directory.view`): the people employed today (joined, not yet left; a new joiner counts once the joining is confirmed, as in the headcount report) whose position today is in this department. Sub-departments are not added in. */
+            readonly headcount?: number;
             /** Format: uuid */
             readonly id: string;
             readonly name: string;
@@ -14253,6 +15931,17 @@ export type components = {
             /** Format: uuid */
             readonly userId: string;
         };
+        readonly DocumentRequest: {
+            readonly documentType: components["schemas"]["RequestableDocumentType"];
+            /** Format: uuid */
+            readonly id: string;
+            readonly note: string | null;
+            /** Format: date-time */
+            readonly requestedAt: string;
+        };
+        readonly DocumentRequestList: {
+            readonly data: readonly components["schemas"]["DocumentRequest"][];
+        };
         /**
          * @description `pending_review` when the employee uploaded it (or a manager, on their own record); `verified` when a documents manager uploaded or verified it; `rejected` with a note.
          * @enum {string}
@@ -14364,6 +16053,8 @@ export type components = {
         };
         /** @description Full record. Fields marked `x-acube-restricted` are returned only to callers with `employees.records.view` at branch or all scope, and are null otherwise (people managers see the limited team view). */
         readonly Employee: {
+            /** @description UX-B-019 (00274) the person's About paragraph, written by themself on My profile. */
+            readonly about?: string | null;
             /** Format: date */
             readonly birthDate: string | null;
             readonly contact?: components["schemas"]["EmployeeContact"];
@@ -14496,6 +16187,7 @@ export type components = {
         readonly EmployeeIdPrefixPut: {
             readonly prefix: string;
         };
+        readonly employeeIds: readonly string[];
         /** @description Z-41a (owner decision D-32) the employee ID prefix, the next code and the lock. */
         readonly EmployeeIdSettings: {
             /** @description True once the company has an employee; the prefix then never changes. */
@@ -14528,6 +16220,10 @@ export type components = {
         readonly EmployeePage: {
             readonly data: readonly components["schemas"]["EmployeeSummary"][];
             readonly page: components["schemas"]["PageInfo"];
+            /** @description How many people have each status under the same filters, leaving out the `status` filter. */
+            readonly statusCounts?: components["schemas"]["EmployeeStatusCounts"];
+            /** @description How many people match the filters (`q`, `status`, `branchId`, `departmentId`), whatever the page or cursor. Counts the rows this list can return to the caller. */
+            readonly total?: number;
         };
         /** @description The employee's PAN, masked to its last five characters (IMP-096). Without a PAN on file, or with one marked inoperative, salary tax is deducted at the higher no-PAN rate. */
         readonly EmployeePan: {
@@ -14594,6 +16290,8 @@ export type components = {
              * @description The day the settings in force apply from; null for the default.
              */
             readonly effectiveFrom: string | null;
+            /** @description The items Profile strength counts (D-80 (1)); all ten by default. */
+            readonly profileStrengthItems: readonly components["schemas"]["ProfileStrengthItem"][];
             /** @description The source of the settings in force (the design's default, or a company setting). */
             readonly source: string;
             /** @description How many days before a passport or visa expires the employee is reminded (60 by default, from the design; Z-41d). */
@@ -14603,6 +16301,8 @@ export type components = {
         };
         readonly EmployeeRecordSettingsPut: {
             readonly certificationReminderDays: number;
+            /** @description The items Profile strength counts (D-80 (1)); left out, unchanged. */
+            readonly profileStrengthItems?: readonly components["schemas"]["ProfileStrengthItem"][];
             readonly travelReminderDays: number;
         };
         readonly EmployeeSalary: {
@@ -14657,6 +16357,14 @@ export type components = {
          * @enum {string}
          */
         readonly EmployeeStatus: "onboarding" | "probation" | "active" | "on_notice" | "exited";
+        /** @description How many people have each status. */
+        readonly EmployeeStatusCounts: {
+            readonly active: number;
+            readonly exited: number;
+            readonly on_notice: number;
+            readonly onboarding: number;
+            readonly probation: number;
+        };
         /** @description The employee's UAN (EPFO) and ESI insurance number (IP number), printed on the ECR and the ESI register (IMP-178). Formats are checked, not verified with EPFO or ESIC; null when not recorded. */
         readonly EmployeeStatutoryNumbers: {
             /**
@@ -14707,6 +16415,11 @@ export type components = {
             readonly firstName: string;
             /** Format: uuid */
             readonly id: string;
+            /**
+             * Format: date
+             * @description Present only when the caller can read this person's record (`employees.records.view` covering their branch today), exactly as `GET /employees/{employeeId}` decides; left out otherwise.
+             */
+            readonly joiningDate?: string;
             readonly lastName: string;
             /** @description The position in force today, or null if none. */
             readonly position: components["schemas"]["PositionSummary"] | null;
@@ -14897,6 +16610,40 @@ export type components = {
             /** Format: date-time */
             readonly withdrawnAt: string | null;
         };
+        readonly ExitAssetRecoveries: {
+            readonly assets: readonly components["schemas"]["ExitHeldAsset"][];
+            /** @description A recovery may be added or withdrawn now. */
+            readonly canChange: boolean;
+            /** @description Every recovery HR added on this exit, withdrawn ones too, newest first. */
+            readonly recoveries: readonly components["schemas"]["ExitAssetRecovery"][];
+        };
+        /** @description HR's recovery from the final settlement for a device not returned (UX-E-110; D-78 (5)). */
+        readonly ExitAssetRecovery: {
+            /** Format: date-time */
+            readonly addedAt: string;
+            /** @description Who added it, by name. */
+            readonly addedBy: string | null;
+            /** @description The device as the settlement names it: its name and tag when the recovery was added. */
+            readonly asset: string;
+            /** Format: uuid */
+            readonly custodyId: string;
+            /** Format: uuid */
+            readonly id: string;
+            readonly note: string;
+            /** @enum {string} */
+            readonly status: "active" | "withdrawn";
+            /** @description Rupees to recover, exact decimal as a string, as HR entered it. */
+            readonly value: string;
+            /** Format: date-time */
+            readonly withdrawnAt: string | null;
+        };
+        readonly ExitAssetRecoveryInput: {
+            /** Format: uuid */
+            readonly custodyId: string;
+            readonly note: string;
+            /** @description Rupees to recover, above zero. */
+            readonly value: string;
+        };
         readonly ExitBoardColumn: {
             readonly count: number;
             readonly data: readonly components["schemas"]["ExitSummary"][];
@@ -14958,6 +16705,21 @@ export type components = {
             readonly separationType: components["schemas"]["ExitSeparationType"];
             readonly waivedDays: number;
             readonly waiverReason: string | null;
+        };
+        /** @description A device the leaver still holds, with the recovery in force for it. */
+        readonly ExitHeldAsset: {
+            /** Format: uuid */
+            readonly assetId: string;
+            /** Format: date */
+            readonly assignedOn: string;
+            readonly category: string;
+            /** Format: uuid */
+            readonly custodyId: string;
+            readonly name: string;
+            /** @description Rupees as recorded in the asset register; for reference only, never used as the amount. */
+            readonly purchaseValue: string | null;
+            readonly recovery: components["schemas"]["ExitAssetRecovery"] | null;
+            readonly tag: string;
         };
         /** @description The exit interview, for exit managers only; reading it is audited. */
         readonly ExitInterview: {
@@ -15142,6 +16904,7 @@ export type components = {
         readonly FeedAnnouncement: {
             readonly audience: components["schemas"]["AnnouncementAudience"];
             readonly body: string;
+            readonly icon: components["schemas"]["AnnouncementIcon"];
             /** Format: uuid */
             readonly id: string;
             readonly pinned: boolean;
@@ -15176,10 +16939,34 @@ export type components = {
             readonly status: "pending" | "ready" | "rejected" | "deleted";
         };
         /**
-         * @description What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each); ticket_attachment since Z-44b (a help desk ticket's attachment, uploaded by anyone signed in, as anyone may raise a ticket, and attached by the requester or the ticket's handlers: up to five per ticket, 10 MB each).
+         * @description What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each); ticket_attachment since Z-44b (a help desk ticket's attachment, uploaded by anyone signed in, as anyone may raise a ticket, and attached by the requester or the ticket's handlers: up to five per ticket, 10 MB each); tax_certificate since UX-D-014 (an employee's issued Form 16 or Form 130 part from the income-tax portal: one PDF of up to 10 MB, uploaded by payroll holding payroll.filings.export for all branches).
          * @enum {string}
          */
-        readonly FilePurpose: "employee_document" | "tax_proof" | "claim_bill" | "policy_document" | "letterhead_image" | "leave_document" | "ticket_attachment";
+        readonly FilePurpose: "employee_document" | "tax_proof" | "claim_bill" | "policy_document" | "letterhead_image" | "leave_document" | "ticket_attachment" | "tax_certificate";
+        /** @description When each statutory filing falls due, for the filing tracker and the compliance calendar (Z-28e; UX-D-038; owner decisions D-10, D-15, D-80 (10)): PF and ESI days after the wage month ends; the TDS deposit's day of the next month and March's day of April; each quarter's TDS statement (Form 138) as MM-DD; each LWF state's days after the month deducted; and each professional tax state's days after the statement's period ends (ptDays, empty by default: Karnataka keeps the PT register's s.6A rule, any other state has none until set). Provisional until the payroll adviser confirms it. */
+        readonly FilingDueRule: {
+            readonly esiDays: number;
+            /** @description Days after the month deducted, by the LWF states the payroll knows. */
+            readonly lwfDays: {
+                readonly KA?: number;
+                readonly MH?: number;
+                readonly TN?: number;
+                readonly TS?: number;
+            };
+            readonly pfDays: number;
+            /** @description Days after the statement's period ends, by the PT schemes payroll settings allow; empty by default. */
+            readonly ptDays?: {
+                readonly GJ?: number;
+                readonly KA?: number;
+                readonly MH?: number;
+                readonly "TN-CHENNAI"?: number;
+                readonly TS?: number;
+                readonly WB?: number;
+            };
+            readonly statementDue: readonly string[];
+            readonly tdsDepositDay: number;
+            readonly tdsMarchDepositDay: number;
+        };
         readonly Form130DraftRequest: {
             /** Format: uuid */
             readonly employeeId: string;
@@ -15313,6 +17100,12 @@ export type components = {
             readonly name?: string;
             readonly status?: components["schemas"]["ActiveStatus"];
         };
+        readonly GradeRef: {
+            readonly code: string;
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+        };
         /**
          * @description Why a request lost its binding (v16 11.7, r5 D.8).
          * @enum {string}
@@ -15414,12 +17207,16 @@ export type components = {
         /** @enum {string} */
         readonly HandoverCondition: "new" | "good" | "fair" | "damaged";
         readonly HeadcountReport: {
+            /** @description The rows' active people, together. */
+            readonly active: number;
             /** Format: date */
             readonly on: string;
             readonly rows: readonly components["schemas"]["HeadcountRow"][];
             readonly total: number;
         };
         readonly HeadcountRow: {
+            /** @description UX-A-033 (D-78 (8)): of total, those working - neither on notice (an open exit case whose last working day is the day or later) nor on long leave (approved leave in a stretch of leave settings' long-leave days or more) that day. */
+            readonly active: number;
             /** @description Null when the person has no branch recorded. */
             readonly branch: components["schemas"]["Ref"] | null;
             /** @description Null when the person has no department recorded. */
@@ -15467,7 +17264,7 @@ export type components = {
         };
         readonly HelpdeskReportCategory: {
             /** @enum {string} */
-            readonly category: "it" | "hr" | "payroll" | "facilities";
+            readonly category: "it" | "hr" | "payroll" | "facilities" | "reports";
             /** @description For tickets raised in the period and answered, the median hours from raising to the first response; null when none. */
             readonly medianFirstResponseHours: number | null;
             /** @description For tickets raised in the period and resolved, the median hours from raising to resolution; null when none. */
@@ -15483,7 +17280,7 @@ export type components = {
             readonly category: string;
             readonly handlers: readonly components["schemas"]["HelpdeskHandler"][];
             /** @enum {string} */
-            readonly queue: "it" | "hr" | "payroll" | "facilities";
+            readonly queue: "it" | "hr" | "payroll" | "facilities" | "reports";
         };
         readonly HelpdeskSettings: {
             readonly dueSoonPercent: number;
@@ -15696,6 +17493,61 @@ export type components = {
         };
         /** @description An IPv4 or IPv6 address or CIDR block, such as 198.51.100.0/24 or 2001:db8::/32. A bare address is one host. */
         readonly IpRange: string;
+        readonly JobOpening: {
+            readonly branch: components["schemas"]["Ref"];
+            /** Format: date-time */
+            readonly closedAt: string | null;
+            /** Format: date-time */
+            readonly createdAt: string;
+            readonly department: components["schemas"]["Ref"];
+            readonly designation: components["schemas"]["Ref"] | null;
+            /** Format: uuid */
+            readonly id: string;
+            readonly positions: number;
+            readonly status: components["schemas"]["JobOpeningStatus"];
+            /**
+             * Format: date
+             * @description When the company would like the positions filled.
+             */
+            readonly targetDate: string | null;
+            readonly title: string;
+            readonly version: components["schemas"]["Version"];
+        };
+        readonly JobOpeningCreate: {
+            /**
+             * Format: uuid
+             * @description A branch the caller's recruitment.manage grant covers (422 `/branchId` otherwise).
+             */
+            readonly branchId: string;
+            /** Format: uuid */
+            readonly departmentId: string;
+            /** Format: uuid */
+            readonly designationId?: string | null;
+            readonly positions: number;
+            /** Format: date */
+            readonly targetDate?: string | null;
+            /** @description Trimmed; 422 `/title` when empty. */
+            readonly title: string;
+        };
+        readonly JobOpeningList: {
+            readonly data: readonly components["schemas"]["JobOpening"][];
+        };
+        /** @enum {string} */
+        readonly JobOpeningStatus: "open" | "closed";
+        /** @description The whole opening, replacing it; status closed closes it and open opens it again. */
+        readonly JobOpeningUpdate: {
+            /** Format: uuid */
+            readonly branchId: string;
+            /** Format: uuid */
+            readonly departmentId: string;
+            /** Format: uuid */
+            readonly designationId: string | null;
+            readonly positions: number;
+            readonly status: components["schemas"]["JobOpeningStatus"];
+            /** Format: date */
+            readonly targetDate: string | null;
+            readonly title: string;
+        };
         /** @description At most `journeys` claims of the type in each block of `years` calendar years counted from `firstYear` (Z-26g; owner decision D-18 (8)): for leave travel, two journeys in the 2026 to 2029 block (Income-tax Act 2025 Schedule III, s.10(5) of the 1961 Act, Rule 2B; secondary sources). A claim beyond it is refused (422 /expenseDate block_used). Null, the default: no block, until the adviser configures it. On an update, leaving it out removes it. */
         readonly JourneyBlock: {
             readonly firstYear: number;
@@ -15744,6 +17596,23 @@ export type components = {
         readonly LeaveBalanceList: {
             readonly data: readonly components["schemas"]["LeaveBalance"][];
             readonly year: number;
+        };
+        readonly LeaveCrowdedBranch: {
+            readonly branch: components["schemas"]["Ref"];
+            /**
+             * Format: date
+             * @description The branch's busiest working day (the earliest when several tie).
+             */
+            readonly date: string;
+            /** @description The branch's active people that day. */
+            readonly headcount: number;
+            /** @description People of the branch on approved leave that day. */
+            readonly onLeave: number;
+        };
+        /** @description UX-A-035 (D-78 (2)): the branches in the report's scope whose busiest working day in the period has the leave settings' share or more of their active people on approved leave, busiest first. */
+        readonly LeaveCrowding: {
+            readonly branches: readonly components["schemas"]["LeaveCrowdedBranch"][];
+            readonly thresholdPercent: number;
         };
         readonly LeaveDocumentAttach: {
             /**
@@ -15920,6 +17789,7 @@ export type components = {
             readonly source: string;
         };
         readonly LeaveReport: {
+            readonly crowding: components["schemas"]["LeaveCrowding"];
             /** Format: date */
             readonly from: string;
             readonly rows: readonly components["schemas"]["LeaveReportRow"][];
@@ -15940,6 +17810,8 @@ export type components = {
         readonly LeaveRequest: {
             /** Format: uuid */
             readonly approvalRequestId: string | null;
+            /** @description The branch of the employee's position today (the company's date); left out when they have no position today. Shown wherever the request itself is. */
+            readonly branch?: components["schemas"]["Ref"];
             /** @description Longer than its type's documentAfterDays at the time, so it needs a document, and none is attached (Z-30a1; D-20 (2)). Flagged for the approver, never refused. */
             readonly certificateMissing: boolean;
             /** Format: date-time */
@@ -15993,11 +17865,19 @@ export type components = {
         /** @enum {string} */
         readonly LeaveRequestStatus: "pending" | "approved" | "rejected" | "cancelled";
         readonly LeaveSettings: {
+            /** @description D-78 (2): the HR dashboard warns when this share (percent) or more of a branch's active people are on approved leave on one day. Default 25. */
+            readonly crowdWarnPercent: number;
+            /** @description D-78 (8) - approved leave within a stretch of this many consecutive days or more counts as long leave. Default 30. */
+            readonly longLeaveDays: number;
             readonly version: components["schemas"]["Version"];
             /** @description Days that are never counted as leave. Default Saturday and Sunday (IMP-066), changeable. */
             readonly weeklyOffDays: readonly components["schemas"]["Weekday"][];
         };
         readonly LeaveSettingsUpdate: {
+            /** @description Left out, it keeps its value. */
+            readonly crowdWarnPercent?: number;
+            /** @description Left out, it keeps its value. */
+            readonly longLeaveDays?: number;
             readonly weeklyOffDays: readonly components["schemas"]["Weekday"][];
         };
         readonly LeaveType: {
@@ -16321,6 +18201,8 @@ export type components = {
          * @enum {string}
          */
         readonly LineCalc: "fixed" | "percent_ctc" | "percent_basic" | "balance";
+        /** @description No options; the file holds what the list shows the caller. */
+        readonly ListExportRequest: Record<string, never>;
         readonly LiveSession: {
             /**
              * Format: date-time
@@ -16475,7 +18357,7 @@ export type components = {
             readonly period: string | null;
             readonly principal: components["schemas"]["Rupees"];
         };
-        /** @description The loan and advance policy (IMP-164; owner decision 2026-12-16 item 12, BR-LOAN-001): provisional defaults salary advances on (up to 100% of one month's net pay, interest-free, 2 to 6 months) and personal loans off, with IMP-108's values kept for when they are switched on. A change applies to requests made after it; a loan keeps the terms it was requested under. */
+        /** @description The loan and advance policy (IMP-164; owner decision 2026-12-16 item 12, BR-LOAN-001): provisional defaults salary advances on (up to 100% of one month's net pay, interest-free, 1 to 3 months since D-81 (3); 2 to 6 before) and personal loans off, with IMP-108's values kept for when they are switched on. A change applies to requests made after it; a loan keeps the terms it was requested under. */
         readonly LoanSettings: {
             readonly advanceMonths: components["schemas"]["MonthRange"];
             /** @description An advance is limited to this percentage of the net pay of the latest paid monthly payslip (100 is one month's net pay, the owner's answer and the most allowed). Advances are interest-free. */
@@ -16705,6 +18587,10 @@ export type components = {
             /** @description Leavers who resigned (owner decision D-24 (2)). */
             readonly voluntaryLeavers: number;
         };
+        /** @description The About paragraph, plain text; empty clears it. */
+        readonly MyAbout: {
+            readonly about: string;
+        };
         readonly MyAccessory: {
             /** Format: uuid */
             readonly assignmentId: string;
@@ -16736,6 +18622,10 @@ export type components = {
         };
         readonly MyAssetList: {
             readonly data: readonly components["schemas"]["MyAsset"][];
+        };
+        readonly MyAttendanceExportRequest: {
+            /** @description The month, YYYY-MM. */
+            readonly month: string;
         };
         /** @description The self-edit list only (recorded default, IMP-142). A field sent as null is cleared; one left out stays as it was. Any other property, an Aadhaar number included, is refused (422). */
         readonly MyContactPatch: {
@@ -16845,23 +18735,52 @@ export type components = {
         };
         /** @description The caller's account and employee record (PORT-002) with their contact details (IMP-142). The server says which fields the caller edits at once (editable), which only HR changes (hrOwned, "Ask HR to change") and which go through a change request (changeRequest); the screens never decide ownership themselves. Empty lists without an employee record. */
         readonly MyProfile: {
+            /** @description UX-B-019 (00274) the caller's About paragraph, edited with updateMyAbout. */
+            readonly about?: string | null;
             readonly changeRequest: readonly components["schemas"]["ProfileField"][];
             readonly contact: components["schemas"]["EmployeeContact"] | null;
             readonly editable: readonly components["schemas"]["ProfileField"][];
             readonly employee: components["schemas"]["EmployeeSummary"] | null;
             readonly hrOwned: readonly components["schemas"]["ProfileField"][];
+            /**
+             * Format: date
+             * @description UX-B-019 the caller's own joining date (their Tenure and work anniversary); null without an employee record.
+             */
+            readonly joiningDate?: string | null;
             readonly user: components["schemas"]["AccountUser"];
         };
         /** @description Z-91c (PRJ-004) the caller's hours by project, all time and in the company's current month. */
         readonly MyProjectHours: {
             readonly data: readonly components["schemas"]["MyProjectHoursRow"][];
             readonly month: string;
+            /**
+             * Format: date
+             * @description D-77 (UX-C-039) the day the current financial year began (1 April), from which yearHours count.
+             */
+            readonly yearFrom?: string;
         };
         readonly MyProjectHoursRow: {
             readonly client: components["schemas"]["NamedRef"];
+            /** @description The project manager's name; left out when the project has no manager. */
+            readonly managerName?: string;
             readonly monthHours: number;
             readonly project: components["schemas"]["NamedRef"];
             readonly totalHours: number;
+            /** @description The caller's hours on the project in each of the last eight weeks (the company's current week and the seven before it), oldest first, counted as totalHours is; a week with no hours is 0. */
+            readonly weeks?: readonly components["schemas"]["MyProjectWeekHours"][];
+            /**
+             * Format: float
+             * @description D-77 (UX-C-039) hours since yearFrom, the start of the financial year.
+             */
+            readonly yearHours?: number;
+        };
+        readonly MyProjectWeekHours: {
+            readonly hours: number;
+            /**
+             * Format: date
+             * @description The Monday.
+             */
+            readonly weekStart: string;
         };
         readonly MyReimbursements: {
             /** @description Who approves the caller's claims with a manager step; null sends them straight to payroll. */
@@ -16929,6 +18848,24 @@ export type components = {
                 /** @description Tickets a handler asked the caller about. */
                 readonly waitingOnMe: number;
             };
+        };
+        readonly MyVpf: {
+            /** @description An approval already starts in this tax year; the next change waits for April (D-78 (4)). */
+            readonly changedThisYear: boolean;
+            /** @description The employee's requests, newest first. */
+            readonly history: readonly components["schemas"]["VpfElection"][];
+            readonly pending: components["schemas"]["VpfElection"] | null;
+            /** @description The percentage in force this month; 0 when off. */
+            readonly percent: number;
+            /** @description PF is deducted from the employee's salary; VPF needs it. */
+            readonly pfMember: boolean;
+            readonly pfOption: components["schemas"]["PfOption"];
+            /** @description The month the percentage in force started (YYYY-MM); null when never set. */
+            readonly since: string | null;
+            /** @description The current tax year (April to March), named by its first year. */
+            readonly taxYear: number;
+            /** @description The monthly basic plus DA (wages-class earnings) of the salary in force; null without a salary. */
+            readonly wagesMonthly: components["schemas"]["Rupees"] | null;
         };
         readonly NamedRef: {
             readonly code: string;
@@ -17340,6 +19277,47 @@ export type components = {
         readonly OnboardingWithdraw: {
             readonly reason: string;
         };
+        readonly OnDutyCreate: {
+            /**
+             * Format: date
+             * @description The same as startDate for one day or a part day; at most 31 days after it, within one month.
+             */
+            readonly endDate: string;
+            /** @description For a part day, with toTime; leave both out for whole days. */
+            readonly fromTime?: string;
+            /** @description Where, like the client's office or the city. */
+            readonly place: string;
+            readonly reason: string;
+            /** Format: date */
+            readonly startDate: string;
+            readonly toTime?: string;
+        };
+        readonly OnDutyList: {
+            readonly data: readonly components["schemas"]["OnDutyRequest"][];
+        };
+        readonly OnDutyRequest: {
+            /** Format: uuid */
+            readonly approvalRequestId: string | null;
+            /** Format: date-time */
+            readonly createdAt: string;
+            /** @description The working days whole days cover; null for a part day. */
+            readonly days: number | null;
+            readonly decisionComment: string | null;
+            /** Format: date */
+            readonly endDate: string;
+            /** @description A part day's start, in the company's time; null for whole days. */
+            readonly fromTime: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            readonly place: string;
+            readonly reason: string;
+            /** Format: date */
+            readonly startDate: string;
+            /** @enum {string} */
+            readonly status: "pending" | "approved" | "rejected" | "cancelled";
+            /** @description A part day's end; null for whole days. */
+            readonly toTime: string | null;
+        };
         /** @description A background job started by an API call (ADR-009), visible only to the user who started it. */
         readonly Operation: {
             /** Format: date-time */
@@ -17501,6 +19479,17 @@ export type components = {
             readonly weekStart: string;
             readonly workedMinutes: number;
         };
+        /** @description D-77 (UX-C-026): on the employee's own month only, the rules their days are read against today, from the company's attendance settings in force and their branch. HR's reads leave it out. */
+        readonly OwnAttendanceRules: {
+            /** @description A check-out more than this before the shift ends is marked early leave (recorded only); 0 when off. */
+            readonly earlyLeaveMinutes: number;
+            /** @description The radius of the employee's branch geofence when it is on, else null. Never the office's coordinates. */
+            readonly geofenceRadiusMetres: number | null;
+            /** @description Minutes after a shift's start before a check-in is marked late (recorded only). */
+            readonly graceMinutes: number;
+            /** @description A working day with fewer minutes worked is flagged as a half day for HR; 0 when off. */
+            readonly halfDayMinutes: number;
+        };
         readonly PageInfo: {
             readonly limit: number;
             /** @description Opaque cursor for the next page, or null on the last page. */
@@ -17649,12 +19638,14 @@ export type components = {
             readonly verified: number;
             readonly verifiedTotal: components["schemas"]["Rupees"];
         };
-        /** @description A payroll table to export as CSV (owner decision D-08), with what its GET takes: the register and the journal of an approved or paid run (runId); cost by department for a month (period); one employee's year to date (employeeId, taxYear); the tax declarations of a tax year (taxYear, the current one by default); gratuity on a day (asOf, today by default); the salary structure today. A missing field is 422 required at its pointer. */
+        /** @description A payroll table to export as CSV (owner decision D-08), or as an Excel workbook or an A4 PDF (format; UX-D-031, D-79), with what its GET takes: the register and the journal of an approved or paid run (runId); cost by department for a month (period); one employee's year to date (employeeId, taxYear); the tax declarations of a tax year (taxYear, the current one by default); gratuity on a day (asOf, today by default); the salary structure today. A missing field is 422 required at its pointer. */
         readonly PayrollReportExportRequest: {
             /** Format: date */
             readonly asOf?: string;
             /** Format: uuid */
             readonly employeeId?: string;
+            /** @description UX-D-031 (D-79), the file's format; csv when left out. */
+            readonly format?: components["schemas"]["ReportFileFormat"];
             /** @description The month, YYYY-MM. */
             readonly period?: string;
             /** @enum {string} */
@@ -17663,6 +19654,35 @@ export type components = {
             readonly runId?: string;
             /** @description The year the tax year starts in. */
             readonly taxYear?: number;
+        };
+        /** @enum {string} */
+        readonly PayrollReportFrequency: "weekly" | "monthly";
+        /**
+         * @description A payroll report tab (UX-D-032).
+         * @enum {string}
+         */
+        readonly PayrollReportName: "register" | "department" | "structure" | "declarations" | "ytd" | "gratuity";
+        /** @description The caller's schedule of a payroll report's reminder email (UX-D-032; owner decision D-81 (2)): a sign-in link to the report, never the figures, to the caller alone; weekly on a weekday (1 Monday to 7 Sunday) or monthly on a day (1 to 28). */
+        readonly PayrollReportSchedule: {
+            readonly frequency: components["schemas"]["PayrollReportFrequency"];
+            /** Format: date */
+            readonly lastSentOn: string | null;
+            readonly monthDay: number | null;
+            /** Format: date */
+            readonly nextRunOn: string;
+            readonly report: components["schemas"]["PayrollReportName"];
+            readonly weekday: number | null;
+        };
+        readonly PayrollReportScheduleList: {
+            readonly data: readonly components["schemas"]["PayrollReportSchedule"][];
+            /** @description Whether the company sends email; until it does, the schedules wait (their in-app notice still comes). */
+            readonly emailReady: boolean;
+        };
+        /** @description Weekly needs a weekday, monthly a month day; the other is left out. */
+        readonly PayrollReportSchedulePut: {
+            readonly frequency: components["schemas"]["PayrollReportFrequency"];
+            readonly monthDay?: number;
+            readonly weekday?: number;
         };
         readonly PayrollRun: {
             /** Format: date-time */
@@ -17684,6 +19704,8 @@ export type components = {
             readonly payDate: string;
             /** @description The month, like "2026-11". */
             readonly period: string;
+            /** @description UX-D-023 (D-80 (11)): PR-<period>-<nn>, the run's number within its month in the order the runs were opened, like "PR-2026-12-01". Set by the database; never changes. */
+            readonly reference: string;
             readonly status: components["schemas"]["PayrollRunStatus"];
             readonly totals: components["schemas"]["PayrollRunTotals"];
             /** @description The open request to unlock this approved run, or null (IMP-098). */
@@ -17705,7 +19727,11 @@ export type components = {
         readonly PayrollRunDetail: components["schemas"]["PayrollRun"] & {
             /** @description The month's inputs recorded after the cutoff, oldest first; empty before the run is computed. */
             readonly afterCutoff: readonly components["schemas"]["RunAfterCutoff"][];
+            /** @description UX-D-023 (D-80 (11)): an approved or paid regular run's month is locked for attendance corrections from its approval; HR may unlock it (POST /attendance/locks/{period}/unlock). Null for other runs and states. */
+            readonly attendanceLock: components["schemas"]["AttendanceLock"] | null;
             readonly counts: {
+                /** @description How many different branches the people on the run's lines belong to, each placed as their line is (the last position on or before the month's last day); a person with no position by then adds none. */
+                readonly branches?: number;
                 readonly held: number;
                 readonly joiners: number;
                 readonly leavers: number;
@@ -17920,9 +19946,39 @@ export type components = {
             readonly templateHraMetroPercent?: components["schemas"]["Percent-2"];
             readonly templateHraPercent?: components["schemas"]["Percent-2"];
         };
+        readonly PayrollTaxCertificateList: {
+            /** @description Everyone with a line in an approved or paid run of the tax year, by employee code. */
+            readonly data: readonly components["schemas"]["PayrollTaxCertificateRow"][];
+            /** @enum {string} */
+            readonly form: "form16" | "form130";
+            /** @description The parts the year's form has. */
+            readonly parts: readonly components["schemas"]["TaxCertificatePart"][];
+            readonly taxYear: number;
+        };
+        readonly PayrollTaxCertificateRow: {
+            /** @description The employee's issued parts in force for the year, by part. */
+            readonly certificates: readonly components["schemas"]["TaxCertificate"][];
+            readonly employee: components["schemas"]["RunPeople"];
+        };
+        readonly PayrollVpfElection: {
+            /** @description The employee's percentage in force now. */
+            readonly current: number;
+            readonly election: components["schemas"]["VpfElection"];
+            readonly employee: components["schemas"]["RunPeople"];
+        };
+        readonly PayrollVpfList: {
+            /** @description Pending requests, oldest first, then the 50 latest decisions. */
+            readonly data: readonly components["schemas"]["PayrollVpfElection"][];
+        };
         readonly Payslip: {
+            /** @description The account the net pay was credited to, masked to its last four digits ("••••4417"): the account the run's latest bank advice batch paid the employee into; null when no advice paid the line (the primary account on file is not named). Never the account number (UX-D-005). */
+            readonly bankAccount: string | null;
             readonly branch: string | null;
             readonly deductions: components["schemas"]["Rupees"];
+            /** @description The employee's department in the payslip's month, as designation (UX-D-003). */
+            readonly department: string | null;
+            /** @description The employee's designation in the payslip's month (their position in force at its end); null without a position (UX-D-003). */
+            readonly designation: string | null;
             readonly employee: components["schemas"]["RunPeople"];
             readonly employer: {
                 readonly edli: components["schemas"]["Rupees"];
@@ -17932,10 +19988,16 @@ export type components = {
                 readonly lwf: components["schemas"]["Rupees"];
             };
             readonly gross: components["schemas"]["Rupees"];
+            /** @description As PayslipSummary.held; false once the hold was released. */
             readonly held: boolean;
             /** @description The company's legal details as of the run's approval (IMP-174); null fields print as "Not set". */
             readonly issuer: components["schemas"]["LegalDetailsOnDocument"];
             readonly items: readonly components["schemas"]["PayslipItem"][];
+            /**
+             * Format: date
+             * @description The employee's date of joining (UX-D-003).
+             */
+            readonly joiningDate: string;
             readonly kind: components["schemas"]["PayrollRunKind"];
             /** @description The off-cycle run's name; null for the monthly payslip. */
             readonly label: string | null;
@@ -17945,6 +20007,8 @@ export type components = {
             readonly loanPerquisite: components["schemas"]["Rupees"];
             readonly lopDays: number;
             readonly net: components["schemas"]["SignedRupees"];
+            /** @description The net pay in Indian-English words in the Indian numbering system, rupees and paise ("Rupees Eighty-four thousand eight hundred only"; UX-D-005). */
+            readonly netInWords: string;
             readonly paidDays: number;
             /** @description The PAN the line was computed with, masked (•••••3412K); null when none was on file or it was inoperative (IMP-096). */
             readonly pan: string | null;
@@ -17952,11 +20016,21 @@ export type components = {
             readonly payDate: string;
             readonly period: string;
             readonly periodDays: number;
+            /** @description The tax year's tax on the projected salary, as the run worked it out (UX-D-027); null for months computed before it was recorded. */
+            readonly projectedTax?: components["schemas"]["Rupees"] | null;
             readonly projectedTaxable: components["schemas"]["Rupees"];
             /** @description The salary revisions the month paid, oldest first, with their dates, paid days and salary (Z-23e, D-16 (5)); a month with a mid-month revision has two or more. Empty for a line computed without a salary. */
             readonly salaryParts?: readonly components["schemas"]["SalaryPart"][];
             readonly taxable: components["schemas"]["Rupees"];
             readonly tds: components["schemas"]["Rupees"];
+            /** @description The employee's UAN masked to its last four digits ("•••• •••• 7781"); null when none is recorded. The full number never leaves the server (UX-D-003). */
+            readonly uan: string | null;
+            /** @description The tax year's totals through this payslip's month: the gross, deductions and income tax of the employee's payslips in paid runs from April to this month, this one included (UX-D-010). Sums of amounts already computed. */
+            readonly yearToDate: {
+                readonly deductions: components["schemas"]["Rupees"];
+                readonly gross: components["schemas"]["Rupees"];
+                readonly tds: components["schemas"]["Rupees"];
+            };
         };
         readonly PayslipItem: {
             readonly code: string;
@@ -17978,7 +20052,7 @@ export type components = {
         readonly PayslipSummary: {
             readonly deductions: components["schemas"]["Rupees"];
             readonly gross: components["schemas"]["Rupees"];
-            /** @description The salary was computed and taxed but held, not paid to the bank. */
+            /** @description The salary was computed and taxed but held, not paid to the bank, and the hold has not been released. */
             readonly held: boolean;
             readonly kind: components["schemas"]["PayrollRunKind"];
             /** @description The off-cycle run's name; null for the monthly payslip. */
@@ -17990,6 +20064,38 @@ export type components = {
             readonly payDate: string;
             readonly period: string;
             readonly tds: components["schemas"]["Rupees"];
+        };
+        readonly PayslipTemplate: {
+            /** @description The bank and the account's last 4 digits. */
+            readonly showBank: boolean;
+            /** @description The days paid and loss-of-pay days. */
+            readonly showDays: boolean;
+            /** @description The leave left this year on the day the PDF is drawn, for each paid type with an allowance. */
+            readonly showLeave: boolean;
+            /** @description The PAN, masked except the last 4 characters. */
+            readonly showPan: boolean;
+            /** @description The tax year's tax on the projected salary, as the run worked it out (not shown for months computed before it was recorded). */
+            readonly showProjectedTax: boolean;
+            /** @description The authorised signatory and their signature image, from the legal details the run recorded. */
+            readonly showSignatory: boolean;
+            /** @description The UAN and PF number. */
+            readonly showUan: boolean;
+            /** @description Year-to-date gross, deductions and tax. */
+            readonly showYtd: boolean;
+            /** @description Where the values in force come from: the default's decision, or Company setting. */
+            readonly source: string;
+            /** @description The version to send as If-Match. */
+            readonly version: string;
+        };
+        readonly PayslipTemplatePut: {
+            readonly showBank: boolean;
+            readonly showDays: boolean;
+            readonly showLeave: boolean;
+            readonly showPan: boolean;
+            readonly showProjectedTax: boolean;
+            readonly showSignatory: boolean;
+            readonly showUan: boolean;
+            readonly showYtd: boolean;
         };
         /** @description The change needs a second approval, so a request was created instead (design v16 11.7, 11.13). It takes effect only when an eligible administrator approves it. */
         readonly PendingRequest: {
@@ -18047,6 +20153,11 @@ export type components = {
          * @enum {string}
          */
         readonly PfHigherWages: "none" | "employee" | "joint";
+        /**
+         * @description The employee's PF on wages above the ceiling, as payroll records it (Z-21c): none (PF on the ceiling's wages), employee (the employee alone on the full wages) or joint (both shares).
+         * @enum {string}
+         */
+        readonly PfOption: "none" | "employee" | "joint";
         readonly PfRule: {
             readonly adminMinimum: components["schemas"]["Rupees"];
             readonly adminPercent: components["schemas"]["Percent-2"];
@@ -18261,6 +20372,7 @@ export type components = {
                 /** Format: date */
                 readonly start: string;
             };
+            readonly myActions?: components["schemas"]["PmMyActions"];
             readonly people: readonly components["schemas"]["PmPerson"][];
             readonly projects: readonly components["schemas"]["PmProject"][];
             /** @description The caller's timesheet approvals waiting, oldest first (at most 20). */
@@ -18306,6 +20418,18 @@ export type components = {
             readonly requestId: string | null;
             /** @description For a person's flag, the weeks in a row it has held, this one included, when more than one (up to 4; D-61); null otherwise. */
             readonly weeksInARow: number | null;
+        };
+        /** @description The caller's own timesheet actions in the company's current month, whatever week is asked for: counted from the approval steps they decided and the questions they asked. */
+        readonly PmMyActions: {
+            /** @description Questions the caller asked on timesheet entries this month. */
+            readonly entryQueries: number;
+            /**
+             * Format: date
+             * @description The first day of the company's current month.
+             */
+            readonly monthStart: string;
+            /** @description Timesheet weeks with an approval step the caller rejected this month; a week rejected twice counts once. */
+            readonly rejectedWeeks: number;
         };
         readonly PmPerson: {
             /** @description The working week less approved leave, scaled by the person's work percent (D-61 (c)). */
@@ -18379,6 +20503,31 @@ export type components = {
          * @enum {string}
          */
         readonly PolicyCategory: "handbook" | "policy" | "guideline" | "other";
+        /** @description A chapter of a published version, with whether the caller has read it (their own reads only, D-67). */
+        readonly PolicyChapter: {
+            /** @description Plain text in the handbook's markup (PolicyChapterInput); rendered without HTML. */
+            readonly body: string;
+            readonly changed: boolean;
+            readonly changeNote: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            readonly ordinal: number;
+            /** @description Whether the caller opened this chapter; always false for a caller without an employee record. */
+            readonly read: boolean;
+            readonly title: string;
+        };
+        /** @description A chapter of a version's text (D-66). The body is plain text in the handbook's markup, never HTML: a line starting "## " is a section heading, "- " a bullet, "1. " a numbered item, "> " a note; lines starting and ending with "|" are a table (the first row its header; a "|---|" row is optional); a blank line ends a paragraph; inline **bold** and [text](https://...) links, to http, https or a path starting with "/" only. A "<" followed by a letter, "/", "!" or "?" is refused (422 /chapters/{i}/body html), as is any other link target (422 /chapters/{i}/body link). */
+        readonly PolicyChapterInput: {
+            readonly body: string;
+            /**
+             * @description Whether the chapter changed in this version; Acknowledge waits until the employee read every changed chapter (D-67).
+             * @default false
+             */
+            readonly changed?: boolean;
+            /** @description What changed in the chapter, shown beside it. */
+            readonly changeNote?: string | null;
+            readonly title: string;
+        };
         /** @description A policy document as HR keeps it, with its latest version and how many acknowledged it. */
         readonly PolicyDocument: {
             /** @description Of the audience, how many acknowledged the latest version. */
@@ -18410,6 +20559,8 @@ export type components = {
         /** @description A document with every version, newest first, and the people asked to acknowledge the latest one, not yet acknowledged first. */
         readonly PolicyDocumentDetail: {
             readonly document: components["schemas"]["PolicyDocument"];
+            /** @description The next version being prepared (D-66), or null. */
+            readonly draft: components["schemas"]["PolicyDraftSummary"] | null;
             readonly history: readonly components["schemas"]["PolicyVersion"][];
             /**
              * Format: date-time
@@ -18435,6 +20586,42 @@ export type components = {
             readonly category: components["schemas"]["PolicyCategory"];
             readonly description: string | null;
             readonly title: string;
+        };
+        /** @description The next version of a document as HR prepares it (D-66); never shown to employees. */
+        readonly PolicyDraft: {
+            readonly changeSummary: string | null;
+            readonly chapters: readonly components["schemas"]["PolicyDraftChapter"][];
+            /** Format: uuid */
+            readonly documentId: string;
+            /** Format: date-time */
+            readonly updatedAt: string;
+            /** @description The name of who saved it last. */
+            readonly updatedBy: string | null;
+            /** @description The ETag value for If-Match. */
+            readonly version: string;
+            readonly versionLabel: string | null;
+        };
+        readonly PolicyDraftChapter: {
+            readonly body: string;
+            readonly changed: boolean;
+            readonly changeNote: string | null;
+            readonly ordinal: number;
+            readonly title: string;
+        };
+        readonly PolicyDraftInput: {
+            readonly changeSummary: string | null;
+            /** @description Every chapter, in order; they replace the draft's chapters as a whole. */
+            readonly chapters: readonly components["schemas"]["PolicyChapterInput"][];
+            /** @description A label not yet published for the document (409 version_label_taken). */
+            readonly versionLabel: string | null;
+        };
+        /** @description The draft in progress, for HR's document page. */
+        readonly PolicyDraftSummary: {
+            readonly chapterCount: number;
+            /** Format: date-time */
+            readonly updatedAt: string;
+            readonly updatedBy: string | null;
+            readonly versionLabel: string | null;
         };
         readonly PolicyFeed: {
             readonly data: readonly components["schemas"]["PolicyFeedItem"][];
@@ -18478,7 +20665,11 @@ export type components = {
             readonly name: string;
         };
         readonly PolicyReminderResult: {
-            /** @description How many people were reminded in the app. */
+            /** @description With employeeIds, how many were already reminded about this version today (D-80 (7)). */
+            readonly alreadyToday?: number;
+            /** @description With employeeIds, how many no longer wait for it. */
+            readonly notPending?: number;
+            /** @description How many people were reminded. */
             readonly reminded: number;
         };
         readonly PolicySetting: {
@@ -18518,7 +20709,7 @@ export type components = {
          * @description A policy settings area; each is one existing settings store and the tables its lock covers.
          * @enum {string}
          */
-        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims" | "assets" | "aadhaar" | "email" | "legal_details" | "policies" | "statutory_outputs" | "appraisals" | "retention" | "employee_records" | "legal" | "ip_allowlist";
+        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims" | "assets" | "aadhaar" | "email" | "legal_details" | "policies" | "statutory_outputs" | "appraisals" | "retention" | "employee_records" | "legal" | "ip_allowlist" | "payslip_template";
         readonly PolicySettingList: {
             readonly data: readonly components["schemas"]["PolicySetting"][];
         };
@@ -18569,13 +20760,15 @@ export type components = {
         readonly PolicySettingVersionList: {
             readonly data: readonly components["schemas"]["PolicySettingVersion"][];
         };
-        /** @description A published version of a policy document and its PDF. */
+        /** @description A published version of a policy document: its text as chapters read in the app (D-66), its uploaded PDF, or both. Published versions are never replaced; a change is a new version. */
         readonly PolicyVersion: {
             /** @description How many people acknowledged this version (HR's views only). */
             readonly acknowledgements?: number;
             readonly audience: components["schemas"]["PolicyAudience"];
             /** @description What changed, in the publisher's words. */
             readonly changeSummary: string | null;
+            /** @description How many chapters the version's text has; 0 for a PDF-only version. */
+            readonly chapterCount: number;
             /**
              * Format: date
              * @description When the acknowledgement of this version is due (Z-38a, D-29 (1)); null when the document asks for none.
@@ -18583,19 +20776,33 @@ export type components = {
             readonly dueOn: string | null;
             /** Format: date */
             readonly effectiveFrom: string;
-            readonly file: components["schemas"]["FileInfo"];
+            /** @description The uploaded PDF, downloaded through getDownloadLink; null for a version published as chapters only (D-66), whose PDF downloadPolicyVersionPdf renders. */
+            readonly file: components["schemas"]["FileInfo"] | null;
             /** Format: uuid */
             readonly id: string;
+            /** @description The label people see ("4.2"), unique per document (D-66); null on versions published without one, which show their number. */
+            readonly label: string | null;
             /** Format: date-time */
             readonly publishedAt: string;
             /** @description The publisher's name. */
             readonly publishedBy: string | null;
+            /** @description The document's title when this version was published (D-66); null on versions published before. */
+            readonly title: string | null;
             /** @description 1, 2, ... per document; the highest is the one read and acknowledged. */
             readonly versionNumber: number;
         };
+        /** @description A published version with its status today. */
+        readonly PolicyVersionEntry: components["schemas"]["PolicyVersion"] & {
+            readonly status: components["schemas"]["PolicyVersionStatus"];
+        };
+        /** @description The version's chapters, an uploaded PDF, or both (422 /chapters with neither). */
         readonly PolicyVersionInput: {
             readonly audience?: components["schemas"]["PolicyAudienceInput"];
             readonly changeSummary?: string | null;
+            /** @description The version's text in order (D-66); the chapters are numbered from 1 in this order. */
+            readonly chapters?: readonly components["schemas"]["PolicyChapterInput"][];
+            /** @description The version (ETag) of the document's draft this publish comes from. While a draft is pending, a publish that does not name its current version is 409 draft_pending, so nobody's draft is dropped unseen; naming a draft that has since changed or gone is 409 draft_changed. */
+            readonly draftVersion?: string | null;
             /**
              * Format: date
              * @description When the acknowledgement is due, from today to a year ahead (422 /dueOn out_of_range). Left out or null, the policies settings' days after today. Only for a document asking for acknowledgement (422 /dueOn not_required).
@@ -18607,9 +20814,42 @@ export type components = {
              * Format: uuid
              * @description A ready PDF of purpose policy_document the caller uploaded (422 /fileId otherwise).
              */
-            readonly fileId: string;
+            readonly fileId?: string;
             /** @description Tell the employees (default true), in the app and by email under the usual switches. */
             readonly notify?: boolean;
+            /** @description The label people see, such as "4.2"; unique per document (409 version_label_taken). */
+            readonly versionLabel?: string | null;
+        };
+        /** @description Every version of a document the caller may read, newest first. */
+        readonly PolicyVersionList: {
+            readonly data: readonly components["schemas"]["PolicyVersionEntry"][];
+            /** Format: uuid */
+            readonly documentId: string;
+            /** @description The document's title today. */
+            readonly title: string;
+        };
+        /**
+         * @description Derived on reading, never stored (app.policy_version_in_force): current is the version in force today, upcoming a newer one published ahead of its effective date, superseded an older one.
+         * @enum {string}
+         */
+        readonly PolicyVersionStatus: "current" | "upcoming" | "superseded";
+        /** @description A version's text as the caller reads it, with the caller's own progress (D-67). Nobody else's reads are shown, HR's views included. */
+        readonly PolicyVersionText: {
+            /**
+             * Format: date-time
+             * @description When the caller acknowledged this version; null when they have not.
+             */
+            readonly acknowledgedAt: string | null;
+            readonly acknowledgementRequired: boolean;
+            /** @description How many changed chapters the caller has not read; Acknowledge waits until it is 0 (409 chapters_unread). */
+            readonly changedUnread: number;
+            readonly chapters: readonly components["schemas"]["PolicyChapter"][];
+            /** Format: uuid */
+            readonly documentId: string;
+            readonly documentTitle: string;
+            /** @description How many of the chapters the caller has read. */
+            readonly readCount: number;
+            readonly version: components["schemas"]["PolicyVersionEntry"];
         };
         readonly Position: {
             readonly branch: components["schemas"]["Ref"];
@@ -18656,6 +20896,8 @@ export type components = {
             readonly branch: components["schemas"]["Ref"];
             readonly department: components["schemas"]["Ref"];
             readonly designation: components["schemas"]["Ref"];
+            /** @description UX-B-019: the grade of the current designation (its code and name), null when the designation has none. */
+            readonly grade?: components["schemas"]["GradeRef"] | null;
             readonly reportingManager: components["schemas"]["PersonRef"] | null;
         };
         readonly Preference: {
@@ -18743,6 +20985,40 @@ export type components = {
          * @enum {string}
          */
         readonly ProfileField: "preferredName" | "mobilePhone" | "personalEmail" | "currentAddress" | "currentCity" | "currentPin" | "emergencyContactName" | "emergencyContactRelation" | "emergencyContactPhone" | "legalName" | "birthDate" | "gender" | "joiningDate" | "employeeCode" | "workEmail" | "position" | "department" | "designation" | "branch" | "reportingManager" | "status" | "permanentAddress" | "permanentCity" | "permanentPin" | "bankAccount" | "pan";
+        readonly ProfileStatus: {
+            /** @description Whether the caller may mark the record verified (a records manager covering the person, not their own). */
+            readonly canVerify: boolean;
+            /** @description The last verification's clearing, when a change cleared it (D-80 (3)); null otherwise. */
+            readonly cleared: null | {
+                /** Format: date-time */
+                readonly at: string;
+                /** @enum {string} */
+                readonly reason: "profile_change" | "bank_account" | "pan" | "address";
+            };
+            /** @description Active in the last 5 minutes (D-80 (2)). Never a last-seen time. */
+            readonly online: boolean;
+            readonly strength: {
+                readonly done: number;
+                /** @description The items the company counts (its settings), in order, each done or not. Never a value. */
+                readonly items: readonly {
+                    readonly done: boolean;
+                    readonly key: components["schemas"]["ProfileStrengthItem"];
+                }[];
+                readonly total: number;
+            };
+            /** @description "Verified by HR": who marked the record checked, and when; null when not, or cleared since. */
+            readonly verified: null | {
+                /** Format: date-time */
+                readonly at: string;
+                /** @description The records manager's name. */
+                readonly by: string;
+            };
+        };
+        /**
+         * @description An item Profile strength counts (D-80 (1)).
+         * @enum {string}
+         */
+        readonly ProfileStrengthItem: "personal_email" | "mobile" | "current_address" | "emergency_contact" | "bank_account" | "pan" | "aadhaar_consent" | "education" | "family" | "document";
         readonly Project: {
             /** @description Approved timesheet hours on the project to date. */
             readonly approvedHours: components["schemas"]["Hours"];
@@ -19030,6 +21306,18 @@ export type components = {
             readonly id: string;
             readonly name: string;
         };
+        readonly ReminderInput: {
+            /** @description The people to remind; each must be one the caller may act on and still waiting (else counted in notPending). */
+            readonly employeeIds: readonly string[];
+        };
+        readonly ReminderResult: {
+            /** @description How many were already reminded about this today, by anyone; they are not told again. */
+            readonly alreadyToday: number;
+            /** @description How many the caller may not remind, or who no longer wait for it. */
+            readonly notPending: number;
+            /** @description How many were told now, in the app and by email. */
+            readonly reminded: number;
+        };
         /**
          * @description Weekly on a weekday; monthly on a day 1 to 28; quarterly on that day of January, April, July and October.
          * @enum {string}
@@ -19064,6 +21352,10 @@ export type components = {
              * @description Last day of the period, or headcount's day.
              */
             readonly to: string;
+        };
+        /** @description The caller's starred reports (UX-E-415), newest first. */
+        readonly ReportFavourites: {
+            readonly data: readonly components["schemas"]["SavedReportKey"][];
         };
         /**
          * @description Z-40d1 (owner decision D-24 (7)): the export file's format. csv, UTF-8 with a byte order mark (D-08); xlsx, an Excel workbook of one sheet with numbers as numbers and no formulas; pdf, an A4 table with the title and period on every page (standard fonts: characters outside Western European text print as "?").
@@ -19131,6 +21423,11 @@ export type components = {
             readonly sendTime: string;
             readonly weekday?: number | null;
         };
+        /**
+         * @description A document type HR may ask for (the Aadhaar card has its own consented flow).
+         * @enum {string}
+         */
+        readonly RequestableDocumentType: "offer_letter" | "appointment_letter" | "pan_card" | "passport" | "degree_certificate" | "experience_letter" | "relieving_letter" | "address_proof" | "bank_proof" | "other";
         readonly RequestPerson: {
             readonly displayName: string;
             /** Format: uuid */
@@ -19450,6 +21747,23 @@ export type components = {
         };
         readonly RoleGrantRequestList: {
             readonly data: readonly components["schemas"]["RoleGrantRequest"][];
+        };
+        readonly RoleHolder: {
+            readonly allBranches: boolean;
+            readonly branchIds: readonly string[];
+            /**
+             * Format: date-time
+             * @description The start of the user's latest sign-in; null when they have never signed in.
+             */
+            readonly lastSignInAt: string | null;
+            readonly user: components["schemas"]["UserAccount"];
+            /** Format: uuid */
+            readonly userRoleId: string;
+        };
+        readonly RoleHolderList: {
+            readonly data: readonly components["schemas"]["RoleHolder"][];
+            /** @description Holders outside the caller's users.view scope, counted only. */
+            readonly others: number;
         };
         readonly RoleList: {
             readonly data: readonly components["schemas"]["Role"][];
@@ -19951,6 +22265,8 @@ export type components = {
         readonly SelfReviewInput: {
             /** @description Written once; 422 /selfReview when blank or longer than 4,000 characters. */
             readonly selfReview: string;
+            /** @description Optional (D-80 (14)): the employee's own score, 1 to the number of the cycle's rating labels (422 /selfScore out_of_scale); given with the self-review only. It never changes the rating. */
+            readonly selfScore?: number | null;
         };
         readonly Session: {
             /** Format: date-time */
@@ -20482,6 +22798,8 @@ export type components = {
             readonly filings: readonly components["schemas"]["StatutoryFiling"][];
             /** @description True while the payroll adviser has not confirmed the filing_due version in force (D-10). */
             readonly provisional: boolean;
+            /** @description UX-D-038 (owner decision D-80 (10)): the name of the company's professional tax state when filing_due sets no due date for it (ptDays starts empty; Karnataka keeps the PT register's s.6A rule). Its statements are left out until payroll sets one. Absent otherwise. */
+            readonly ptDueUnset?: string;
             /** @description The source of the due dates in force. */
             readonly source: string;
             readonly taxYear: string;
@@ -20568,7 +22886,7 @@ export type components = {
             readonly ptStatementFrequency?: components["schemas"]["PtStatementFrequency"];
         };
         /** @description The family's rule. Amounts are rupees and rates percentages, as decimal strings. */
-        readonly StatutoryRule: components["schemas"]["PfRule"] | components["schemas"]["EsiRule"] | components["schemas"]["PtRule"] | components["schemas"]["LwfRule"] | components["schemas"]["GratuityRule"] | components["schemas"]["BonusRule"] | components["schemas"]["TaxRule"] | components["schemas"]["NoPanRule"] | components["schemas"]["LoanPerquisiteRule"] | components["schemas"]["SettlementRule"] | components["schemas"]["ExitCompensationRule"] | components["schemas"]["IdFormatsRule"];
+        readonly StatutoryRule: components["schemas"]["PfRule"] | components["schemas"]["EsiRule"] | components["schemas"]["PtRule"] | components["schemas"]["LwfRule"] | components["schemas"]["GratuityRule"] | components["schemas"]["BonusRule"] | components["schemas"]["TaxRule"] | components["schemas"]["NoPanRule"] | components["schemas"]["LoanPerquisiteRule"] | components["schemas"]["SettlementRule"] | components["schemas"]["ExitCompensationRule"] | components["schemas"]["IdFormatsRule"] | components["schemas"]["FilingDueRule"];
         readonly StatutoryRuleConfirm: {
             /** Format: date */
             readonly effectiveFrom: string;
@@ -20588,7 +22906,7 @@ export type components = {
             /** @description Every version, oldest first. */
             readonly versions: readonly components["schemas"]["StatutoryRuleVersion"][];
         };
-        /** @description The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, exit_compensation, id_formats, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN). */
+        /** @description The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, exit_compensation, id_formats, filing_due, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN). */
         readonly StatutoryRuleFamilyKey: string;
         readonly StatutoryRuleList: {
             /** @description Whether the caller is a payroll adviser (payroll.statutory.confirm across all branches). */
@@ -20684,6 +23002,42 @@ export type components = {
             readonly tenantId: string;
             readonly tenantName: string;
         };
+        /** @description An issued part of an employee's tax certificate for a tax year: the signed PDF from the income-tax portal that payroll attached; the latest of a part is in force. Never a draft. */
+        readonly TaxCertificate: {
+            readonly file: components["schemas"]["FileInfo"];
+            /**
+             * @description Form 16 to 2025-26; Form 130 from 2026-27.
+             * @enum {string}
+             */
+            readonly form: "form16" | "form130";
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date-time */
+            readonly issuedAt: string;
+            readonly part: components["schemas"]["TaxCertificatePart"];
+            /** @description The year the tax year starts in (2025 for April 2025 to March 2026). */
+            readonly taxYear: number;
+        };
+        readonly TaxCertificateIssue: {
+            /** Format: uuid */
+            readonly employeeId: string;
+            /**
+             * Format: uuid
+             * @description A ready file of purpose tax_certificate the caller uploaded (a PDF).
+             */
+            readonly fileId: string;
+            readonly part: components["schemas"]["TaxCertificatePart"];
+            readonly taxYear: number;
+        };
+        readonly TaxCertificateList: {
+            /** @description The caller's issued parts in force, newest tax year first, then by part. */
+            readonly data: readonly components["schemas"]["TaxCertificate"][];
+        };
+        /**
+         * @description The part of the certificate (UX-D-014; D-81 (4)): A and B for Form 16 (tax years to 2025-26); A, B and C for Form 130 (from 2026-27, Income-tax Rules 2026 rule 215). Provisional until the CA confirms (BR-TAX-002).
+         * @enum {string}
+         */
+        readonly TaxCertificatePart: "A" | "B" | "C";
         readonly TaxDeclaration: {
             /** @description Whether the employee may change it today. */
             readonly editable: boolean;
@@ -20708,6 +23062,10 @@ export type components = {
             readonly submit: boolean;
             readonly values: components["schemas"]["TaxDeclarationValues"];
         };
+        readonly TaxDeclarationExportRequest: {
+            /** @description The year the tax year starts (2026 for 2026-27). The company's current tax year when absent. */
+            readonly taxYear?: number;
+        };
         readonly TaxDeclarationList: {
             readonly counts: {
                 readonly draft: number;
@@ -20730,6 +23088,12 @@ export type components = {
             readonly status: "not_started" | "draft" | "submitted";
             /** Format: date-time */
             readonly updatedAt: string | null;
+        };
+        readonly TaxDeclarationReminderInput: {
+            /** @description The people to remind; left out, everyone whose declaration for the year is not submitted. */
+            readonly employeeIds?: readonly string[];
+            /** @description The tax year starting in this year. */
+            readonly taxYear: number;
         };
         /** @description The latest submitted declaration of the tax year per employee, as payroll runs use it (IMP-105); rows are the old-regime ones. The 80C limit is a provisional default. */
         readonly TaxDeclarationsReport: {
@@ -21155,6 +23519,8 @@ export type components = {
             readonly missedCheckOuts: number;
             /** @description Days flagged for HR (half day, "Absent?" or missed check-out) and not yet decided. */
             readonly openFlags: number;
+            /** @description D-77 (UX-C-030): in the company's current month only, the report's day today as their own month reads it (check-ins, work from home, leave, marks); left out for any other month. */
+            readonly today?: components["schemas"]["AttendanceDay"];
             /** @description Days with a check-in or an approved correction, or approved work from home. */
             readonly workedDays: number;
             readonly workedMinutes: number;
@@ -21244,6 +23610,8 @@ export type components = {
         readonly Tenant: {
             /** Format: date-time */
             readonly createdAt: string;
+            /** @description A demo company (D-86), marked when it was created; only a demo company can receive demo data. Never changes. */
+            readonly demo: boolean;
             /** @description Unique across the platform (BR-AUTH-004); employee IDs are `PREFIX-000001` (BR-HR-001). */
             readonly employeeIdPrefix: string;
             /** Format: uuid */
@@ -21257,8 +23625,13 @@ export type components = {
             readonly suspendedAt: string | null;
             readonly timezone: string;
         };
-        /** @description Creates the organization with default settings and invites its first organization admin (ORG-001). */
+        /** @description Creates the organization with default settings and common data it can edit (D-85), and invites its first organization admin (ORG-001). */
         readonly TenantCreate: {
+            /**
+             * @description Marks the company as a demo company (D-86), for demonstrations and training; only a demo company can receive demo data. It cannot be changed later.
+             * @default false
+             */
+            readonly demo?: boolean;
             readonly employeeIdPrefix: string;
             readonly firstAdmin: {
                 readonly displayName: string;
@@ -21383,10 +23756,10 @@ export type components = {
             readonly file: components["schemas"]["FileInfo"];
         };
         /**
-         * @description The queue. HR and Payroll tickets are confidential to their requester and that queue's handlers.
+         * @description The queue. HR and Payroll tickets are confidential to their requester and that queue's handlers. Reports (UX-E-414, D-81) takes "Missing a report?" requests; the organisation admin handles it by default.
          * @enum {string}
          */
-        readonly TicketCategory: "it" | "hr" | "payroll" | "facilities";
+        readonly TicketCategory: "it" | "hr" | "payroll" | "facilities" | "reports";
         readonly TicketDetail: {
             readonly actions: readonly components["schemas"]["TicketAction"][];
             readonly activity: readonly components["schemas"]["TicketActivity"][];
@@ -21601,6 +23974,25 @@ export type components = {
             readonly people: number;
             readonly project: components["schemas"]["NamedRef"];
         };
+        readonly TimesheetReviewSummary: {
+            /** @description The approved weeks among them. */
+            readonly approvedWeeks: number;
+            /**
+             * Format: float
+             * @description Median hours from submission to approval of those weeks, one decimal, over the approvals the caller may read (as its approver, with team=true); null when there are none.
+             */
+            readonly medianTurnaroundHours: number | null;
+            /** @description The last 6 weeks, oldest first, the current week (in the company's time zone) last. */
+            readonly weeks: readonly {
+                /**
+                 * Format: float
+                 * @description Actual hours of the approved weeks starting that Monday.
+                 */
+                readonly approvedHours: number;
+                /** Format: date */
+                readonly weekStart: string;
+            }[];
+        };
         /** @description The rules a week follows (IMP-160), from the timesheets settings version in force when it started, or the one it was submitted under. */
         readonly TimesheetRules: {
             /**
@@ -21686,6 +24078,8 @@ export type components = {
             readonly status: components["schemas"]["TimesheetStatus"];
             /** Format: date-time */
             readonly submittedAt: string | null;
+            /** @description UX-C-009 (D-78 (3)): the week's expected hours - the person's scheduled shift hours (net of breaks) on its working days, less published holidays and approved leave (half a day for a half day). Null when no shift applies to any day of the week, or the caller may not read the person's shifts. */
+            readonly targetHours: number | null;
             /**
              * Format: date-time
              * @description When an entry or the week last changed ("All changes saved").
@@ -21793,7 +24187,16 @@ export type components = {
              */
             readonly outcome: "two_step_required";
         };
+        readonly UnreadByCategory: {
+            readonly announcements: number;
+            readonly approvals: number;
+            readonly helpdesk: number;
+            readonly payroll: number;
+            readonly system: number;
+        };
         readonly UnreadCount: {
+            /** @description The same unread notifications, counted per category. The figures add up to `unread`. */
+            readonly byCategory?: components["schemas"]["UnreadByCategory"];
             readonly unread: number;
         };
         readonly UploadCreate: {
@@ -21994,6 +24397,29 @@ export type components = {
             readonly validUntil: string;
             readonly visaType: string;
         };
+        /** @description A voluntary PF request: a percentage of basic plus DA (the wages-class earnings, uncapped), 0 to turn it off. An approval starts with the company's month it is made in (startPeriod); provisional (D-78 (4)). */
+        readonly VpfElection: {
+            /** Format: date-time */
+            readonly decidedAt: string | null;
+            /** @description Payroll's reason for a rejection. */
+            readonly decisionReason: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            readonly percent: number;
+            /** Format: date-time */
+            readonly requestedAt: string;
+            /** @description The first month an approved request is deducted (YYYY-MM). */
+            readonly startPeriod: string | null;
+            readonly status: components["schemas"]["VpfStatus"];
+        };
+        readonly VpfRequest: {
+            readonly percent: number;
+        };
+        /**
+         * @description A voluntary PF request's state (UX-D-021; D-78 (4)).
+         * @enum {string}
+         */
+        readonly VpfStatus: "pending" | "approved" | "rejected" | "cancelled";
         /**
          * @description For the Code on Wages test: wages (basic, DA, retaining allowance) or excluded (other allowances). A deduction is none.
          * @enum {string}
@@ -22810,6 +25236,8 @@ export interface operations {
                      * @example {
                      *       "lowStockLevel": 2,
                      *       "licenceWarningDays": 30,
+                     *       "repairSlaDays": 3,
+                     *       "replacementSlaDays": 5,
                      *       "categories": [
                      *         {
                      *           "id": "00000000-0000-7000-8000-00000000a811",
@@ -22897,6 +25325,8 @@ export interface operations {
                      * @example {
                      *       "lowStockLevel": 2,
                      *       "licenceWarningDays": 30,
+                     *       "repairSlaDays": 3,
+                     *       "replacementSlaDays": 5,
                      *       "categories": [
                      *         {
                      *           "id": "00000000-0000-7000-8000-00000000a811",
@@ -23127,6 +25557,7 @@ export interface operations {
                      *             "name": null
                      *           },
                      *           "pinned": true,
+                     *           "icon": "palm",
                      *           "publishedAt": "2026-12-15T04:30:00Z",
                      *           "read": false,
                      *           "readAt": null
@@ -23171,6 +25602,7 @@ export interface operations {
                      *         "name": null
                      *       },
                      *       "pinned": true,
+                     *       "icon": "palm",
                      *       "publishedAt": "2026-12-15T04:30:00Z",
                      *       "read": true,
                      *       "readAt": "2026-12-15T05:00:00Z"
@@ -23754,6 +26186,8 @@ export interface operations {
                 /** @description Page size. */
                 readonly limit?: components["parameters"]["Limit"];
                 readonly status?: components["schemas"]["AssetRequestStatus"];
+                /** @description Several stages at once (`statuses=submitted&statuses=approved`): a request in any of them is listed. Given with `status`, that stage is one more of them. */
+                readonly statuses?: readonly components["schemas"]["AssetRequestStatus"][];
             };
             readonly header?: never;
             readonly path?: never;
@@ -23790,12 +26224,20 @@ export interface operations {
                      *           "status": "submitted",
                      *           "resolutionNote": null,
                      *           "createdAt": "2026-12-08T04:00:00Z",
-                     *           "updatedAt": "2026-12-08T04:00:00Z"
+                     *           "updatedAt": "2026-12-08T04:00:00Z",
+                     *           "closedAt": null,
+                     *           "dueOn": "2026-12-11",
+                     *           "loanerWanted": true,
+                     *           "loaner": null
                      *         }
                      *       ],
                      *       "page": {
                      *         "limit": 25,
                      *         "nextCursor": null
+                     *       },
+                     *       "sla": {
+                     *         "repairDays": 3,
+                     *         "replacementDays": 5
                      *       }
                      *     }
                      */
@@ -23857,7 +26299,11 @@ export interface operations {
                      *       "status": "approved",
                      *       "resolutionNote": "Booked with the vendor",
                      *       "createdAt": "2026-12-08T04:00:00Z",
-                     *       "updatedAt": "2026-12-08T04:00:00Z"
+                     *       "updatedAt": "2026-12-08T04:00:00Z",
+                     *       "closedAt": null,
+                     *       "dueOn": "2026-12-11",
+                     *       "loanerWanted": true,
+                     *       "loaner": null
                      *     }
                      */
                     readonly "application/json": components["schemas"]["AssetRequest"];
@@ -23872,6 +26318,240 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly handOverAssetLoaner: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "assetId": "00000000-0000-7000-8000-0000000000fb",
+                 *       "returnBy": "2026-12-15",
+                 *       "condition": "good"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AssetLoanerHandover"];
+            };
+        };
+        readonly responses: {
+            /** @description Handed over. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000fc",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "kind": "repair",
+                     *       "asset": {
+                     *         "id": "00000000-0000-7000-8000-0000000000fa",
+                     *         "tag": "LAP-0042",
+                     *         "name": "Lenovo ThinkPad T14 Gen 4",
+                     *         "category": "laptop"
+                     *       },
+                     *       "details": "Two keys stick on the keyboard",
+                     *       "urgency": "normal",
+                     *       "status": "approved",
+                     *       "resolutionNote": null,
+                     *       "createdAt": "2026-12-08T04:00:00Z",
+                     *       "updatedAt": "2026-12-08T04:00:00Z",
+                     *       "closedAt": null,
+                     *       "dueOn": "2026-12-11",
+                     *       "loanerWanted": true,
+                     *       "loaner": {
+                     *         "asset": {
+                     *           "id": "00000000-0000-7000-8000-0000000000fb",
+                     *           "tag": "LAP-0050",
+                     *           "name": "Dell Latitude 5440",
+                     *           "category": "laptop"
+                     *         },
+                     *         "returnBy": "2026-12-15",
+                     *         "returnedOn": null,
+                     *         "overdue": false
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AssetRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly advanceAssetRequestsInBulk: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "status": "approved",
+                 *       "requestIds": [
+                 *         "00000000-0000-7000-8000-0000000000fc"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AssetRequestBulkAdvance"];
+            };
+        };
+        readonly responses: {
+            /** @description Each request's outcome, in the order sent. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "requestId": "00000000-0000-7000-8000-0000000000fc",
+                     *           "outcome": "advanced",
+                     *           "code": null,
+                     *           "message": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AssetRequestBulkResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly exportAssetRequests: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["ListExportRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The export, ready to download. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "fileName": "asset-requests.csv",
+                     *       "rows": 42,
+                     *       "expiresAt": "2026-12-21T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReportExport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getAssetSummary: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description Only devices and licences kept by this branch. */
+                readonly branchId?: string;
+                /** @description How many days ahead a warranty end counts as ending soon. */
+                readonly withinDays?: number;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Figures. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "total": 42,
+                     *       "byStatus": {
+                     *         "in_stock": 9,
+                     *         "assigned": 30,
+                     *         "in_repair": 2,
+                     *         "retired": 1
+                     *       },
+                     *       "withinDays": 90,
+                     *       "warrantyEndingSoon": 3,
+                     *       "warrantyEnded": 1,
+                     *       "licences": 6,
+                     *       "byCategory": {
+                     *         "laptop": 24,
+                     *         "desktop": 4,
+                     *         "monitor": 10,
+                     *         "phone": 2,
+                     *         "tablet": 0,
+                     *         "accessory": 2,
+                     *         "other": 0
+                     *       },
+                     *       "inStockByCategory": {
+                     *         "laptop": 5,
+                     *         "desktop": 1,
+                     *         "monitor": 3,
+                     *         "phone": 0,
+                     *         "tablet": 0,
+                     *         "accessory": 0,
+                     *         "other": 0
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AssetSummary"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listAssets: {
         readonly parameters: {
             readonly query?: {
@@ -23880,9 +26560,13 @@ export interface operations {
                 readonly category?: components["schemas"]["AssetCategory"];
                 /** @description Opaque cursor from `page.nextCursor`. */
                 readonly cursor?: components["parameters"]["Cursor"];
+                /** @description Ascending by default. */
+                readonly dir?: "asc" | "desc";
                 /** @description Page size. */
                 readonly limit?: components["parameters"]["Limit"];
                 readonly q?: string;
+                /** @description UX-E-104 (D-79): the order, the tag by default; ties and the page cursor go by the tag. A device without the value (no holder, no purchase date, no warranty end) comes last. */
+                readonly sort?: components["schemas"]["AssetSort"];
                 readonly status?: components["schemas"]["AssetStatus"];
             };
             readonly header?: never;
@@ -24878,6 +27562,81 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly setAttendancePolicyDocument: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "documentId": "00000000-0000-7000-8000-00000000f611"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AttendancePolicyDocumentPut"];
+            };
+        };
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "graceMinutes": 15,
+                     *       "halfDayMinutes": 270,
+                     *       "absentFlagEnabled": true,
+                     *       "earlyLeaveMinutes": 15,
+                     *       "missedCheckOutFlagDays": 3,
+                     *       "correctionDays": 60,
+                     *       "flagReviewDay": 1,
+                     *       "overtimeWeeklyMinutes": 2880,
+                     *       "overtimeRatePercent": 200,
+                     *       "overtimeDayDivisor": 26,
+                     *       "overtimeDailyMinutes": 480,
+                     *       "devicesEnabled": false,
+                     *       "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
+                     *       "safeguards": {
+                     *         "items": [
+                     *           "transport",
+                     *           "gps"
+                     *         ],
+                     *         "complete": false,
+                     *         "confirmedAt": null,
+                     *         "confirmedBy": null,
+                     *         "rule": "Women may work between the state's night hours only with their written consent and the safeguards in place (OSH Code s.43; research 2026-12-15 item 18). Recorded, not judged."
+                     *       },
+                     *       "rules": [
+                     *         {
+                     *           "stateCode": "IN-TN",
+                     *           "name": "Tamil Nadu",
+                     *           "dailyCapMinutes": 480,
+                     *           "nightStart": "20:00",
+                     *           "nightEnd": "06:00",
+                     *           "source": "Provisional default (BR-ATT-001): research 2026-12-15 items 3 and 17, TN Shops and Establishments Act"
+                     *         }
+                     *       ],
+                     *       "version": "\"1796962900529431\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AttendanceSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listAttendanceCorrections: {
         readonly parameters: {
             readonly query?: {
@@ -25500,6 +28259,72 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly relockAttendanceMonth: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                /** @description The month, `YYYY-MM`. */
+                readonly period: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Locked again. */
+            readonly 204: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content?: never;
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly unlockAttendanceMonth: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                /** @description The month, `YYYY-MM`. */
+                readonly period: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "Device punches for 28 to 30 November arrived late"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AttendanceUnlockRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description Unlocked. */
+            readonly 204: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content?: never;
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listAttendanceOvertime: {
         readonly parameters: {
             readonly query?: {
@@ -25553,6 +28378,43 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getAttendancePolicy: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The attendance policy, or null. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "policy": {
+                     *         "documentId": "00000000-0000-7000-8000-00000000f611",
+                     *         "title": "Attendance and working hours",
+                     *         "versionId": "00000000-0000-7000-8000-00000000f612",
+                     *         "versionNumber": 2,
+                     *         "label": "2.0",
+                     *         "chapterCount": 6,
+                     *         "fileId": null
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AttendancePolicyLink"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -25733,6 +28595,50 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly remindTeamCheckIn: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeIds": [
+                 *         "00000000-0000-7000-8000-0000000000a5"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ReminderInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Reminded. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "reminded": 1,
+                     *       "alreadyToday": 0,
+                     *       "notPending": 0
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ReminderResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly getAttendanceToday: {
         readonly parameters: {
             readonly query?: {
@@ -25772,6 +28678,8 @@ export interface operations {
         readonly parameters: {
             readonly query?: {
                 readonly action?: string;
+                /** @description The leading part or parts of the action name, usually its module: `employee` lists `employee.created` and `employee.updated`, not `employee_bank.updated`. */
+                readonly actionPrefix?: string;
                 readonly actorUserId?: string;
                 /** @description Opaque cursor from `page.nextCursor`. */
                 readonly cursor?: components["parameters"]["Cursor"];
@@ -25780,6 +28688,16 @@ export interface operations {
                 readonly from?: string;
                 /** @description Page size. */
                 readonly limit?: components["parameters"]["Limit"];
+                /** @description UX-B-040 Module filter: events whose action's first part is one of these (employee, payroll_run, auth...), at most 80; the screen sends each module's prefixes. */
+                readonly modules?: readonly string[];
+                /** @description UX-B-040 search: events whose actor's name, action, record type or request ID contains the words (case ignored), or whose address starts with them. 2 to 100 characters. */
+                readonly q?: string;
+                /** @description UX-B-040 Result filter, as each event's result. */
+                readonly result?: "success" | "failure";
+                /** @description D-80 (4) "Sensitive data": true lists only reads of someone else's bank details, PAN, Aadhaar, salary, payslips or documents. */
+                readonly sensitive?: boolean;
+                /** @description UX-B-040 "Settings": true lists only changes of company settings (an action ending in settings_updated). */
+                readonly settings?: boolean;
                 readonly to?: string;
             };
             readonly header?: never;
@@ -25816,7 +28734,12 @@ export interface operations {
                      *             "fields": [
                      *               "preferredName"
                      *             ]
-                     *           }
+                     *           },
+                     *           "result": "success",
+                     *           "ip": "203.0.113.10",
+                     *           "client": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+                     *           "sensitive": null,
+                     *           "changes": null
                      *         }
                      *       ],
                      *       "page": {
@@ -25883,6 +28806,39 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getAuditSummary: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Figures. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "date": "2026-12-06",
+                     *       "eventsToday": 42,
+                     *       "failedSignInsToday": 1,
+                     *       "sensitiveViewsToday": 3
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AuditSummary"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -26609,6 +29565,7 @@ export interface operations {
                      *           "stateCode": null,
                      *           "defaultShiftId": null,
                      *           "status": "active",
+                     *           "headOffice": true,
                      *           "version": "\"1796962900529416\""
                      *         }
                      *       ]
@@ -26664,6 +29621,7 @@ export interface operations {
                      *       "stateCode": null,
                      *       "defaultShiftId": null,
                      *       "status": "active",
+                     *       "headOffice": true,
                      *       "version": "\"1796962900529416\""
                      *     }
                      */
@@ -26719,6 +29677,7 @@ export interface operations {
                      *       "stateCode": null,
                      *       "defaultShiftId": null,
                      *       "status": "active",
+                     *       "headOffice": true,
                      *       "version": "\"1796962900529416\""
                      *     }
                      */
@@ -26774,6 +29733,7 @@ export interface operations {
                      *       "stateCode": "IN-TN",
                      *       "defaultShiftId": "00000000-0000-7000-8000-00000000e921",
                      *       "status": "active",
+                     *       "headOffice": true,
                      *       "version": "\"1796962900529432\""
                      *     }
                      */
@@ -26829,6 +29789,7 @@ export interface operations {
                      *       "stateCode": null,
                      *       "defaultShiftId": null,
                      *       "status": "active",
+                     *       "headOffice": true,
                      *       "version": "\"1796962900529416\""
                      *     }
                      */
@@ -26841,6 +29802,55 @@ export interface operations {
             readonly 409: components["responses"]["Conflict"];
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly setHeadOffice: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly branchId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The branch. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000a2",
+                     *       "code": "HQ",
+                     *       "name": "Head office A",
+                     *       "city": null,
+                     *       "state": null,
+                     *       "stateCode": null,
+                     *       "defaultShiftId": null,
+                     *       "status": "active",
+                     *       "headOffice": true,
+                     *       "version": "\"1796962900529416\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Branch"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
             readonly 428: components["responses"]["PreconditionRequired"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
@@ -27821,6 +30831,18 @@ export interface operations {
                      * @example {
                      *       "certificationReminderDays": 60,
                      *       "travelReminderDays": 60,
+                     *       "profileStrengthItems": [
+                     *         "personal_email",
+                     *         "mobile",
+                     *         "current_address",
+                     *         "emergency_contact",
+                     *         "bank_account",
+                     *         "pan",
+                     *         "aadhaar_consent",
+                     *         "education",
+                     *         "family",
+                     *         "document"
+                     *       ],
                      *       "source": "Design 2026-12-12 (Profile, \"Expiry reminders are sent 60 days ahead\"); provisional default (IMP-342)",
                      *       "effectiveFrom": null,
                      *       "version": "\"1765965600000000\""
@@ -27869,6 +30891,18 @@ export interface operations {
                      * @example {
                      *       "certificationReminderDays": 60,
                      *       "travelReminderDays": 60,
+                     *       "profileStrengthItems": [
+                     *         "personal_email",
+                     *         "mobile",
+                     *         "current_address",
+                     *         "emergency_contact",
+                     *         "bank_account",
+                     *         "pan",
+                     *         "aadhaar_consent",
+                     *         "education",
+                     *         "family",
+                     *         "document"
+                     *       ],
                      *       "source": "Design 2026-12-12 (Profile, \"Expiry reminders are sent 60 days ahead\"); provisional default (IMP-342)",
                      *       "effectiveFrom": null,
                      *       "version": "\"1765965600000000\""
@@ -31033,6 +34067,59 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getEmployeeProfileStatus: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The profile's status. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "online": true,
+                     *       "verified": {
+                     *         "at": "2026-12-20T05:30:00Z",
+                     *         "by": "Priya HR"
+                     *       },
+                     *       "cleared": null,
+                     *       "strength": {
+                     *         "items": [
+                     *           {
+                     *             "key": "personal_email",
+                     *             "done": true
+                     *           },
+                     *           {
+                     *             "key": "bank_account",
+                     *             "done": false
+                     *           }
+                     *         ],
+                     *         "done": 1,
+                     *         "total": 2
+                     *       },
+                     *       "canVerify": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ProfileStatus"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly getEmployeePtExemption: {
         readonly parameters: {
             readonly query?: never;
@@ -32543,6 +35630,56 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly verifyEmployee: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Verified. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "online": false,
+                     *       "verified": {
+                     *         "at": "2026-12-27T05:30:00Z",
+                     *         "by": "Priya HR"
+                     *       },
+                     *       "cleared": null,
+                     *       "strength": {
+                     *         "items": [
+                     *           {
+                     *             "key": "personal_email",
+                     *             "done": true
+                     *           }
+                     *         ],
+                     *         "done": 1,
+                     *         "total": 1
+                     *       },
+                     *       "canVerify": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ProfileStatus"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly addEmployeeVisa: {
         readonly parameters: {
             readonly query?: never;
@@ -32774,6 +35911,362 @@ export interface operations {
             readonly 404: components["responses"]["NotFound"];
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly bulkAnnounce: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeIds": [
+                 *         "00000000-0000-7000-8000-0000000000a5"
+                 *       ],
+                 *       "title": "Team offsite",
+                 *       "body": "The team offsite is on 9 January.",
+                 *       "emailRequested": false
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["BulkAnnounce"];
+            };
+        };
+        readonly responses: {
+            /** @description What happened to each person, in the order given: done, or skipped with the reason. One person's refusal never stops the others. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "done": 1,
+                     *       "skipped": 1,
+                     *       "announcementId": null,
+                     *       "results": [
+                     *         {
+                     *           "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *           "name": "Asha A",
+                     *           "outcome": "done",
+                     *           "reason": null
+                     *         },
+                     *         {
+                     *           "employeeId": "00000000-0000-7000-8000-0000000000a6",
+                     *           "name": null,
+                     *           "outcome": "skipped",
+                     *           "reason": "not_found"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["BulkActionResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly bulkMoveBranch: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeIds": [
+                 *         "00000000-0000-7000-8000-0000000000a5"
+                 *       ],
+                 *       "branchId": "00000000-0000-7000-8000-0000000000a2",
+                 *       "effectiveFrom": "2027-01-01"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["BulkMoveBranch"];
+            };
+        };
+        readonly responses: {
+            /** @description What happened to each person, in the order given: done, or skipped with the reason. One person's refusal never stops the others. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "done": 1,
+                     *       "skipped": 1,
+                     *       "announcementId": null,
+                     *       "results": [
+                     *         {
+                     *           "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *           "name": "Asha A",
+                     *           "outcome": "done",
+                     *           "reason": null
+                     *         },
+                     *         {
+                     *           "employeeId": "00000000-0000-7000-8000-0000000000a6",
+                     *           "name": null,
+                     *           "outcome": "skipped",
+                     *           "reason": "not_found"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["BulkActionResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly bulkRequestDocument: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeIds": [
+                 *         "00000000-0000-7000-8000-0000000000a5"
+                 *       ],
+                 *       "documentType": "address_proof",
+                 *       "note": "Your current address"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["BulkDocumentRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description What happened to each person, in the order given: done, or skipped with the reason. One person's refusal never stops the others. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "done": 1,
+                     *       "skipped": 1,
+                     *       "announcementId": null,
+                     *       "results": [
+                     *         {
+                     *           "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *           "name": "Asha A",
+                     *           "outcome": "done",
+                     *           "reason": null
+                     *         },
+                     *         {
+                     *           "employeeId": "00000000-0000-7000-8000-0000000000a6",
+                     *           "name": null,
+                     *           "outcome": "skipped",
+                     *           "reason": "not_found"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["BulkActionResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly bulkAssignManager: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeIds": [
+                 *         "00000000-0000-7000-8000-0000000000a5"
+                 *       ],
+                 *       "managerId": "00000000-0000-7000-8000-0000000000a7",
+                 *       "effectiveFrom": "2027-01-01"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["BulkAssignManager"];
+            };
+        };
+        readonly responses: {
+            /** @description What happened to each person, in the order given: done, or skipped with the reason. One person's refusal never stops the others. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "done": 1,
+                     *       "skipped": 1,
+                     *       "announcementId": null,
+                     *       "results": [
+                     *         {
+                     *           "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *           "name": "Asha A",
+                     *           "outcome": "done",
+                     *           "reason": null
+                     *         },
+                     *         {
+                     *           "employeeId": "00000000-0000-7000-8000-0000000000a6",
+                     *           "name": null,
+                     *           "outcome": "skipped",
+                     *           "reason": "not_found"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["BulkActionResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly bulkRevokeAccess: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeIds": [
+                 *         "00000000-0000-7000-8000-0000000000a5"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["BulkPeople"];
+            };
+        };
+        readonly responses: {
+            /** @description What happened to each person, in the order given: done, or skipped with the reason. One person's refusal never stops the others. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "done": 1,
+                     *       "skipped": 1,
+                     *       "announcementId": null,
+                     *       "results": [
+                     *         {
+                     *           "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *           "name": "Asha A",
+                     *           "outcome": "done",
+                     *           "reason": null
+                     *         },
+                     *         {
+                     *           "employeeId": "00000000-0000-7000-8000-0000000000a6",
+                     *           "name": null,
+                     *           "outcome": "skipped",
+                     *           "reason": "not_found"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["BulkActionResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly exportEmployeeDirectory: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["ListExportRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The export, ready to download. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "fileName": "employee-directory.csv",
+                     *       "rows": 42,
+                     *       "expiresAt": "2026-12-21T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReportExport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -33758,6 +37251,7 @@ export interface operations {
                      *           },
                      *           "pinned": true,
                      *           "emailRequested": false,
+                     *           "icon": "palm",
                      *           "status": "published",
                      *           "publishAt": null,
                      *           "publishedAt": "2026-12-15T04:30:00Z",
@@ -33801,6 +37295,7 @@ export interface operations {
                  *       },
                  *       "pinned": true,
                  *       "emailRequested": false,
+                 *       "icon": "palm",
                  *       "when": "now"
                  *     }
                  */
@@ -33829,6 +37324,7 @@ export interface operations {
                      *       },
                      *       "pinned": true,
                      *       "emailRequested": false,
+                     *       "icon": "palm",
                      *       "status": "published",
                      *       "publishAt": null,
                      *       "publishedAt": "2026-12-15T04:30:00Z",
@@ -33873,6 +37369,7 @@ export interface operations {
                  *       },
                  *       "pinned": true,
                  *       "emailRequested": false,
+                 *       "icon": "palm",
                  *       "when": "draft"
                  *     }
                  */
@@ -33900,6 +37397,7 @@ export interface operations {
                      *       },
                      *       "pinned": true,
                      *       "emailRequested": false,
+                     *       "icon": "palm",
                      *       "status": "draft",
                      *       "publishAt": null,
                      *       "publishedAt": null,
@@ -33954,6 +37452,7 @@ export interface operations {
                      *       },
                      *       "pinned": true,
                      *       "emailRequested": false,
+                     *       "icon": "palm",
                      *       "status": "archived",
                      *       "publishAt": null,
                      *       "publishedAt": "2026-12-15T04:30:00Z",
@@ -34005,6 +37504,7 @@ export interface operations {
                      *       },
                      *       "pinned": true,
                      *       "emailRequested": false,
+                     *       "icon": "palm",
                      *       "status": "published",
                      *       "publishAt": null,
                      *       "publishedAt": "2026-12-15T04:30:00Z",
@@ -34056,6 +37556,7 @@ export interface operations {
                      *       },
                      *       "pinned": true,
                      *       "emailRequested": false,
+                     *       "icon": "palm",
                      *       "status": "published",
                      *       "publishAt": null,
                      *       "publishedAt": "2026-12-15T04:30:00Z",
@@ -34107,6 +37608,7 @@ export interface operations {
                      *       },
                      *       "pinned": true,
                      *       "emailRequested": false,
+                     *       "icon": "palm",
                      *       "status": "published",
                      *       "publishAt": null,
                      *       "publishedAt": "2026-12-15T04:30:00Z",
@@ -34158,6 +37660,7 @@ export interface operations {
                      *       },
                      *       "pinned": false,
                      *       "emailRequested": false,
+                     *       "icon": "palm",
                      *       "status": "published",
                      *       "publishAt": null,
                      *       "publishedAt": "2026-12-15T04:30:00Z",
@@ -34542,6 +38045,50 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly exportAppraisalRatings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly cycleId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["ListExportRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The export, ready to download. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "fileName": "appraisal-ratings-2026.csv",
+                     *       "rows": 18,
+                     *       "expiresAt": "2026-12-28T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReportExport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly addAppraisalPerson: {
         readonly parameters: {
             readonly query?: never;
@@ -34711,6 +38258,7 @@ export interface operations {
                      *       },
                      *       "stage": "hr_review",
                      *       "selfReview": "Shipped the leave module and cut payroll run time by half.",
+                     *       "selfScore": 4,
                      *       "selfSubmittedAt": "2026-12-20T11:00:00Z",
                      *       "rating": {
                      *         "rating": 4,
@@ -34933,6 +38481,7 @@ export interface operations {
                      *       },
                      *       "stage": "signed_off",
                      *       "selfReview": "Shipped the leave module and cut payroll run time by half.",
+                     *       "selfScore": 4,
                      *       "selfSubmittedAt": "2026-12-20T11:00:00Z",
                      *       "rating": {
                      *         "rating": 4,
@@ -35867,6 +39416,177 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listExitAssetRecoveries: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly exitId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The assets held and the recoveries. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "canChange": true,
+                     *       "assets": [
+                     *         {
+                     *           "custodyId": "00000000-0000-7000-8000-00000000f501",
+                     *           "assetId": "00000000-0000-7000-8000-00000000f502",
+                     *           "tag": "LAP-0042",
+                     *           "name": "Dell Latitude 5440",
+                     *           "category": "laptop",
+                     *           "assignedOn": "2025-04-01",
+                     *           "purchaseValue": "68000.00",
+                     *           "recovery": {
+                     *             "id": "00000000-0000-7000-8000-00000000f503",
+                     *             "custodyId": "00000000-0000-7000-8000-00000000f501",
+                     *             "asset": "Dell Latitude 5440 (LAP-0042)",
+                     *             "value": "30000.00",
+                     *             "note": "Not returned by the last working day; written-down value",
+                     *             "status": "active",
+                     *             "addedBy": "Asha A",
+                     *             "addedAt": "2027-01-20T05:00:00Z",
+                     *             "withdrawnAt": null
+                     *           }
+                     *         }
+                     *       ],
+                     *       "recoveries": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000f503",
+                     *           "custodyId": "00000000-0000-7000-8000-00000000f501",
+                     *           "asset": "Dell Latitude 5440 (LAP-0042)",
+                     *           "value": "30000.00",
+                     *           "note": "Not returned by the last working day; written-down value",
+                     *           "status": "active",
+                     *           "addedBy": "Asha A",
+                     *           "addedAt": "2027-01-20T05:00:00Z",
+                     *           "withdrawnAt": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ExitAssetRecoveries"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly addExitAssetRecovery: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path: {
+                readonly exitId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "custodyId": "00000000-0000-7000-8000-00000000f501",
+                 *       "value": "30000.00",
+                 *       "note": "Not returned by the last working day; written-down value"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ExitAssetRecoveryInput"];
+            };
+        };
+        readonly responses: {
+            /** @description The recovery. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f503",
+                     *       "custodyId": "00000000-0000-7000-8000-00000000f501",
+                     *       "asset": "Dell Latitude 5440 (LAP-0042)",
+                     *       "value": "30000.00",
+                     *       "note": "Not returned by the last working day; written-down value",
+                     *       "status": "active",
+                     *       "addedBy": "Asha A",
+                     *       "addedAt": "2027-01-20T05:00:00Z",
+                     *       "withdrawnAt": null
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ExitAssetRecovery"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly withdrawExitAssetRecovery: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly exitId: string;
+                readonly recoveryId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The recovery, withdrawn. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f503",
+                     *       "custodyId": "00000000-0000-7000-8000-00000000f501",
+                     *       "asset": "Dell Latitude 5440 (LAP-0042)",
+                     *       "value": "30000.00",
+                     *       "note": "Not returned by the last working day; written-down value",
+                     *       "status": "withdrawn",
+                     *       "addedBy": "Asha A",
+                     *       "addedAt": "2027-01-20T05:00:00Z",
+                     *       "withdrawnAt": "2027-01-22T05:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ExitAssetRecovery"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -38114,6 +41834,8 @@ export interface operations {
                      *             },
                      *             "publishedAt": "2026-12-17T09:05:00Z",
                      *             "publishedBy": "Priya HR",
+                     *             "label": "2.0",
+                     *             "title": "Employee handbook",
                      *             "file": {
                      *               "id": "00000000-0000-7000-8000-00000000d7a3",
                      *               "purpose": "policy_document",
@@ -38123,6 +41845,7 @@ export interface operations {
                      *               "status": "ready",
                      *               "createdAt": "2026-12-17T09:00:00Z"
                      *             },
+                     *             "chapterCount": 0,
                      *             "acknowledgements": 12
                      *           },
                      *           "versions": 2,
@@ -38247,6 +41970,8 @@ export interface operations {
                      *           },
                      *           "publishedAt": "2026-12-17T09:05:00Z",
                      *           "publishedBy": "Priya HR",
+                     *           "label": "2.0",
+                     *           "title": "Employee handbook",
                      *           "file": {
                      *             "id": "00000000-0000-7000-8000-00000000d7a3",
                      *             "purpose": "policy_document",
@@ -38256,6 +41981,7 @@ export interface operations {
                      *             "status": "ready",
                      *             "createdAt": "2026-12-17T09:00:00Z"
                      *           },
+                     *           "chapterCount": 0,
                      *           "acknowledgements": 12
                      *         },
                      *         "versions": 2,
@@ -38279,6 +42005,8 @@ export interface operations {
                      *           },
                      *           "publishedAt": "2026-12-17T09:05:00Z",
                      *           "publishedBy": "Priya HR",
+                     *           "label": "2.0",
+                     *           "title": "Employee handbook",
                      *           "file": {
                      *             "id": "00000000-0000-7000-8000-00000000d7a3",
                      *             "purpose": "policy_document",
@@ -38288,6 +42016,7 @@ export interface operations {
                      *             "status": "ready",
                      *             "createdAt": "2026-12-17T09:00:00Z"
                      *           },
+                     *           "chapterCount": 0,
                      *           "acknowledgements": 12
                      *         }
                      *       ],
@@ -38301,7 +42030,13 @@ export interface operations {
                      *           "lastAcknowledgedVersion": 1
                      *         }
                      *       ],
-                     *       "lastRemindedAt": null
+                     *       "lastRemindedAt": null,
+                     *       "draft": {
+                     *         "versionLabel": "4.3",
+                     *         "updatedAt": "2027-01-10T11:00:00Z",
+                     *         "updatedBy": "Priya HR",
+                     *         "chapterCount": 9
+                     *       }
                      *     }
                      */
                     readonly "application/json": components["schemas"]["PolicyDocumentDetail"];
@@ -38369,6 +42104,8 @@ export interface operations {
                      *         },
                      *         "publishedAt": "2026-12-17T09:05:00Z",
                      *         "publishedBy": "Priya HR",
+                     *         "label": "2.0",
+                     *         "title": "Employee handbook",
                      *         "file": {
                      *           "id": "00000000-0000-7000-8000-00000000d7a3",
                      *           "purpose": "policy_document",
@@ -38378,6 +42115,7 @@ export interface operations {
                      *           "status": "ready",
                      *           "createdAt": "2026-12-17T09:00:00Z"
                      *         },
+                     *         "chapterCount": 0,
                      *         "acknowledgements": 12
                      *       },
                      *       "versions": 2,
@@ -38403,7 +42141,7 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
-    readonly remindPolicyAcknowledgements: {
+    readonly getPolicyDraft: {
         readonly parameters: {
             readonly query?: never;
             readonly header?: never;
@@ -38413,6 +42151,164 @@ export interface operations {
             readonly cookie?: never;
         };
         readonly requestBody?: never;
+        readonly responses: {
+            /** @description The draft. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "documentId": "00000000-0000-7000-8000-00000000d7a1",
+                     *       "versionLabel": "4.3",
+                     *       "changeSummary": "Travel bookings.",
+                     *       "chapters": [
+                     *         {
+                     *           "ordinal": 1,
+                     *           "title": "Travel",
+                     *           "body": "Book through HR.",
+                     *           "changed": true,
+                     *           "changeNote": null
+                     *         }
+                     *       ],
+                     *       "updatedAt": "2027-01-10T11:00:00Z",
+                     *       "updatedBy": "Priya HR",
+                     *       "version": "\"2\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PolicyDraft"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly savePolicyDraft: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description The draft's ETag from the last read. Required once a draft exists (428 without it, 412 when stale); a value sent when there is no draft is stale (412). */
+                readonly "If-Match"?: string;
+            };
+            readonly path: {
+                readonly documentId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "versionLabel": "4.3",
+                 *       "changeSummary": "Travel bookings.",
+                 *       "chapters": [
+                 *         {
+                 *           "title": "Travel",
+                 *           "body": "Book through HR.",
+                 *           "changed": true,
+                 *           "changeNote": null
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PolicyDraftInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Saved. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "documentId": "00000000-0000-7000-8000-00000000d7a1",
+                     *       "versionLabel": "4.3",
+                     *       "changeSummary": "Travel bookings.",
+                     *       "chapters": [
+                     *         {
+                     *           "ordinal": 1,
+                     *           "title": "Travel",
+                     *           "body": "Book through HR.",
+                     *           "changed": true,
+                     *           "changeNote": null
+                     *         }
+                     *       ],
+                     *       "updatedAt": "2027-01-10T11:00:00Z",
+                     *       "updatedBy": "Priya HR",
+                     *       "version": "\"2\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PolicyDraft"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly discardPolicyDraft: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done. */
+            readonly 204: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content?: never;
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly remindPolicyAcknowledgements: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeIds": [
+                 *         "00000000-0000-7000-8000-0000000000a5"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ReminderInput"];
+            };
+        };
         readonly responses: {
             /** @description Reminded. */
             readonly 200: {
@@ -38433,6 +42329,7 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -38454,6 +42351,7 @@ export interface operations {
                 /**
                  * @example {
                  *       "fileId": "00000000-0000-7000-8000-00000000d7a3",
+                 *       "versionLabel": "2.0",
                  *       "effectiveFrom": "2027-01-01",
                  *       "changeSummary": "Leave section rewritten; new travel rules.",
                  *       "notify": true,
@@ -38462,7 +42360,15 @@ export interface operations {
                  *         "ids": [
                  *           "00000000-0000-7000-8000-0000000000a2"
                  *         ]
-                 *       }
+                 *       },
+                 *       "chapters": [
+                 *         {
+                 *           "title": "Leave",
+                 *           "body": "## Annual leave\n- 20 days a year\n- Up to 5 carried over\n\n> Ask HR about [leave](/leave).",
+                 *           "changed": true,
+                 *           "changeNote": "Annual leave is now 20 days."
+                 *         }
+                 *       ]
                  *     }
                  */
                 readonly "application/json": components["schemas"]["PolicyVersionInput"];
@@ -38498,6 +42404,8 @@ export interface operations {
                      *         },
                      *         "publishedAt": "2026-12-17T09:05:00Z",
                      *         "publishedBy": "Priya HR",
+                     *         "label": "2.0",
+                     *         "title": "Employee handbook",
                      *         "file": {
                      *           "id": "00000000-0000-7000-8000-00000000d7a3",
                      *           "purpose": "policy_document",
@@ -38507,6 +42415,7 @@ export interface operations {
                      *           "status": "ready",
                      *           "createdAt": "2026-12-17T09:00:00Z"
                      *         },
+                     *         "chapterCount": 0,
                      *         "acknowledgements": 12
                      *       },
                      *       "versions": 2,
@@ -38677,6 +42586,204 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listJobOpenings: {
+        readonly parameters: {
+            readonly query?: {
+                readonly status?: "open" | "closed" | "all";
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The openings. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000000f01",
+                     *           "title": "Senior Engineer",
+                     *           "department": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a3",
+                     *             "name": "Engineering"
+                     *           },
+                     *           "branch": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a2",
+                     *             "name": "Head office A"
+                     *           },
+                     *           "designation": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a4",
+                     *             "name": "Engineer"
+                     *           },
+                     *           "positions": 2,
+                     *           "status": "open",
+                     *           "targetDate": "2027-02-01",
+                     *           "createdAt": "2026-12-27T05:30:00Z",
+                     *           "closedAt": null,
+                     *           "version": "\"1796962900529420\""
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["JobOpeningList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly createJobOpening: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "title": "Senior Engineer",
+                 *       "departmentId": "00000000-0000-7000-8000-0000000000a3",
+                 *       "branchId": "00000000-0000-7000-8000-0000000000a2",
+                 *       "designationId": "00000000-0000-7000-8000-0000000000a4",
+                 *       "positions": 2,
+                 *       "targetDate": "2027-02-01"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["JobOpeningCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description The opening. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-000000000f01",
+                     *       "title": "Senior Engineer",
+                     *       "department": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a3",
+                     *         "name": "Engineering"
+                     *       },
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office A"
+                     *       },
+                     *       "designation": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a4",
+                     *         "name": "Engineer"
+                     *       },
+                     *       "positions": 2,
+                     *       "status": "open",
+                     *       "targetDate": "2027-02-01",
+                     *       "createdAt": "2026-12-27T05:30:00Z",
+                     *       "closedAt": null,
+                     *       "version": "\"1796962900529420\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["JobOpening"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateJobOpening: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly openingId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "title": "Senior Engineer",
+                 *       "departmentId": "00000000-0000-7000-8000-0000000000a3",
+                 *       "branchId": "00000000-0000-7000-8000-0000000000a2",
+                 *       "designationId": "00000000-0000-7000-8000-0000000000a4",
+                 *       "positions": 2,
+                 *       "targetDate": "2027-02-01",
+                 *       "status": "closed"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["JobOpeningUpdate"];
+            };
+        };
+        readonly responses: {
+            /** @description The opening. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-000000000f01",
+                     *       "title": "Senior Engineer",
+                     *       "department": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a3",
+                     *         "name": "Engineering"
+                     *       },
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office A"
+                     *       },
+                     *       "designation": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a4",
+                     *         "name": "Engineer"
+                     *       },
+                     *       "positions": 2,
+                     *       "status": "open",
+                     *       "targetDate": "2027-02-01",
+                     *       "createdAt": "2026-12-27T05:30:00Z",
+                     *       "closedAt": null,
+                     *       "version": "\"1796962900529420\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["JobOpening"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -39349,6 +43456,8 @@ export interface operations {
                      *         6,
                      *         7
                      *       ],
+                     *       "crowdWarnPercent": 25,
+                     *       "longLeaveDays": 30,
                      *       "version": "\"1777593600000000\""
                      *     }
                      */
@@ -39379,7 +43488,8 @@ export interface operations {
                  * @example {
                  *       "weeklyOffDays": [
                  *         7
-                 *       ]
+                 *       ],
+                 *       "crowdWarnPercent": 20
                  *     }
                  */
                 readonly "application/json": components["schemas"]["LeaveSettingsUpdate"];
@@ -39399,6 +43509,8 @@ export interface operations {
                      *       "weeklyOffDays": [
                      *         7
                      *       ],
+                     *       "crowdWarnPercent": 20,
+                     *       "longLeaveDays": 30,
                      *       "version": "\"1777593600000001\""
                      *     }
                      */
@@ -40866,6 +44978,7 @@ export interface operations {
                      *           },
                      *           "stage": "signed_off",
                      *           "selfReview": "Shipped the leave module and cut payroll run time by half.",
+                     *           "selfScore": 4,
                      *           "selfSubmittedAt": "2026-12-20T11:00:00Z",
                      *           "rating": {
                      *             "rating": 4,
@@ -40907,7 +45020,8 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
-                 *       "selfReview": "Shipped the leave module and cut payroll run time by half."
+                 *       "selfReview": "Shipped the leave module and cut payroll run time by half.",
+                 *       "selfScore": 4
                  *     }
                  */
                 readonly "application/json": components["schemas"]["SelfReviewInput"];
@@ -40959,6 +45073,7 @@ export interface operations {
                      *       },
                      *       "stage": "manager_review",
                      *       "selfReview": "Shipped the leave module and cut payroll run time by half.",
+                     *       "selfScore": 4,
                      *       "selfSubmittedAt": "2026-12-20T11:00:00Z",
                      *       "rating": null,
                      *       "signedOffAt": null,
@@ -41297,12 +45412,20 @@ export interface operations {
                      *           "status": "submitted",
                      *           "resolutionNote": null,
                      *           "createdAt": "2026-12-08T04:00:00Z",
-                     *           "updatedAt": "2026-12-08T04:00:00Z"
+                     *           "updatedAt": "2026-12-08T04:00:00Z",
+                     *           "closedAt": null,
+                     *           "dueOn": "2026-12-11",
+                     *           "loanerWanted": true,
+                     *           "loaner": null
                      *         }
                      *       ],
                      *       "page": {
                      *         "limit": 25,
                      *         "nextCursor": null
+                     *       },
+                     *       "sla": {
+                     *         "repairDays": 3,
+                     *         "replacementDays": 5
                      *       }
                      *     }
                      */
@@ -41333,7 +45456,8 @@ export interface operations {
                  *       "kind": "repair",
                  *       "assetId": "00000000-0000-7000-8000-0000000000fa",
                  *       "details": "Two keys stick on the keyboard",
-                 *       "urgency": "normal"
+                 *       "urgency": "normal",
+                 *       "loanerWanted": true
                  *     }
                  */
                 readonly "application/json": components["schemas"]["AssetRequestWrite"];
@@ -41369,7 +45493,11 @@ export interface operations {
                      *       "status": "submitted",
                      *       "resolutionNote": null,
                      *       "createdAt": "2026-12-08T04:00:00Z",
-                     *       "updatedAt": "2026-12-08T04:00:00Z"
+                     *       "updatedAt": "2026-12-08T04:00:00Z",
+                     *       "closedAt": null,
+                     *       "dueOn": "2026-12-11",
+                     *       "loanerWanted": true,
+                     *       "loaner": null
                      *     }
                      */
                     readonly "application/json": components["schemas"]["AssetRequest"];
@@ -41420,7 +45548,11 @@ export interface operations {
                      *       "status": "cancelled",
                      *       "resolutionNote": null,
                      *       "createdAt": "2026-12-08T04:00:00Z",
-                     *       "updatedAt": "2026-12-08T04:00:00Z"
+                     *       "updatedAt": "2026-12-08T04:00:00Z",
+                     *       "closedAt": null,
+                     *       "dueOn": "2026-12-11",
+                     *       "loanerWanted": true,
+                     *       "loaner": null
                      *     }
                      */
                     readonly "application/json": components["schemas"]["AssetRequest"];
@@ -41787,6 +45919,52 @@ export interface operations {
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly exportMyAttendance: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "month": "2026-11"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["MyAttendanceExportRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The export, ready to download. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "fileName": "my-attendance-2026-11.csv",
+                     *       "rows": 42,
+                     *       "expiresAt": "2026-12-21T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReportExport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
@@ -42258,6 +46436,42 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listMyDocumentRequests: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The open requests. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000d1",
+                     *           "documentType": "address_proof",
+                     *           "note": "Your current address",
+                     *           "requestedAt": "2026-12-27T05:00:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["DocumentRequestList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -44976,6 +49190,153 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly listMyOnDuty: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The requests. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000f601",
+                     *           "startDate": "2026-12-29",
+                     *           "endDate": "2026-12-29",
+                     *           "fromTime": "14:00",
+                     *           "toTime": "17:30",
+                     *           "days": null,
+                     *           "place": "Client office, Guindy",
+                     *           "reason": "Quarterly review with the client",
+                     *           "status": "approved",
+                     *           "approvalRequestId": "00000000-0000-7000-8000-00000000f602",
+                     *           "decisionComment": null,
+                     *           "createdAt": "2026-12-27T09:00:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["OnDutyList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly requestOnDuty: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "startDate": "2026-12-29",
+                 *       "endDate": "2026-12-29",
+                 *       "fromTime": "14:00",
+                 *       "toTime": "17:30",
+                 *       "place": "Client office, Guindy",
+                 *       "reason": "Quarterly review with the client"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["OnDutyCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Asked. */
+            readonly 201: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f601",
+                     *       "startDate": "2026-12-29",
+                     *       "endDate": "2026-12-29",
+                     *       "fromTime": "14:00",
+                     *       "toTime": "17:30",
+                     *       "days": null,
+                     *       "place": "Client office, Guindy",
+                     *       "reason": "Quarterly review with the client",
+                     *       "status": "pending",
+                     *       "approvalRequestId": "00000000-0000-7000-8000-00000000f602",
+                     *       "decisionComment": null,
+                     *       "createdAt": "2026-12-27T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["OnDutyRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly cancelMyOnDuty: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly onDutyId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The request after withdrawing. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f601",
+                     *       "startDate": "2026-12-29",
+                     *       "endDate": "2026-12-29",
+                     *       "fromTime": "14:00",
+                     *       "toTime": "17:30",
+                     *       "days": null,
+                     *       "place": "Client office, Guindy",
+                     *       "reason": "Quarterly review with the client",
+                     *       "status": "cancelled",
+                     *       "approvalRequestId": "00000000-0000-7000-8000-00000000f602",
+                     *       "decisionComment": null,
+                     *       "createdAt": "2026-12-27T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["OnDutyRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly getMyOnboarding: {
         readonly parameters: {
             readonly query?: never;
@@ -45383,14 +49744,25 @@ export interface operations {
                      *       },
                      *       "pan": "•••••3412K",
                      *       "branch": "Head office A",
+                     *       "designation": "Engineer",
+                     *       "department": "Engineering",
+                     *       "joiningDate": "2026-01-05",
+                     *       "uan": "•••• •••• 0777",
+                     *       "bankAccount": "••••4417",
                      *       "periodDays": 30,
                      *       "paidDays": 30,
                      *       "lopDays": 0,
                      *       "gross": "100000.00",
                      *       "deductions": "15200.00",
                      *       "net": "84800.00",
+                     *       "netInWords": "Rupees Eighty-four thousand eight hundred only",
                      *       "tds": "12000.00",
                      *       "held": false,
+                     *       "yearToDate": {
+                     *         "gross": "800000.00",
+                     *         "deductions": "121600.00",
+                     *         "tds": "96000.00"
+                     *       },
                      *       "taxable": "100000.00",
                      *       "projectedTaxable": "1200000.00",
                      *       "loanPerquisite": "0.00",
@@ -45434,6 +49806,25 @@ export interface operations {
                     readonly "application/json": components["schemas"]["Payslip"];
                 };
             };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly emailMyPayslipLink: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly lineId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
             readonly 401: components["responses"]["Unauthorized"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
@@ -45577,6 +49968,111 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getMyProfileStatus: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The profile's status. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "online": true,
+                     *       "verified": null,
+                     *       "cleared": {
+                     *         "at": "2026-12-22T05:30:00Z",
+                     *         "reason": "bank_account"
+                     *       },
+                     *       "strength": {
+                     *         "items": [
+                     *           {
+                     *             "key": "personal_email",
+                     *             "done": true
+                     *           },
+                     *           {
+                     *             "key": "family",
+                     *             "done": false
+                     *           }
+                     *         ],
+                     *         "done": 1,
+                     *         "total": 2
+                     *       },
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ProfileStatus"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateMyAbout: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "about": "Platform engineer; I look after the payroll services and mentor new joiners."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["MyAbout"];
+            };
+        };
+        readonly responses: {
+            /** @description The profile after the edit. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "user": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "email": "asha@tenant-a.example",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "employee": null,
+                     *       "contact": null,
+                     *       "editable": [],
+                     *       "hrOwned": [],
+                     *       "changeRequest": []
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MyProfile"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly updateMyContact: {
         readonly parameters: {
             readonly query?: never;
@@ -45675,6 +50171,48 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly exportMyProjectHours: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["ListExportRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The export, ready to download. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "fileName": "my-project-hours.csv",
+                     *       "rows": 42,
+                     *       "expiresAt": "2026-12-21T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReportExport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -46727,6 +51265,52 @@ export interface operations {
             readonly 404: components["responses"]["NotFound"];
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getMyTaxCertificates: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The caller's certificates. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000002f1",
+                     *           "taxYear": 2025,
+                     *           "form": "form16",
+                     *           "part": "A",
+                     *           "file": {
+                     *             "id": "00000000-0000-7000-8000-0000000002f2",
+                     *             "purpose": "tax_certificate",
+                     *             "originalName": "ABCDE1234F_2026-27.pdf",
+                     *             "contentType": "application/pdf",
+                     *             "sizeBytes": 88211,
+                     *             "status": "ready",
+                     *             "createdAt": "2026-06-10T05:30:00Z"
+                     *           },
+                     *           "issuedAt": "2026-06-10T05:31:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TaxCertificateList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -47810,6 +52394,7 @@ export interface operations {
                      *       "updatedAt": "2026-12-01T08:01:00Z",
                      *       "approver": "Priya Venkatesh",
                      *       "dailyLimitHours": 12,
+                     *       "targetHours": 40,
                      *       "entries": [
                      *         {
                      *           "id": "00000000-0000-7000-8000-0000000000f8",
@@ -47893,6 +52478,7 @@ export interface operations {
                      *       "updatedAt": "2026-12-01T08:01:00Z",
                      *       "approver": "Priya Venkatesh",
                      *       "dailyLimitHours": 12,
+                     *       "targetHours": 40,
                      *       "entries": [
                      *         {
                      *           "id": "00000000-0000-7000-8000-0000000000f8",
@@ -48097,6 +52683,7 @@ export interface operations {
                      *       "updatedAt": "2026-12-01T08:01:00Z",
                      *       "approver": "Priya Venkatesh",
                      *       "dailyLimitHours": 12,
+                     *       "targetHours": 40,
                      *       "entries": [
                      *         {
                      *           "id": "00000000-0000-7000-8000-0000000000f8",
@@ -48180,6 +52767,7 @@ export interface operations {
                      *       "updatedAt": "2026-12-01T08:01:00Z",
                      *       "approver": "Priya Venkatesh",
                      *       "dailyLimitHours": 12,
+                     *       "targetHours": 40,
                      *       "entries": [
                      *         {
                      *           "id": "00000000-0000-7000-8000-0000000000f8",
@@ -48713,6 +53301,144 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getMyVpf: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The caller's voluntary PF. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "percent": 10,
+                     *       "since": "2026-12",
+                     *       "taxYear": 2026,
+                     *       "changedThisYear": true,
+                     *       "pending": null,
+                     *       "wagesMonthly": "50000.00",
+                     *       "pfMember": true,
+                     *       "pfOption": "none",
+                     *       "history": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000002f3",
+                     *           "percent": 10,
+                     *           "status": "approved",
+                     *           "requestedAt": "2026-12-02T05:30:00Z",
+                     *           "decidedAt": "2026-12-03T05:30:00Z",
+                     *           "decisionReason": null,
+                     *           "startPeriod": "2026-12"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MyVpf"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly requestMyVpf: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "percent": 10
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["VpfRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description Requested. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000002f3",
+                     *       "percent": 10,
+                     *       "status": "pending",
+                     *       "requestedAt": "2026-12-02T05:30:00Z",
+                     *       "decidedAt": null,
+                     *       "decisionReason": null,
+                     *       "startPeriod": null
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["VpfElection"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly cancelMyVpf: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly electionId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Cancelled. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000002f3",
+                     *       "percent": 10,
+                     *       "status": "cancelled",
+                     *       "requestedAt": "2026-12-02T05:30:00Z",
+                     *       "decidedAt": "2026-12-03T05:30:00Z",
+                     *       "decisionReason": null,
+                     *       "startPeriod": null
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["VpfElection"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listMyWorkFromHome: {
         readonly parameters: {
             readonly query?: never;
@@ -49059,6 +53785,49 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getOnDuty: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly onDutyId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The request. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f601",
+                     *       "startDate": "2026-12-29",
+                     *       "endDate": "2026-12-29",
+                     *       "fromTime": "14:00",
+                     *       "toTime": "17:30",
+                     *       "days": null,
+                     *       "place": "Client office, Guindy",
+                     *       "reason": "Quarterly review with the client",
+                     *       "status": "approved",
+                     *       "approvalRequestId": "00000000-0000-7000-8000-00000000f602",
+                     *       "decisionComment": null,
+                     *       "createdAt": "2026-12-27T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["OnDutyRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -51330,6 +56099,48 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly exportLoanRecoverySchedule: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["ListExportRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The export, ready to download. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "fileName": "loan-recovery-schedule.csv",
+                     *       "rows": 42,
+                     *       "expiresAt": "2026-12-21T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReportExport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listPayrollReimbursements: {
         readonly parameters: {
             readonly query?: {
@@ -51699,6 +56510,162 @@ export interface operations {
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly exportPayrollReimbursements: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["ListExportRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The export, ready to download. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "fileName": "reimbursement-claims.csv",
+                     *       "rows": 42,
+                     *       "expiresAt": "2026-12-21T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReportExport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listMyPayrollReportSchedules: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The caller's schedules. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "report": "register",
+                     *           "frequency": "monthly",
+                     *           "weekday": null,
+                     *           "monthDay": 2,
+                     *           "nextRunOn": "2027-01-02",
+                     *           "lastSentOn": "2026-12-02"
+                     *         }
+                     *       ],
+                     *       "emailReady": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollReportScheduleList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly setPayrollReportSchedule: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly report: components["schemas"]["PayrollReportName"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "frequency": "weekly",
+                 *       "weekday": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PayrollReportSchedulePut"];
+            };
+        };
+        readonly responses: {
+            /** @description The schedule. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "report": "register",
+                     *       "frequency": "weekly",
+                     *       "weekday": 1,
+                     *       "monthDay": null,
+                     *       "nextRunOn": "2027-01-04",
+                     *       "lastSentOn": null
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollReportSchedule"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly removePayrollReportSchedule: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly report: components["schemas"]["PayrollReportName"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Removed. */
+            readonly 204: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content?: never;
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -52127,6 +57094,7 @@ export interface operations {
                      *       "data": [
                      *         {
                      *           "id": "00000000-0000-7000-8000-000000000f50",
+                     *           "reference": "PR-2026-11-01",
                      *           "kind": "regular",
                      *           "label": null,
                      *           "period": "2026-11",
@@ -52197,6 +57165,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "reference": "PR-2026-11-01",
                      *       "kind": "regular",
                      *       "label": null,
                      *       "period": "2026-11",
@@ -52221,6 +57190,7 @@ export interface operations {
                      *         "releasedNet": "0.00"
                      *       },
                      *       "unlock": null,
+                     *       "attendanceLock": null,
                      *       "problems": [],
                      *       "inputsChanged": [],
                      *       "inputCutoff": "2026-11-25",
@@ -52305,6 +57275,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "reference": "PR-2026-11-01",
                      *       "kind": "regular",
                      *       "label": null,
                      *       "period": "2026-11",
@@ -52329,6 +57300,7 @@ export interface operations {
                      *         "releasedNet": "0.00"
                      *       },
                      *       "unlock": null,
+                     *       "attendanceLock": null,
                      *       "problems": [],
                      *       "inputsChanged": [],
                      *       "inputCutoff": "2026-11-25",
@@ -52412,6 +57384,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "reference": "PR-2026-11-01",
                      *       "kind": "regular",
                      *       "label": null,
                      *       "period": "2026-11",
@@ -52436,6 +57409,7 @@ export interface operations {
                      *         "releasedNet": "0.00"
                      *       },
                      *       "unlock": null,
+                     *       "attendanceLock": null,
                      *       "problems": [],
                      *       "inputsChanged": [],
                      *       "inputCutoff": "2026-11-25",
@@ -52646,6 +57620,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "reference": "PR-2026-11-01",
                      *       "kind": "regular",
                      *       "label": null,
                      *       "period": "2026-11",
@@ -52670,6 +57645,7 @@ export interface operations {
                      *         "releasedNet": "0.00"
                      *       },
                      *       "unlock": null,
+                     *       "attendanceLock": null,
                      *       "problems": [],
                      *       "inputsChanged": [],
                      *       "inputCutoff": "2026-11-25",
@@ -52754,6 +57730,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "reference": "PR-2026-11-01",
                      *       "kind": "regular",
                      *       "label": null,
                      *       "period": "2026-11",
@@ -52778,6 +57755,7 @@ export interface operations {
                      *         "releasedNet": "0.00"
                      *       },
                      *       "unlock": null,
+                     *       "attendanceLock": null,
                      *       "problems": [],
                      *       "inputsChanged": [],
                      *       "inputCutoff": "2026-11-25",
@@ -53892,6 +58870,7 @@ export interface operations {
                      * @example {
                      *       "run": {
                      *         "id": "00000000-0000-7000-8000-000000000f50",
+                     *         "reference": "PR-2026-11-01",
                      *         "kind": "regular",
                      *         "label": null,
                      *         "period": "2026-11",
@@ -54048,6 +59027,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "reference": "PR-2026-11-01",
                      *       "kind": "regular",
                      *       "label": null,
                      *       "period": "2026-11",
@@ -54077,6 +59057,10 @@ export interface operations {
                      *         "requestedBy": "Payroll",
                      *         "requestedAt": "2026-11-29T05:00:00Z",
                      *         "youRequested": true
+                     *       },
+                     *       "attendanceLock": {
+                     *         "lockedAt": "2026-11-28T09:00:00Z",
+                     *         "unlock": null
                      *       },
                      *       "problems": [],
                      *       "inputsChanged": [],
@@ -54163,6 +59147,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "reference": "PR-2026-11-01",
                      *       "kind": "regular",
                      *       "label": null,
                      *       "period": "2026-11",
@@ -54187,6 +59172,7 @@ export interface operations {
                      *         "releasedNet": "0.00"
                      *       },
                      *       "unlock": null,
+                     *       "attendanceLock": null,
                      *       "problems": [],
                      *       "inputsChanged": [],
                      *       "inputCutoff": "2026-11-25",
@@ -54280,6 +59266,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "reference": "PR-2026-11-01",
                      *       "kind": "regular",
                      *       "label": null,
                      *       "period": "2026-11",
@@ -54304,6 +59291,10 @@ export interface operations {
                      *         "releasedNet": "0.00"
                      *       },
                      *       "unlock": null,
+                     *       "attendanceLock": {
+                     *         "lockedAt": "2026-11-28T09:00:00Z",
+                     *         "unlock": null
+                     *       },
                      *       "problems": [],
                      *       "inputsChanged": [],
                      *       "inputCutoff": "2026-11-25",
@@ -55172,6 +60163,140 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getPayslipTemplate: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The template. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "showPan": true,
+                     *       "showBank": true,
+                     *       "showUan": true,
+                     *       "showDays": true,
+                     *       "showLeave": false,
+                     *       "showYtd": true,
+                     *       "showProjectedTax": false,
+                     *       "showSignatory": false,
+                     *       "source": "The design's payslip template (owner decision D-79, 2026-12-27; IMP-399; provisional)",
+                     *       "version": "\"2026-12-27T10:00:00Z\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayslipTemplate"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updatePayslipTemplate: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "showPan": true,
+                 *       "showBank": true,
+                 *       "showUan": true,
+                 *       "showDays": true,
+                 *       "showLeave": true,
+                 *       "showYtd": true,
+                 *       "showProjectedTax": false,
+                 *       "showSignatory": true
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PayslipTemplatePut"];
+            };
+        };
+        readonly responses: {
+            /** @description The template. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "showPan": true,
+                     *       "showBank": true,
+                     *       "showUan": true,
+                     *       "showDays": true,
+                     *       "showLeave": true,
+                     *       "showYtd": true,
+                     *       "showProjectedTax": false,
+                     *       "showSignatory": true,
+                     *       "source": "Company setting",
+                     *       "version": "\"2026-12-27T10:00:00Z\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayslipTemplate"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getPayslipTemplateSample: {
+        readonly parameters: {
+            readonly query?: {
+                readonly show?: readonly ("pan" | "bank" | "uan" | "days" | "leave" | "ytd" | "projectedTax" | "signatory")[];
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The sample PDF. */
+            readonly 200: {
+                headers: {
+                    /** @description no-store. */
+                    readonly "Cache-Control"?: string;
+                    /** @description attachment; filename="Payslip_sample.pdf". */
+                    readonly "Content-Disposition"?: string;
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/pdf": string;
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -56261,6 +61386,115 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly listPayrollTaxCertificates: {
+        readonly parameters: {
+            readonly query: {
+                /** @description The year the tax year starts in. */
+                readonly taxYear: number;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The year's certificates. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "taxYear": 2025,
+                     *       "form": "form16",
+                     *       "parts": [
+                     *         "A",
+                     *         "B"
+                     *       ],
+                     *       "data": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "E001",
+                     *             "name": "Asha Rao"
+                     *           },
+                     *           "certificates": []
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollTaxCertificateList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly issuePayrollTaxCertificate: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                 *       "taxYear": 2025,
+                 *       "part": "A",
+                 *       "fileId": "00000000-0000-7000-8000-0000000002f2"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TaxCertificateIssue"];
+            };
+        };
+        readonly responses: {
+            /** @description Issued. */
+            readonly 201: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000002f1",
+                     *       "taxYear": 2025,
+                     *       "form": "form16",
+                     *       "part": "A",
+                     *       "file": {
+                     *         "id": "00000000-0000-7000-8000-0000000002f2",
+                     *         "purpose": "tax_certificate",
+                     *         "originalName": "ABCDE1234F_2026-27.pdf",
+                     *         "contentType": "application/pdf",
+                     *         "sizeBytes": 88211,
+                     *         "status": "ready",
+                     *         "createdAt": "2026-06-10T05:30:00Z"
+                     *       },
+                     *       "issuedAt": "2026-06-10T05:31:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TaxCertificate"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly setTaxDeclarationWindow: {
         readonly parameters: {
             readonly query?: never;
@@ -56634,6 +61868,94 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly exportTaxDeclarations: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "taxYear": 2026
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TaxDeclarationExportRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The export, ready to download. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "fileName": "tax-declarations-2026-27.csv",
+                     *       "rows": 42,
+                     *       "expiresAt": "2026-12-21T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReportExport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly remindTaxDeclarations: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "taxYear": 2026
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TaxDeclarationReminderInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Reminded. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "reminded": 12,
+                     *       "alreadyToday": 3,
+                     *       "notPending": 0
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ReminderResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
@@ -57138,6 +62460,160 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["TaxProof"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listPayrollVpf: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The requests. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "election": {
+                     *             "id": "00000000-0000-7000-8000-0000000002f3",
+                     *             "percent": 10,
+                     *             "status": "pending",
+                     *             "requestedAt": "2026-12-02T05:30:00Z",
+                     *             "decidedAt": null,
+                     *             "decisionReason": null,
+                     *             "startPeriod": null
+                     *           },
+                     *           "current": 0
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollVpfList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly approvePayrollVpf: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly electionId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Approved. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "code": "ATS-000001",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "election": {
+                     *         "id": "00000000-0000-7000-8000-0000000002f3",
+                     *         "percent": 10,
+                     *         "status": "approved",
+                     *         "requestedAt": "2026-12-02T05:30:00Z",
+                     *         "decidedAt": "2026-12-03T05:30:00Z",
+                     *         "decisionReason": null,
+                     *         "startPeriod": "2026-12"
+                     *       },
+                     *       "current": 10
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollVpfElection"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly rejectPayrollVpf: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly electionId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "Please speak to payroll about the percentage first"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LoanReason"];
+            };
+        };
+        readonly responses: {
+            /** @description Rejected. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "code": "ATS-000001",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "election": {
+                     *         "id": "00000000-0000-7000-8000-0000000002f3",
+                     *         "percent": 10,
+                     *         "status": "rejected",
+                     *         "requestedAt": "2026-12-02T05:30:00Z",
+                     *         "decidedAt": "2026-12-03T05:30:00Z",
+                     *         "decisionReason": "Please speak to payroll about the percentage first",
+                     *         "startPeriod": null
+                     *       },
+                     *       "current": 0
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollVpfElection"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];
@@ -57768,7 +63244,8 @@ export interface operations {
                      *           "status": "active",
                      *           "timezone": "Asia/Kolkata",
                      *           "suspendedAt": null,
-                     *           "createdAt": "2026-12-01T00:00:00Z"
+                     *           "createdAt": "2026-12-01T00:00:00Z",
+                     *           "demo": false
                      *         }
                      *       ],
                      *       "page": {
@@ -57833,7 +63310,8 @@ export interface operations {
                      *       "status": "active",
                      *       "timezone": "Asia/Kolkata",
                      *       "suspendedAt": null,
-                     *       "createdAt": "2026-12-01T00:00:00Z"
+                     *       "createdAt": "2026-12-01T00:00:00Z",
+                     *       "demo": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Tenant"];
@@ -57875,7 +63353,8 @@ export interface operations {
                      *       "status": "active",
                      *       "timezone": "Asia/Kolkata",
                      *       "suspendedAt": null,
-                     *       "createdAt": "2026-12-01T00:00:00Z"
+                     *       "createdAt": "2026-12-01T00:00:00Z",
+                     *       "demo": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Tenant"];
@@ -57884,6 +63363,129 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getTenantDemoData: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly tenantId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The load. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "state": "running",
+                     *       "steps": [
+                     *         {
+                     *           "key": "company",
+                     *           "title": "Company and structure",
+                     *           "done": true
+                     *         },
+                     *         {
+                     *           "key": "people",
+                     *           "title": "People",
+                     *           "done": false
+                     *         }
+                     *       ],
+                     *       "users": [
+                     *         {
+                     *           "email": "hema@tenant-a.example",
+                     *           "displayName": "Hema Raghavan",
+                     *           "role": "HR",
+                     *           "setsUpTwoStep": true
+                     *         }
+                     *       ],
+                     *       "problem": null,
+                     *       "startedAt": "2026-12-28T06:00:00Z",
+                     *       "finishedAt": null
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["DemoData"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly loadTenantDemoData: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly tenantId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "password": "example-password"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["DemoDataInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Started. */
+            readonly 202: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "state": "running",
+                     *       "steps": [
+                     *         {
+                     *           "key": "company",
+                     *           "title": "Company and structure",
+                     *           "done": true
+                     *         },
+                     *         {
+                     *           "key": "people",
+                     *           "title": "People",
+                     *           "done": false
+                     *         }
+                     *       ],
+                     *       "users": [
+                     *         {
+                     *           "email": "hema@tenant-a.example",
+                     *           "displayName": "Hema Raghavan",
+                     *           "role": "HR",
+                     *           "setsUpTwoStep": true
+                     *         }
+                     *       ],
+                     *       "problem": null,
+                     *       "startedAt": "2026-12-28T06:00:00Z",
+                     *       "finishedAt": null
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["DemoData"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -58061,7 +63663,8 @@ export interface operations {
                      *       "status": "active",
                      *       "timezone": "Asia/Kolkata",
                      *       "suspendedAt": null,
-                     *       "createdAt": "2026-12-01T00:00:00Z"
+                     *       "createdAt": "2026-12-01T00:00:00Z",
+                     *       "demo": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Tenant"];
@@ -58113,7 +63716,8 @@ export interface operations {
                      *       "status": "suspended",
                      *       "timezone": "Asia/Kolkata",
                      *       "suspendedAt": "2026-12-06T06:00:00Z",
-                     *       "createdAt": "2026-12-01T00:00:00Z"
+                     *       "createdAt": "2026-12-01T00:00:00Z",
+                     *       "demo": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Tenant"];
@@ -58424,6 +64028,8 @@ export interface operations {
                      *             },
                      *             "publishedAt": "2026-12-17T09:05:00Z",
                      *             "publishedBy": "Priya HR",
+                     *             "label": "2.0",
+                     *             "title": "Employee handbook",
                      *             "file": {
                      *               "id": "00000000-0000-7000-8000-00000000d7a3",
                      *               "purpose": "policy_document",
@@ -58432,7 +64038,8 @@ export interface operations {
                      *               "sizeBytes": 182044,
                      *               "status": "ready",
                      *               "createdAt": "2026-12-17T09:00:00Z"
-                     *             }
+                     *             },
+                     *             "chapterCount": 0
                      *           },
                      *           "upcoming": null,
                      *           "acknowledgedAt": null,
@@ -58495,6 +64102,8 @@ export interface operations {
                      *         },
                      *         "publishedAt": "2026-12-17T09:05:00Z",
                      *         "publishedBy": "Priya HR",
+                     *         "label": "2.0",
+                     *         "title": "Employee handbook",
                      *         "file": {
                      *           "id": "00000000-0000-7000-8000-00000000d7a3",
                      *           "purpose": "policy_document",
@@ -58503,7 +64112,8 @@ export interface operations {
                      *           "sizeBytes": 182044,
                      *           "status": "ready",
                      *           "createdAt": "2026-12-17T09:00:00Z"
-                     *         }
+                     *         },
+                     *         "chapterCount": 0
                      *       },
                      *       "upcoming": null,
                      *       "acknowledgedAt": "2026-12-17T10:00:00Z",
@@ -58517,6 +64127,221 @@ export interface operations {
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listPolicyVersions: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The versions. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "documentId": "00000000-0000-7000-8000-00000000d7a1",
+                     *       "title": "Employee handbook",
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000d7a4",
+                     *           "versionNumber": 3,
+                     *           "label": "4.2",
+                     *           "title": "Employee handbook",
+                     *           "effectiveFrom": "2027-02-01",
+                     *           "changeSummary": "Leave carry-over and travel bookings.",
+                     *           "dueOn": "2027-01-15",
+                     *           "audience": {
+                     *             "kind": "everyone",
+                     *             "targets": []
+                     *           },
+                     *           "publishedAt": "2027-01-01T09:05:00Z",
+                     *           "publishedBy": "Priya HR",
+                     *           "file": null,
+                     *           "chapterCount": 9,
+                     *           "status": "upcoming"
+                     *         },
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000d7a2",
+                     *           "versionNumber": 2,
+                     *           "effectiveFrom": "2027-01-01",
+                     *           "changeSummary": "Leave section rewritten; new travel rules.",
+                     *           "dueOn": "2026-12-31",
+                     *           "audience": {
+                     *             "kind": "everyone",
+                     *             "targets": []
+                     *           },
+                     *           "publishedAt": "2026-12-17T09:05:00Z",
+                     *           "publishedBy": "Priya HR",
+                     *           "label": "2.0",
+                     *           "title": "Employee handbook",
+                     *           "file": {
+                     *             "id": "00000000-0000-7000-8000-00000000d7a3",
+                     *             "purpose": "policy_document",
+                     *             "originalName": "Employee-handbook-v2.pdf",
+                     *             "contentType": "application/pdf",
+                     *             "sizeBytes": 182044,
+                     *             "status": "ready",
+                     *             "createdAt": "2026-12-17T09:00:00Z"
+                     *           },
+                     *           "chapterCount": 0,
+                     *           "status": "current"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PolicyVersionList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getPolicyVersionText: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+                readonly versionId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The text. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "documentId": "00000000-0000-7000-8000-00000000d7a1",
+                     *       "documentTitle": "Employee handbook",
+                     *       "acknowledgementRequired": true,
+                     *       "acknowledgedAt": null,
+                     *       "version": {
+                     *         "id": "00000000-0000-7000-8000-00000000d7a4",
+                     *         "versionNumber": 3,
+                     *         "label": "4.2",
+                     *         "title": "Employee handbook",
+                     *         "effectiveFrom": "2027-02-01",
+                     *         "changeSummary": "Leave carry-over and travel bookings.",
+                     *         "dueOn": "2027-01-15",
+                     *         "audience": {
+                     *           "kind": "everyone",
+                     *           "targets": []
+                     *         },
+                     *         "publishedAt": "2027-01-01T09:05:00Z",
+                     *         "publishedBy": "Priya HR",
+                     *         "file": null,
+                     *         "chapterCount": 9,
+                     *         "status": "upcoming"
+                     *       },
+                     *       "chapters": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000d7c1",
+                     *           "ordinal": 1,
+                     *           "title": "Welcome",
+                     *           "body": "Welcome to **ACUBE**.",
+                     *           "changed": false,
+                     *           "changeNote": null,
+                     *           "read": true
+                     *         },
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000d7c2",
+                     *           "ordinal": 2,
+                     *           "title": "Leave",
+                     *           "body": "## Annual leave\n- 20 days a year",
+                     *           "changed": true,
+                     *           "changeNote": "Annual leave is now 20 days.",
+                     *           "read": false
+                     *         }
+                     *       ],
+                     *       "readCount": 1,
+                     *       "changedUnread": 1
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PolicyVersionText"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly recordPolicyChapterRead: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly chapterId: string;
+                readonly documentId: string;
+                readonly versionId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done. */
+            readonly 204: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content?: never;
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly downloadPolicyVersionPdf: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+                readonly versionId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The PDF. */
+            readonly 200: {
+                headers: {
+                    /** @description no-store. */
+                    readonly "Cache-Control"?: string;
+                    /** @description attachment; filename="<name>.pdf". */
+                    readonly "Content-Disposition"?: string;
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/pdf": string;
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -60273,6 +66098,77 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly listReportFavourites: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The caller's favourites. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         "headcount",
+                     *         "leave"
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ReportFavourites"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly addReportFavourite: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly reportKey: components["schemas"]["SavedReportKey"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly removeReportFavourite: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly reportKey: components["schemas"]["SavedReportKey"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly getHeadcountReport: {
         readonly parameters: {
             readonly query: {
@@ -60300,6 +66196,7 @@ export interface operations {
                      * @example {
                      *       "on": "2026-12-12",
                      *       "total": 12,
+                     *       "active": 11,
                      *       "rows": [
                      *         {
                      *           "branch": {
@@ -60310,7 +66207,8 @@ export interface operations {
                      *             "id": "00000000-0000-7000-8000-0000000000a3",
                      *             "name": "Engineering"
                      *           },
-                     *           "total": 12
+                     *           "total": 12,
+                     *           "active": 11
                      *         }
                      *       ]
                      *     }
@@ -60423,7 +66321,21 @@ export interface operations {
                      *           "pendingRequests": 1,
                      *           "people": 3
                      *         }
-                     *       ]
+                     *       ],
+                     *       "crowding": {
+                     *         "thresholdPercent": 25,
+                     *         "branches": [
+                     *           {
+                     *             "branch": {
+                     *               "id": "00000000-0000-7000-8000-0000000000b1",
+                     *               "name": "Coimbatore"
+                     *             },
+                     *             "date": "2026-12-24",
+                     *             "onLeave": 3,
+                     *             "headcount": 10
+                     *           }
+                     *         ]
+                     *       }
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LeaveReport"];
@@ -61071,6 +66983,7 @@ export interface operations {
                      *       "headcount": {
                      *         "on": "2026-11-30",
                      *         "total": 12,
+                     *         "active": 12,
                      *         "rows": [
                      *           {
                      *             "branch": {
@@ -61078,7 +66991,8 @@ export interface operations {
                      *               "name": "Head office A"
                      *             },
                      *             "department": null,
-                     *             "total": 12
+                     *             "total": 12,
+                     *             "active": 12
                      *           }
                      *         ]
                      *       },
@@ -62569,6 +68483,60 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly listRoleHolders: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly roleId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Holders. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "userRoleId": "00000000-0000-7000-8000-0000000000c7",
+                     *           "user": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a1",
+                     *             "email": "asha@tenant-a.example",
+                     *             "displayName": "Asha Rao",
+                     *             "status": "active",
+                     *             "disabledAt": null,
+                     *             "employee": {
+                     *               "id": "00000000-0000-7000-8000-0000000000e1",
+                     *               "employeeCode": "ATS-000001",
+                     *               "displayName": "Asha Rao"
+                     *             },
+                     *             "twoStepEnabled": true
+                     *           },
+                     *           "allBranches": true,
+                     *           "branchIds": [],
+                     *           "lastSignInAt": "2026-12-20T05:00:00Z"
+                     *         }
+                     *       ],
+                     *       "others": 0
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["RoleHolderList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly changeRolePermissions: {
         readonly parameters: {
             readonly query?: never;
@@ -63287,6 +69255,7 @@ export interface operations {
                      *           },
                      *           "stage": "hr_review",
                      *           "selfReview": "Shipped the leave module and cut payroll run time by half.",
+                     *           "selfScore": 4,
                      *           "selfSubmittedAt": "2026-12-20T11:00:00Z",
                      *           "rating": {
                      *             "rating": 4,
@@ -63381,6 +69350,7 @@ export interface operations {
                      *       },
                      *       "stage": "hr_review",
                      *       "selfReview": "Shipped the leave module and cut payroll run time by half.",
+                     *       "selfScore": 4,
                      *       "selfSubmittedAt": "2026-12-20T11:00:00Z",
                      *       "rating": {
                      *         "rating": 4,
@@ -63405,6 +69375,50 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly remindTeamSelfReviews: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeIds": [
+                 *         "00000000-0000-7000-8000-0000000000a5"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ReminderInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Reminded. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "reminded": 1,
+                     *       "alreadyToday": 0,
+                     *       "notPending": 0
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ReminderResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
@@ -63763,7 +69777,11 @@ export interface operations {
                      *           "pendingRequests": 1,
                      *           "people": 2
                      *         }
-                     *       ]
+                     *       ],
+                     *       "crowding": {
+                     *         "thresholdPercent": 25,
+                     *         "branches": []
+                     *       }
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LeaveReport"];
@@ -65436,6 +71454,7 @@ export interface operations {
                      *       "updatedAt": "2026-12-01T08:01:00Z",
                      *       "approver": "Priya Venkatesh",
                      *       "dailyLimitHours": 12,
+                     *       "targetHours": 40,
                      *       "entries": [
                      *         {
                      *           "id": "00000000-0000-7000-8000-0000000000f8",
@@ -65582,6 +71601,65 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getTimesheetReviewSummary: {
+        readonly parameters: {
+            readonly query?: {
+                readonly team?: boolean;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The summary. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "weeks": [
+                     *         {
+                     *           "weekStart": "2026-10-26",
+                     *           "approvedHours": 112.5
+                     *         },
+                     *         {
+                     *           "weekStart": "2026-11-02",
+                     *           "approvedHours": 120
+                     *         },
+                     *         {
+                     *           "weekStart": "2026-11-09",
+                     *           "approvedHours": 96
+                     *         },
+                     *         {
+                     *           "weekStart": "2026-11-16",
+                     *           "approvedHours": 118.25
+                     *         },
+                     *         {
+                     *           "weekStart": "2026-11-23",
+                     *           "approvedHours": 104
+                     *         },
+                     *         {
+                     *           "weekStart": "2026-11-30",
+                     *           "approvedHours": 40
+                     *         }
+                     *       ],
+                     *       "approvedWeeks": 3,
+                     *       "medianTurnaroundHours": 26.5
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TimesheetReviewSummary"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly reopenTimesheetWeek: {
         readonly parameters: {
             readonly query?: never;
@@ -65625,6 +71703,7 @@ export interface operations {
                      *       "updatedAt": "2026-12-01T08:01:00Z",
                      *       "approver": "Priya Venkatesh",
                      *       "dailyLimitHours": 12,
+                     *       "targetHours": 40,
                      *       "entries": [
                      *         {
                      *           "id": "00000000-0000-7000-8000-0000000000f8",

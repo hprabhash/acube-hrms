@@ -23,7 +23,7 @@ func TestForm130OtherDeductions(t *testing.T) {
 	if c.Tax.Taxable != rs(990900) || c.Other.Section80DSelf != rs(30000) {
 		t.Fatalf("old regime with other deductions %+v", c)
 	}
-	s := string(Form130PDF(in, c, time.Date(2027, 4, 10, 0, 0, 0, 0, time.UTC)).Content)
+	s := string(plain(Form130PDF(in, c, time.Date(2027, 4, 10, 0, 0, 0, 0, time.UTC)).Content))
 	for _, want := range []string{"section 126", "own NPS contribution, section 124", "section 129"} {
 		if !strings.Contains(s, want) {
 			t.Fatalf("Part C lacks %q", want)

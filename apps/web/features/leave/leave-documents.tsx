@@ -108,13 +108,14 @@ export function LeaveDocumentLinks({ api, documents }: { api: ApiClient; documen
           <li key={d.id}>
             <button
               type="button"
-              className="inline-flex max-w-[220px] items-center gap-1 rounded-md text-[12px] text-ac-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ac-ring disabled:opacity-60"
+              className="inline-flex max-w-[220px] items-center gap-1 rounded-md text-[12px] text-ac-link underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ac-ring disabled:opacity-60"
               aria-label={`Open ${d.originalName}`}
               disabled={fetching === d.id}
               onClick={() => void open(d.id)}
             >
-              <FileText className="size-3.5 shrink-0" aria-hidden />
-              <span className="truncate">{d.originalName}</span>
+              <Busy busy={fetching === d.id} label="Opening…" icon={FileText} iconClassName="size-3.5">
+                <span className="truncate">{d.originalName}</span>
+              </Busy>
             </button>
           </li>
         ))}

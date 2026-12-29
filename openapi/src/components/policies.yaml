@@ -7,8 +7,10 @@ PolicyCategory:
   description: What the document is; for grouping only.
 PolicyVersion:
   type: object
-  description: A published version of a policy document and its PDF.
-  required: [id, versionNumber, effectiveFrom, dueOn, audience, changeSummary, publishedAt, publishedBy, file]
+  description: >-
+    A published version of a policy document: its text as chapters read in the app (D-66), its
+    uploaded PDF, or both. Published versions are never replaced; a change is a new version.
+  required: [id, versionNumber, label, title, effectiveFrom, dueOn, audience, changeSummary, publishedAt, publishedBy, file, chapterCount]
   properties:
     id:
       type: string
@@ -17,6 +19,12 @@ PolicyVersion:
       type: integer
       minimum: 1
       description: 1, 2, ... per document; the highest is the one read and acknowledged.
+    label:
+      type: [string, "null"]
+      description: The label people see ("4.2"), unique per document (D-66); null on versions published without one, which show their number.
+    title:
+      type: [string, "null"]
+      description: The document's title when this version was published (D-66); null on versions published before.
     effectiveFrom:
       type: string
       format: date
@@ -38,7 +46,16 @@ PolicyVersion:
       type: [string, "null"]
       description: The publisher's name.
     file:
-      $ref: "files.yaml#/FileInfo"
+      oneOf:
+        - $ref: "files.yaml#/FileInfo"
+        - type: "null"
+      description: >-
+        The uploaded PDF, downloaded through getDownloadLink; null for a version published as
+        chapters only (D-66), whose PDF downloadPolicyVersionPdf renders.
+    chapterCount:
+      type: integer
+      minimum: 0
+      description: How many chapters the version's text has; 0 for a PDF-only version.
     acknowledgements:
       type: integer
       minimum: 0
@@ -179,7 +196,7 @@ PolicyPerson:
 PolicyDocumentDetail:
   type: object
   description: A document with every version, newest first, and the people asked to acknowledge the latest one, not yet acknowledged first.
-  required: [document, history, people, lastRemindedAt]
+  required: [document, history, people, lastRemindedAt, draft]
   properties:
     document:
       $ref: "#/PolicyDocument"
@@ -195,6 +212,11 @@ PolicyDocumentDetail:
       type: [string, "null"]
       format: date-time
       description: When the people not yet acknowledged were last reminded.
+    draft:
+      oneOf:
+        - $ref: "#/PolicyDraftSummary"
+        - type: "null"
+      description: The next version being prepared (D-66), or null.
 PolicyDocumentInput:
   type: object
   additionalProperties: false
@@ -234,12 +256,30 @@ PolicyDocumentUpdate:
 PolicyVersionInput:
   type: object
   additionalProperties: false
-  required: [fileId, effectiveFrom]
+  required: [effectiveFrom]
+  description: The version's chapters, an uploaded PDF, or both (422 /chapters with neither).
   properties:
     fileId:
       type: string
       format: uuid
       description: A ready PDF of purpose policy_document the caller uploaded (422 /fileId otherwise).
+    versionLabel:
+      type: [string, "null"]
+      pattern: '^(0|[1-9][0-9]{0,3})(\.(0|[1-9][0-9]{0,3})){0,2}$'
+      description: The label people see, such as "4.2"; unique per document (409 version_label_taken).
+    chapters:
+      type: array
+      maxItems: 200
+      items:
+        $ref: "#/PolicyChapterInput"
+      description: The version's text in order (D-66); the chapters are numbered from 1 in this order.
+    draftVersion:
+      type: [string, "null"]
+      maxLength: 24
+      description: >-
+        The version (ETag) of the document's draft this publish comes from. While a draft is pending,
+        a publish that does not name its current version is 409 draft_pending, so nobody's draft is
+        dropped unseen; naming a draft that has since changed or gone is 409 draft_changed.
     effectiveFrom:
       type: string
       format: date
@@ -265,7 +305,15 @@ PolicyReminderResult:
     reminded:
       type: integer
       minimum: 0
-      description: How many people were reminded in the app.
+      description: How many people were reminded.
+    alreadyToday:
+      type: integer
+      minimum: 0
+      description: With employeeIds, how many were already reminded about this version today (D-80 (7)).
+    notPending:
+      type: integer
+      minimum: 0
+      description: With employeeIds, how many no longer wait for it.
 PolicySettings:
   type: object
   description: "The policies settings (area policies, IMP-152): versioned, audited, lockable by an org admin."
@@ -401,3 +449,189 @@ PolicyAudienceOptions:
       type: array
       items:
         $ref: "#/PolicyNamed"
+PolicyChapterInput:
+  type: object
+  additionalProperties: false
+  description: >-
+    A chapter of a version's text (D-66). The body is plain text in the handbook's markup, never
+    HTML: a line starting "## " is a section heading, "- " a bullet, "1. " a numbered item, "> " a
+    note; lines starting and ending with "|" are a table (the first row its header; a "|---|" row
+    is optional); a blank line ends a paragraph; inline **bold** and [text](https://...) links, to
+    http, https or a path starting with "/" only. A "<" followed by a letter, "/", "!" or "?" is
+    refused (422 /chapters/{i}/body html), as is any other link target (422 /chapters/{i}/body link).
+  required: [title, body]
+  properties:
+    title:
+      type: string
+      minLength: 1
+      maxLength: 150
+    body:
+      type: string
+      minLength: 1
+      maxLength: 100000
+    changed:
+      type: boolean
+      default: false
+      description: Whether the chapter changed in this version; Acknowledge waits until the employee read every changed chapter (D-67).
+    changeNote:
+      type: [string, "null"]
+      maxLength: 500
+      description: What changed in the chapter, shown beside it.
+PolicyVersionStatus:
+  type: string
+  enum: [current, upcoming, superseded]
+  description: >-
+    Derived on reading, never stored (app.policy_version_in_force): current is the version in force
+    today, upcoming a newer one published ahead of its effective date, superseded an older one.
+PolicyVersionEntry:
+  description: A published version with its status today.
+  allOf:
+    - $ref: "#/PolicyVersion"
+    - type: object
+      required: [status]
+      properties:
+        status:
+          $ref: "#/PolicyVersionStatus"
+PolicyVersionList:
+  type: object
+  description: Every version of a document the caller may read, newest first.
+  required: [documentId, title, data]
+  properties:
+    documentId:
+      type: string
+      format: uuid
+    title:
+      type: string
+      description: The document's title today.
+    data:
+      type: array
+      items:
+        $ref: "#/PolicyVersionEntry"
+PolicyChapter:
+  type: object
+  description: A chapter of a published version, with whether the caller has read it (their own reads only, D-67).
+  required: [id, ordinal, title, body, changed, changeNote, read]
+  properties:
+    id:
+      type: string
+      format: uuid
+    ordinal:
+      type: integer
+      minimum: 1
+    title:
+      type: string
+    body:
+      type: string
+      description: Plain text in the handbook's markup (PolicyChapterInput); rendered without HTML.
+    changed:
+      type: boolean
+    changeNote:
+      type: [string, "null"]
+    read:
+      type: boolean
+      description: Whether the caller opened this chapter; always false for a caller without an employee record.
+PolicyVersionText:
+  type: object
+  description: >-
+    A version's text as the caller reads it, with the caller's own progress (D-67). Nobody else's
+    reads are shown, HR's views included.
+  required: [documentId, documentTitle, acknowledgementRequired, acknowledgedAt, version, chapters, readCount, changedUnread]
+  properties:
+    documentId:
+      type: string
+      format: uuid
+    documentTitle:
+      type: string
+    acknowledgementRequired:
+      type: boolean
+    acknowledgedAt:
+      type: [string, "null"]
+      format: date-time
+      description: When the caller acknowledged this version; null when they have not.
+    version:
+      $ref: "#/PolicyVersionEntry"
+    chapters:
+      type: array
+      items:
+        $ref: "#/PolicyChapter"
+    readCount:
+      type: integer
+      minimum: 0
+      description: How many of the chapters the caller has read.
+    changedUnread:
+      type: integer
+      minimum: 0
+      description: How many changed chapters the caller has not read; Acknowledge waits until it is 0 (409 chapters_unread).
+PolicyDraftChapter:
+  type: object
+  required: [ordinal, title, body, changed, changeNote]
+  properties:
+    ordinal:
+      type: integer
+      minimum: 1
+    title:
+      type: string
+    body:
+      type: string
+    changed:
+      type: boolean
+    changeNote:
+      type: [string, "null"]
+PolicyDraft:
+  type: object
+  description: The next version of a document as HR prepares it (D-66); never shown to employees.
+  required: [documentId, versionLabel, changeSummary, chapters, updatedAt, updatedBy, version]
+  properties:
+    documentId:
+      type: string
+      format: uuid
+    versionLabel:
+      type: [string, "null"]
+    changeSummary:
+      type: [string, "null"]
+    chapters:
+      type: array
+      items:
+        $ref: "#/PolicyDraftChapter"
+    updatedAt:
+      type: string
+      format: date-time
+    updatedBy:
+      type: [string, "null"]
+      description: The name of who saved it last.
+    version:
+      type: string
+      description: The ETag value for If-Match.
+PolicyDraftInput:
+  type: object
+  additionalProperties: false
+  required: [versionLabel, changeSummary, chapters]
+  properties:
+    versionLabel:
+      type: [string, "null"]
+      pattern: '^(0|[1-9][0-9]{0,3})(\.(0|[1-9][0-9]{0,3})){0,2}$'
+      description: A label not yet published for the document (409 version_label_taken).
+    changeSummary:
+      type: [string, "null"]
+      maxLength: 500
+    chapters:
+      type: array
+      maxItems: 200
+      items:
+        $ref: "#/PolicyChapterInput"
+      description: Every chapter, in order; they replace the draft's chapters as a whole.
+PolicyDraftSummary:
+  type: object
+  description: The draft in progress, for HR's document page.
+  required: [versionLabel, updatedAt, updatedBy, chapterCount]
+  properties:
+    versionLabel:
+      type: [string, "null"]
+    updatedAt:
+      type: string
+      format: date-time
+    updatedBy:
+      type: [string, "null"]
+    chapterCount:
+      type: integer
+      minimum: 0

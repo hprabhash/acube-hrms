@@ -8,7 +8,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/statutory"
 )
 
-// The owner's answer (item 12): advances only, up to one month's net pay, 2 to 6 months; personal
+// The owner's answer (item 12) as first set: advances only, up to one month's net pay, 2 to 6 months (D-81 (3) later made it 1 to 3: the range is a setting); personal
 // loans off with IMP-108's values kept.
 func defaults() Settings {
 	return Settings{

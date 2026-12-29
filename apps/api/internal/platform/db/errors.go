@@ -24,6 +24,11 @@ const (
 	// StateNetworkRefused: a new web session from an address outside the company's enabled IP
 	// allow-list (D-52, IMP-393; the sessions guard in 00244).
 	StateNetworkRefused = "ACB15"
+	// StateAttendanceLocked: an attendance correction for a day of a month whose payroll is
+	// approved, while HR has not unlocked it (UX-D-023; D-80 (11); 00277).
+	StateAttendanceLocked = "ACB17"
+	// StateLockState: unlocking a month that is not locked, or locking one that is not unlocked (00277).
+	StateLockState = "ACB18"
 )
 
 // SQLState is the PostgreSQL error code in err, or "".

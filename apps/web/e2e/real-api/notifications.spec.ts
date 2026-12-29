@@ -62,18 +62,22 @@ test("an approved leave raises the requester's bell and its notification opens t
   await apply.getByLabel("To").fill(day);
   await expect(apply.getByText("1 day counted")).toBeVisible({ timeout: 15_000 });
   await apply.getByLabel("Reason (optional)").fill(`Notified ${run}`);
-  await apply.getByRole("button", { name: "Apply" }).click();
-  await expect(emp.getByRole("main").getByRole("status")).toContainText("is waiting for approval");
+  await apply.getByRole("button", { name: "Submit request" }).click();
+  // Outcomes are toasts (D-68), outside the page's main region; the newest is first.
+  await expect(emp.getByRole("status", { name: "Leave requested" }).first()).toContainText("is waiting for approval");
   await emp.goto("/");
   await expect(emp.getByRole("link", { name: /^Notifications/ }).first()).toBeVisible({ timeout: 15_000 });
   const before = await unread(emp);
 
   // The administrator approves it.
   await admin.goto("/team/approvals");
+  // The inbox opens on the first tab with something waiting (Timesheets first, UX-C-018).
+  await admin.getByRole("main").getByRole("button", { name: /^Leave/ }).click({ timeout: 15_000 });
   const inbox = admin.getByRole("list", { name: "Waiting for your decision" });
   await expect(inbox).toContainText(`Notified ${run}`, { timeout: 15_000 });
   await inbox.getByRole("button", { name: new RegExp(`^Approve ${c.name}'s ${typeName.toLowerCase()} for `) }).click();
-  await expect(admin.getByRole("main").getByRole("status")).toContainText("Approved");
+  // The outcome is a toast (D-68), outside the page's main region.
+  await expect(admin.getByRole("status", { name: "Request approved" })).toContainText("Approved");
 
   // The requester's bell counts it: on focus, without waiting for the minute's poll.
   await emp.reload();

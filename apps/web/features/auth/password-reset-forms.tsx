@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import type { PasswordRuleCode, ResetConfirmOutcome, ResetRequestOutcome } from "./auth-client";
-import { KeyRound, Lock, Mail } from "lucide-react";
+import { Key, Lock, Mail } from "lucide-react";
 import { primaryHover } from "@/components/app/kit";
 import { Field, FormTile, linkClass, Notice, PasswordField, SubmitButton, useFocusAfter } from "./form-parts";
 
@@ -63,9 +63,9 @@ export function ForgotPasswordForm({ request }: { request: (identifier: string) 
     <form noValidate onSubmit={submit} className="grid gap-[14px]">
       <div>
         <FormTile>
-          <KeyRound size={19} strokeWidth={1.75} />
+          <Key size={19} strokeWidth={1.75} />
         </FormTile>
-        <h1 className="text-[22px] leading-7 font-bold text-ac-fg">Forgot your password?</h1>
+        <h1 className="text-[22px] leading-7 font-[650] tracking-[-.015em] text-ac-fg">Forgot your password?</h1>
         <p className="mt-[3px] text-[13px] text-ac-muted">Enter your work email or employee ID and we&apos;ll send you a reset link.</p>
       </div>
       {problem && (
@@ -184,7 +184,7 @@ export function ResetPasswordForm({
         <FormTile>
           <Lock size={19} strokeWidth={1.75} />
         </FormTile>
-        <h1 className="text-[22px] leading-7 font-bold text-ac-fg">Choose a new password</h1>
+        <h1 className="text-[22px] leading-7 font-[650] tracking-[-.015em] text-ac-fg">Choose a new password</h1>
       </div>
       {problem && (
         <Notice tone="error" title={problem.title}>

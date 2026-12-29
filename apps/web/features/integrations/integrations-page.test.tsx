@@ -2,12 +2,13 @@
 // true state. No sample "Connected" states and no Configure, Connect, Upload or API keys
 // (IMP-074); every card that is not available names its reason and source; the Google card has
 // the "Allow Google sign-in" switch only when the operator has set Google up.
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi, type Call, type Reply } from "@/lib/fake-api";
 import { axeViolations } from "@/test/axe";
 import { IntegrationsPage } from "./integrations-page";
+import { toasts } from "@/components/app/toast";
 import { catalogue, type CatalogueOptions } from "./test-fixtures";
 
 function api(o: CatalogueOptions = {}, extra?: (c: Call) => Reply | undefined) {
@@ -51,14 +52,15 @@ describe("IntegrationsPage", () => {
     ] as [string, string][]) {
       const c = card(name);
       expect(within(c).getByText("Not available")).toBeTruthy();
-      expect(within(c).getByText(`Source: ${source}`)).toBeTruthy();
+      // IMP-429: the project's own reference is not a company's to read.
+      expect(c.textContent).not.toContain(source);
       expect(within(c).queryByRole("button")).toBeNull();
     }
     // IMP-153 (item 20): not in the first release, by the owner's decision.
     for (const name of ["Microsoft Teams", "Slack", "eSSL biometric devices", "HDFC salary file"])
-      expect(within(card(name)).getByText(/Not in the first release, by the owner's decision\./)).toBeTruthy();
+      expect(within(card(name)).getByText(/Not in the first release\./)).toBeTruthy();
     expect(within(card("Microsoft 365 sign-in")).getByText(/Planned for a later release\./)).toBeTruthy();
-    expect(within(card("TRACES")).getByText(/Waiting for the owner's decision/)).toBeTruthy();
+    expect(within(card("TRACES")).getByText(/Not decided yet\./)).toBeTruthy();
     expect(within(card("Jira Cloud")).getByText(/plain text/)).toBeTruthy();
     expect(container.textContent).not.toMatch(/Connected|Configure|Connect\b|Upload|API keys/);
     expect(await axeViolations(container)).toEqual([]);
@@ -124,7 +126,8 @@ describe("IntegrationsPage", () => {
     const user = userEvent.setup();
     render(<IntegrationsPage api={client} />);
     await user.click(within(await screen.findByRole("article", { name: "Google sign-in" })).getByRole("switch", { name: "Allow Google sign-in" }));
-    expect((await screen.findByRole("alert")).textContent).toMatch(/changed meanwhile/);
+    // A refusal is an error toast (D-68), an alert that stays.
+    expect((await screen.findByRole("alert", { name: "Couldn't change Google sign-in" })).textContent).toMatch(/changed meanwhile/);
     expect(within(card("Google sign-in")).getByRole("switch", { name: "Allow Google sign-in" }).getAttribute("aria-checked")).toBe("true");
   });
 
@@ -144,7 +147,8 @@ describe("IntegrationsPage", () => {
     expect(patch.headers.get("if-match")).toBe('"s7"');
     expect(within(card("Google sign-in")).getByText("newco.example")).toBeTruthy();
     await user.click(within(card("Google sign-in")).getByRole("button", { name: "Remove acube.example" }));
-    await screen.findByRole("status", { name: "Google domains saved" });
+    // Each save is its own toast (D-68): the second one joins the first.
+    await waitFor(() => expect(screen.getAllByRole("status", { name: "Google domains saved" })).toHaveLength(2));
     patch = calls.filter((c) => c.method === "PATCH").at(-1)!;
     expect(patch.body).toEqual({ googleSignInDomains: ["newco.example"] });
   });
@@ -194,9 +198,10 @@ describe("IntegrationsPage", () => {
     const user = userEvent.setup();
     const { unmount } = render(<IntegrationsPage api={client} />);
     await user.click(within(await screen.findByRole("article", { name: "Google sign-in" })).getByRole("switch", { name: "Allow Google sign-in" }));
-    expect((await screen.findByRole("alert")).textContent).toMatch(/permission/);
+    expect((await screen.findByRole("alert", { name: "Couldn't change Google sign-in" })).textContent).toMatch(/permission/);
     expect(within(card("Google sign-in")).getByText("On")).toBeTruthy();
     unmount();
+    act(() => toasts.dismissAll());
     const { api: refused } = api({}, (c) => (c.url === "/integrations" ? [403] : undefined));
     render(<IntegrationsPage api={refused} />);
     expect((await screen.findByRole("alert")).textContent).toMatch(/permission/);

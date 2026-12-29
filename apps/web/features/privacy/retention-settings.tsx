@@ -6,11 +6,12 @@
 // versioned, audited, lockable. Provisional: the legal adviser confirms; no compliance is claimed.
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { Lock, ShieldCheck } from "lucide-react";
+import { Lock, ShieldCheck, Check, Save } from "lucide-react";
 import { Busy, ErrorState, FormDialog, LoadingRows, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
+import { toasts } from "@/components/app/toast";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
 import { lockLine } from "@/features/policy-settings/policy-settings-logic";
 import {
@@ -32,6 +33,7 @@ import {
   type RetentionPeriods,
   type RetentionSettings,
 } from "./privacy-client";
+import { plainSource } from "@/lib/plain-source";
 
 type Row = { on: boolean; months: string };
 
@@ -52,11 +54,11 @@ function CategoryText({ c, edit }: { c: RetentionCategory; edit?: TermsEdit }) {
     <div className="grid gap-1 text-[13px]">
       <p className="text-ac-fg">{c.covers}</p>
       {c.countsFrom && <p className="text-[12px] text-ac-muted">Counts from: {c.countsFrom}.</p>}
-      <p className="text-[12px] text-ac-muted">Legal basis: {c.legalBasis}</p>
+      <p className="text-[12px] text-ac-muted">Legal basis: {plainSource(c.legalBasis)}</p>
       {c.recommendedMonths != null && (
         <p className="text-[12px] text-ac-muted">Suggested period: {periodLabel(c.recommendedMonths).toLowerCase()} (a suggestion only; it never applies by itself).</p>
       )}
-      <p className="text-[12px] text-ac-muted">Source: {c.source}{c.customised ? "; the company's own terms" : ""}.</p>
+      <p className="text-[12px] text-ac-muted">Source: {plainSource(c.source)}{c.customised ? "; the company's own terms" : ""}.</p>
       {edit?.terms.canEdit && (
         <div>
           <button type="button" className={cn(buttonClass, "mt-1")} aria-label={`Edit terms: ${c.title}`} onClick={() => setOpen(true)}>
@@ -171,7 +173,7 @@ function TermsStatus({ edit }: { edit: TermsEdit }) {
       {t.canConfirm && !t.confirmedBy && (
         <div>
           <button type="button" className={primaryClass} disabled={busy} onClick={() => void confirm()}>
-            <Busy busy={busy} label="Confirming…">
+            <Busy icon={Check} busy={busy} label="Confirming…">
               Confirm and lock the terms
             </Busy>
           </button>
@@ -205,11 +207,6 @@ function ErasureDocuments({ edit }: { edit: TermsEdit }) {
       <p className="text-[13px] text-ac-muted">
         The uploads an approved erasure and the former employees&apos; documents period remove. The Aadhaar card follows its own rule.
       </p>
-      {problem && (
-        <p role="alert" className="text-[13px] text-ac-error">
-          {problem}
-        </p>
-      )}
       <fieldset className="grid gap-2 sm:grid-cols-2" disabled={!t.canEdit || busy}>
         <legend className="sr-only">Documents an erasure removes</legend>
         {t.erasableDocumentTypes.map((d) => (
@@ -226,8 +223,13 @@ function ErasureDocuments({ edit }: { edit: TermsEdit }) {
       </fieldset>
       {t.canEdit ? (
         <div>
+          {problem && (
+            <p role="alert" className="text-[13px] text-ac-error">
+              {problem}
+            </p>
+          )}
           <button type="button" className={primaryClass} disabled={busy} onClick={() => void save()}>
-            <Busy busy={busy} label="Saving…">
+            <Busy icon={Save} busy={busy} label="Saving…">
               Save the document list
             </Busy>
           </button>
@@ -294,11 +296,6 @@ function PeriodsForm({
         void submit();
       }}
     >
-      {problem && (
-        <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          {problem}
-        </p>
-      )}
       <ul className="grid gap-3">
         {settings.map((c) => {
           const row = rows[c.key]!;
@@ -346,6 +343,11 @@ function PeriodsForm({
       </ul>
       {!readOnly && (
         <div>
+          {problem && (
+            <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+              {problem}
+            </p>
+          )}
           <button type="submit" className={primaryClass} disabled={off}>
             <Busy busy={busy} label="Saving…">
               Save retention periods
@@ -360,7 +362,6 @@ function PeriodsForm({
 export function RetentionSettingsPage({ api, canManage }: { api: ApiClient; canManage: boolean }) {
   const [state, reload] = useLoad(() => getRetention(api), [api]);
   const [area] = useLoad(() => listPolicySettings(api), [api]);
-  const [saved, setSaved] = useState(false);
   const lock = area.kind === "ok" ? area.data.data.find((x) => x.area === "retention")?.lock : undefined;
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading the data retention settings" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
@@ -381,17 +382,12 @@ export function RetentionSettingsPage({ api, canManage }: { api: ApiClient; canM
           {s.safetyDelayDays} days, so a mistake can be undone before anything is deleted. These settings are not legal advice: the legal adviser
           confirms each category and period, and nothing here claims compliance with the DPDP Act or any other law.
         </Notice>
-        <p className="text-[12px] text-ac-muted">Source: {s.source}.</p>
+        <p className="text-[12px] text-ac-muted">Source: {plainSource(s.source)}.</p>
         <TermsStatus edit={edit} />
         {lock && (
           <p role="note" className="flex items-start gap-2 rounded-lg border border-ac-border bg-ac-surface-2 px-4 py-3 text-[13px] text-ac-fg">
             <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
             {lockLine(lock)}. These settings are read-only until an org admin unlocks them in Admin › Policy settings.
-          </p>
-        )}
-        {saved && (
-          <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-            Saved as a new version. It applies after {s.safetyDelayDays} days.
           </p>
         )}
         <PeriodsForm
@@ -402,7 +398,8 @@ export function RetentionSettingsPage({ api, canManage }: { api: ApiClient; canM
           readOnly={!canManage || !!lock}
           edit={edit}
           onSaved={() => {
-            setSaved(true);
+            // The outcome is a toast (D-68).
+            toasts.success({ title: "Retention periods saved", description: `Saved as a new version. It applies after ${s.safetyDelayDays} days.` });
             reload();
           }}
         />

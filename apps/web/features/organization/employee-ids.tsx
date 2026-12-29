@@ -2,7 +2,7 @@
 // Z-41a (owner decision D-32; BR-HR-001; Settings.dc.html "Defaults for new joiners", "Employee code
 // prefix"): the company's employee ID prefix and the code the next new employee gets. An org admin
 // changes the prefix only before the first employee; afterwards it is locked. The API checks again.
-import { useEffect, useId, useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { createApiClient, type ApiClient, type Schemas } from "@acube/api-client";
 import { Lock } from "lucide-react";
 import { Busy, ErrorState, LoadingRows, cardClass, inputClass, primaryClass } from "@/components/app/kit";
@@ -28,12 +28,16 @@ export function EmployeeIdsCard({ api, canChange }: { api: ApiClient; canChange:
   const [problem, setProblem] = useState<string | null>(null);
   const hint = useId();
 
-  useEffect(() => {
+  // Each load that arrives seeds the card and its draft; compared while rendering, so no frame
+  // shows the load without them.
+  const [seeded, setSeeded] = useState<typeof state | null>(null);
+  if (seeded !== state) {
+    setSeeded(state);
     if (state.kind === "ok") {
       setIds(state.data);
       setPrefix(state.data.prefix);
     }
-  }, [state]);
+  }
 
   if (state.kind === "loading" || (state.kind === "ok" && !ids)) return <LoadingRows rows={2} label="Loading employee IDs" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;

@@ -41,7 +41,8 @@ test("payroll adds a statutory rule version and the payroll adviser confirms and
   await dialog.getByLabel("Reliability").selectOption("P");
   await dialog.getByLabel("Why it changes").fill("The browser journey's example version");
   await dialog.getByRole("button", { name: "Save version" }).click();
-  await expect(main.getByRole("status")).toContainText("Version saved", { timeout: 15_000 });
+  // Outcomes are toasts (D-68), outside the page's main region.
+  await expect(pay.getByRole("status").filter({ hasText: "Version saved" })).toBeVisible({ timeout: 15_000 });
   await expect(panel.getByRole("table")).toContainText("1 Apr 2027");
   await expect(panel.getByRole("table")).toContainText("Company");
 

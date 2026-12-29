@@ -6,12 +6,40 @@ import { call, type Result } from "@/lib/api-result";
 export type AuditEvent = Schemas["AuditEvent"];
 export type Page<T> = { data: T[]; nextCursor: string | null };
 
-const page = <T,>(r: Result<{ readonly data: readonly T[]; readonly page: { readonly nextCursor?: string | null } }>): Result<Page<T>> =>
-  r.kind === "ok" ? { kind: "ok", data: { data: Array.from(r.data.data), nextCursor: r.data.page.nextCursor ?? null } } : r;
+export type AuditQuery = {
+  from?: string;
+  to?: string;
+  action?: string;
+  /** The leading part of an action name, such as its module. */
+  actionPrefix?: string;
+  entityType?: string;
+  /** One record's events (the event sheet's Related tab). */
+  entityId?: string;
+  /** D-80 (4) "Sensitive data": reads of someone else's bank details, PAN, Aadhaar, salary, payslips or documents. */
+  sensitive?: boolean;
+  /** UX-B-040: the search (actor, action, record type, request ID, address), 2 to 100 characters. */
+  q?: string;
+  /** UX-B-040 Module: action prefixes. */
+  modules?: string[];
+  result?: "success" | "failure";
+  /** UX-B-040 "Settings": every company settings change. */
+  settings?: boolean;
+  cursor?: string;
+  limit?: number;
+};
+/** The audit log's page size. */
+export const AUDIT_PAGE = 50;
+/** UX-B-009 (D-79): a page of the log, with the first page's count of matching events (up to 10,000). */
+export type AuditPage = Page<AuditEvent> & { total?: number; totalCapped?: boolean };
+export const listAuditEvents = async (api: ApiClient, q: AuditQuery = {}): Promise<Result<AuditPage>> => {
+  const r = await call<Schemas["AuditEventPage"]>(() => api.GET("/audit-events", { params: { query: { limit: AUDIT_PAGE, ...q } } }));
+  if (r.kind !== "ok") return r;
+  return { kind: "ok", data: { data: Array.from(r.data.data), nextCursor: r.data.page.nextCursor ?? null, total: r.data.total, totalCapped: r.data.totalCapped } };
+};
 
-export type AuditQuery = { from?: string; to?: string; action?: string; entityType?: string; cursor?: string; limit?: number };
-export const listAuditEvents = async (api: ApiClient, q: AuditQuery = {}) =>
-  page<AuditEvent>(await call(() => api.GET("/audit-events", { params: { query: { limit: 50, ...q } } })));
+/** Today's figures beside the log (UX-B-039): counted on request, so a request of their own. */
+export type AuditSummary = Schemas["AuditSummary"];
+export const getAuditSummary = (api: ApiClient) => call<AuditSummary>(() => api.GET("/audit-events/summary"));
 
 // ---- Export (Z-09a; owner decision D-08) ----
 export type Operation = Schemas["Operation"];

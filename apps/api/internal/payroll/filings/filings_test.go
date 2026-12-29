@@ -27,7 +27,7 @@ func day(s string) time.Time {
 
 func ptr[T any](v T) *T { return &v }
 
-// The fictional November 2026 run (EPF ceiling Rs 25,000 since 17 Sep 2026): every name and number is
+// The fictional November 2026 run (EPF ceiling ₹25,000 since 17 Sep 2026): every name and number is
 // made up. Asha's wages are above the ceiling, Bala is under ESI, Chitra left on 20 Nov and has no UAN,
 // Dev had no pay at all, Esha has a paise gross and half a day of loss of pay.
 func november() []Member {
@@ -145,7 +145,7 @@ func TestESIRegisterGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	golden(t, "esi_register_2026-11.golden", f.Content)
-	s := string(f.Content)
+	s := string(plain(f.Content))
 	for _, want := range []string{
 		"Verify before filing",
 		"3100000002,Bala Nair,E002,30,18000.00,135.00,585.00,0,\r\n",
@@ -177,7 +177,7 @@ func TestPTRegisterGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	golden(t, "pt_register_2026-11.golden", f.Content)
-	s := string(f.Content)
+	s := string(plain(f.Content))
 	for _, want := range []string{
 		"Verify before filing",
 		"PT registration,Not set\r\n",
@@ -203,7 +203,7 @@ func TestPTRegisterFebruary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := string(f.Content)
+	s := string(plain(f.Content))
 	if !strings.Contains(s, "300.00,1,300.00\r\n") || !strings.Contains(s, "Statement due by,20/03/2027") {
 		t.Fatalf("February:\n%s", s)
 	}
@@ -220,7 +220,7 @@ func TestESIRegisterListsRegisteredPeopleWithoutContribution(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := string(f.Content)
+	s := string(plain(f.Content))
 	for _, want := range []string{
 		"3100000006,Farah Khan,E006,30,25000.00,0.00,0.00,,\r\n",
 		"3100000007,Gopal Das,E007,0,0.00,0.00,0.00,2,10/11/2026\r\n",
@@ -268,7 +268,7 @@ func TestNoSalaryLines(t *testing.T) {
 func TestRegistersNeutraliseFormulas(t *testing.T) {
 	m := []Member{{Code: "E001", Name: "=HYPERLINK(\"x\")", ESIIP: "3100000009", Gross: rs(15000), ESIEmployee: rs(113), ESIEmployer: rs(488), PaidTenths: 300}}
 	f, _ := ESIRegister(day("2026-11-01"), Issuer{LegalName: "+Fictional"}, m)
-	s := string(f.Content)
+	s := string(plain(f.Content))
 	if strings.Contains(s, ",=HYPERLINK") || strings.Contains(s, ",\"=HYPERLINK") || strings.Contains(s, ",+Fictional") {
 		t.Fatalf("formula not neutralised:\n%s", s)
 	}
@@ -295,8 +295,8 @@ func TestForm130Computation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Fictional: Rs 12,00,000 salary, new regime. Taxable 11,25,000 after the Rs 75,000 standard deduction:
-	// slab tax 20,000 + 32,500 = 52,500, wholly rebated (income up to 12 lakh): tax nil; Rs 1,20,000 deducted.
+	// Fictional: ₹12,00,000 salary, new regime. Taxable 11,25,000 after the ₹75,000 standard deduction:
+	// slab tax 20,000 + 32,500 = 52,500, wholly rebated (income up to 12 lakh): tax nil; ₹1,20,000 deducted.
 	if c.Salary != rs(1200000) || c.StandardDeduction != rs(75000) || c.Tax.Taxable != rs(1125000) || c.Tax.Total != 0 ||
 		c.TDS != rs(120000) || c.Balance != -rs(120000) {
 		t.Fatalf("computation %+v", c)
@@ -330,7 +330,7 @@ func TestForm130DraftPDF(t *testing.T) {
 	if f.Name != "Form130_PartBC_DRAFT_2026-27_E001_VERIFY-BEFORE-FILING.pdf" || f.MediaType != "application/pdf" {
 		t.Fatalf("file %q %q", f.Name, f.MediaType)
 	}
-	s := string(f.Content)
+	s := string(plain(f.Content))
 	for _, want := range []string{"%PDF-", "DRAFT", "Verify before filing", "Form No. 130", "rule 215", "Fictional Example Technologies Private Limited", "BLRF12345E", "XXXXX1234F"} {
 		if !strings.Contains(s, want) {
 			t.Fatalf("PDF lacks %q", want)

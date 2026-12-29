@@ -184,7 +184,7 @@ describe("A CTC that holds the employer's costs (IMP-190)", () => {
         : undefined,
     );
     render(<SalaryStructures api={api} canManage />);
-    await userEvent.click(await screen.findByRole("tab", { name: "Employees' salaries" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Employees" }));
     await userEvent.click(await screen.findByRole("button", { name: /history/i }));
     const table = await screen.findByRole("table", { name: "Salary history" });
     expect(within(table).getByRole("columnheader", { name: "Monthly gross" })).toBeTruthy();
@@ -212,7 +212,8 @@ describe("PayrollSettings: employer ESI in CTC (IMP-190)", () => {
     expect((esi as HTMLInputElement).checked).toBe(true);
     await userEvent.click(esi);
     await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
-    expect(await screen.findByText(/Settings saved/)).toBeTruthy();
+    // The outcome is a toast (D-68): its title names it, the sentence says what happened.
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toContain("Settings saved. They apply from the next computed run");
     expect((calls.find((c) => c.method === "PUT")?.body as { ctcIncludesEmployerEsi: boolean }).ctcIncludesEmployerEsi).toBe(false);
   });
 });

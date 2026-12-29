@@ -39,9 +39,9 @@ INSERT INTO employee_salaries (id, tenant_id, employee_id, effective_from, annua
 
 -- September and October were approved; October's run already recovered ₹400 of September's excess.
 SET session_replication_role = replica;
-INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, approved_at, approved_by) VALUES
-  (:sep, :A, '2026-09-01', '2026-09-30', 'approved', now(), :uMgr, now(), :uChk),
-  (:oct, :A, '2026-10-01', '2026-10-30', 'approved', now(), :uMgr, now(), :uChk);
+INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, approved_at, approved_by, reference) VALUES
+  (:sep, :A, '2026-09-01', '2026-09-30', 'approved', now(), :uMgr, now(), :uChk, 'PR-2026-09-01'),
+  (:oct, :A, '2026-10-01', '2026-10-30', 'approved', now(), :uMgr, now(), :uChk, 'PR-2026-10-01');
 INSERT INTO payroll_run_arrears (tenant_id, run_id, employee_id, for_period, salary_id, paid_salary_id, effective_from, recorded_at,
   amount, taxable, wages, excluded) VALUES
   (:A, :oct, :asha, '2026-09-01', :salNew, :salOld, '2026-09-01', now(), -400, -400, -200, -200);

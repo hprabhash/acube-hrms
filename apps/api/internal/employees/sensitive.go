@@ -72,7 +72,9 @@ func (h *Handlers) ListEmployeeBankAccounts(ctx context.Context, req api.ListEmp
 		if err := rows.Err(); err != nil {
 			return err
 		}
-		return db.RecordAudit(ctx, tx, b, "employee.bank_accounts_viewed", "employee", req.EmployeeId.String(), httpx.RequestIDFrom(ctx))
+		// D-80 (4): a read of someone else's bank details is a sensitive view.
+		return db.RecordSensitiveRead(ctx, tx, b, "employee.bank_accounts_viewed", "employee", req.EmployeeId.String(), httpx.RequestIDFrom(ctx),
+			"bank", req.EmployeeId.String(), nil)
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err

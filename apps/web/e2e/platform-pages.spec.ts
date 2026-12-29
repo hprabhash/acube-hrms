@@ -132,3 +132,63 @@ test("companies: suspension requests", async ({ page }, info) => {
   await expect(page.getByRole("dialog")).toContainText("Everyone in the company is signed out and can't sign in.");
   await expectClean(page);
 });
+
+// D-86 (IMP-415): demo data in a demo company's sheet: the form, the progress, a stopped load and the demo users.
+test("companies: demo data in a demo company's sheet", async ({ page }, info) => {
+  test.setTimeout(90_000);
+  await signInAsPlatform(page);
+  const steps = [
+    "Company, roles and settings", "People and their records", "Shifts and attendance", "Clients, projects and timesheets", "Leave, work from home and comp off",
+    "Salaries, claims, loans and payroll", "Assets, licences and accessories", "Help desk", "Announcements and policies", "Appraisals, recruitment and joiners",
+    "Exits and settlements", "Reports, exports and administration",
+  ];
+  const users = [
+    ["arun.mehta", "Arun Mehta", "Organization admin", true],
+    ["hema.raghavan", "Hema Raghavan", "HR", true],
+    ["venkatasubramanian.krishnamurthy", "Venkatasubramanian Krishnamurthy", "Project manager", false],
+  ].map(([mail, displayName, role, setsUpTwoStep]) => ({ email: `${mail}@tidewater.example`, displayName, role, setsUpTwoStep }));
+  let state = "none";
+  let done = 0;
+  await page.route("**/api/v1/platform/tenants?*", async (route) => {
+    const answer = await route.fetch();
+    const body = await answer.json();
+    for (const c of body.data) c.demo = c.name === "Tidewater Logistics";
+    await route.fulfill({ response: answer, json: body });
+  });
+  await page.route("**/api/v1/platform/tenants/*/demo-data", (route) =>
+    route.fulfill({
+      json: {
+        state,
+        steps: steps.map((title, i) => ({ key: `step-${i}`, title, done: i < done })),
+        users,
+        problem: state === "failed" ? "Leave, work from home and comp off: HR: POST /leave/year-closings answered 500 internal_error" : null,
+        startedAt: state === "none" ? null : "2026-12-28T06:00:00Z",
+        finishedAt: null,
+      },
+    }),
+  );
+  const open = async () => {
+    await page.goto("/platform/companies");
+    await page.getByRole("main").getByRole("button", { name: "Open Tidewater Logistics" }).click({ timeout: 15_000 });
+    return page.getByRole("dialog", { name: "Tidewater Logistics" }).getByRole("region", { name: "Demo data" });
+  };
+  let panel = await open();
+  await panel.getByRole("button", { name: "Load demo data" }).click();
+  await expect(panel.getByLabel("Password for the demo users")).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-demo-data-form.png` });
+  [state, done] = ["running", 4];
+  panel = await open();
+  await expect(panel.getByRole("progressbar", { name: "Demo data" })).toHaveAttribute("aria-valuenow", "4");
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-demo-data-running.png` });
+  state = "failed";
+  await expect(panel.getByRole("alert")).toContainText("4 of 12 steps are done", { timeout: 10_000 });
+  await expect(panel.getByRole("button", { name: "Continue loading" })).toBeVisible();
+  await expectClean(page);
+  [state, done] = ["loaded", 12];
+  panel = await open();
+  await expect(panel.getByRole("list", { name: "Demo users" }).getByRole("listitem")).toHaveCount(3);
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-demo-data-loaded.png` });
+});

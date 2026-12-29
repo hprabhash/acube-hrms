@@ -147,7 +147,7 @@ describe("MyAssets", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: /^Acknowledge Lenovo/ }),
     );
-    expect((await screen.findByRole("status")).textContent).toContain(
+    expect((await screen.findByRole("status", { name: "Device acknowledged" })).textContent).toContain(
       "you acknowledged Lenovo ThinkPad T14 (LAP-0101)",
     );
     expect(await screen.findByText("Acknowledged")).toBeTruthy();
@@ -183,7 +183,7 @@ describe("MyAssets", () => {
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Send to IT" }),
     );
-    expect((await screen.findByRole("status")).textContent).toContain(
+    expect((await screen.findByRole("status", { name: "Request sent" })).textContent).toContain(
       "Sent to IT: repair for LAP-0101",
     );
     const sent = calls.find(
@@ -194,6 +194,7 @@ describe("MyAssets", () => {
       assetId: "a1",
       details: "Screen flickers",
       urgency: "normal",
+      loanerWanted: false,
     });
     expect(sent?.headers.get("Idempotency-Key")).toBeTruthy();
   });
@@ -211,7 +212,7 @@ describe("MyAssets", () => {
     });
     render(<MyAssets api={a} today="2026-12-12" />);
     await userEvent.click(
-      await screen.findByRole("button", { name: "Ask IT for something" }),
+      await screen.findByRole("button", { name: "Request accessory" }),
     );
     const dialog = await screen.findByRole("dialog", { name: "Ask IT" });
     expect(within(dialog).queryByLabelText(/^Device/)).toBeNull();
@@ -226,11 +227,15 @@ describe("MyAssets", () => {
       calls.find((c) => c.method === "POST" && c.url === "/me/asset-requests")
         ?.body,
     ).toMatchObject({ kind: "new_item", assetId: null });
+    // UX-E-116: Withdraw is in the request's Details sheet (MyAssets.dc.html L2653).
     await userEvent.click(
-      await screen.findByRole("button", { name: "Cancel repair request" }),
+      await screen.findByRole("button", { name: "Details of repair request, raised 10 Dec 2026" }),
     );
-    expect((await screen.findByRole("status")).textContent).toContain(
-      "Request cancelled.",
+    await userEvent.click(
+      within(await screen.findByRole("dialog", { name: "Lenovo ThinkPad T14" })).getByRole("button", { name: "Withdraw" }),
+    );
+    expect((await screen.findByRole("status", { name: "Request withdrawn" })).textContent).toContain(
+      "Your repair request is cancelled.",
     );
   });
 
@@ -242,9 +247,12 @@ describe("MyAssets", () => {
     );
     render(<MyAssets api={a} today="2026-12-12" />);
     await userEvent.click(
-      await screen.findByRole("button", { name: "Cancel repair request" }),
+      await screen.findByRole("button", { name: "Details of repair request, raised 10 Dec 2026" }),
     );
-    expect((await screen.findByRole("alert")).textContent).toContain(
+    await userEvent.click(
+      within(await screen.findByRole("dialog", { name: "Lenovo ThinkPad T14" })).getByRole("button", { name: "Withdraw" }),
+    );
+    expect((await screen.findByRole("alert", { name: "Couldn't withdraw the request" })).textContent).toContain(
       "IT has already picked this request up",
     );
 
@@ -266,6 +274,20 @@ describe("MyAssets", () => {
 });
 
 describe("AssetInventory", () => {
+  // UX-E-106 (AssetInventory.dc.html L2284): Asset, Assigned to, Branch, Warranty, Status and an Open
+  // link; the holder with an avatar and "Custodian", a device in stock "IT store · Ready to assign".
+  // Value is kept after Status (not in the design; the list is the only place it is read).
+  it("draws the design's columns, the holder or the store, and an Open link", async () => {
+    const { api } = routedApi((c) => (c.url === "/assets" ? [200, page([laptop, phone])] : [500]));
+    render(<AssetInventory api={api} canManage today="2026-12-12" />);
+    const table = await screen.findByRole("table", { name: "Devices" });
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Asset", "Assigned to", "Branch", "Warranty", "Status", "Value", "Open"]);
+    const rows = within(table).getAllByRole("row");
+    expect(rows[1]!.textContent).toMatch(/Asha A.*Custodian/);
+    expect(rows[2]!.textContent).toMatch(/IT store.*Ready to assign/);
+    expect(within(rows[1]!).getByRole("link", { name: "Open Lenovo ThinkPad T14" }).getAttribute("href")).toBe("/assets/a1");
+  });
+
   it("lists devices, filters by status and searches after typing stops", async () => {
     const { api, calls } = routedApi((c) =>
       c.url === "/assets"
@@ -289,7 +311,7 @@ describe("AssetInventory", () => {
     await screen.findByText("Samsung Galaxy A54");
     expect(calls.some((c) => c.search.includes("status=in_stock"))).toBe(true);
     await userEvent.type(
-      screen.getByRole("searchbox", { name: "Search" }),
+      screen.getByRole("searchbox", { name: "Search devices" }),
       "dell",
     );
     await new Promise((r) => setTimeout(r, 400));
@@ -310,8 +332,8 @@ describe("AssetInventory", () => {
     expect(
       await screen.findByText("Add the first device to start the inventory."),
     ).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Add device" }));
-    const dialog = await screen.findByRole("dialog", { name: "Add device" });
+    await userEvent.click(screen.getByRole("button", { name: "Add asset" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add asset" });
     await userEvent.type(within(dialog).getByLabelText(/^Tag/), "l");
     await userEvent.type(within(dialog).getByLabelText(/^Name/), "Galaxy");
     await userEvent.type(
@@ -323,7 +345,7 @@ describe("AssetInventory", () => {
       "2026-04-01",
     );
     await userEvent.click(
-      within(dialog).getByRole("button", { name: "Add device" }),
+      within(dialog).getByRole("button", { name: "Add asset" }),
     );
     expect(
       within(dialog).getByText(
@@ -339,7 +361,7 @@ describe("AssetInventory", () => {
     await userEvent.type(within(dialog).getByLabelText(/^Tag/), "ap-9");
     await userEvent.clear(within(dialog).getByLabelText(/^Warranty ends/));
     await userEvent.click(
-      within(dialog).getByRole("button", { name: "Add device" }),
+      within(dialog).getByRole("button", { name: "Add asset" }),
     );
     expect(
       await within(dialog).findByText("Another device already has this tag."),
@@ -353,11 +375,11 @@ describe("AssetInventory", () => {
     });
   });
 
-  it("offers no Add device without assets.manage", async () => {
+  it("offers no Add asset without assets.manage", async () => {
     const { api } = routedApi(() => [200, page([laptop])]);
     render(<AssetInventory api={api} canManage={false} today="2026-12-12" />);
     await screen.findByRole("table", { name: "Devices" });
-    expect(screen.queryByRole("button", { name: "Add device" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add asset" })).toBeNull();
   });
 });
 
@@ -396,7 +418,7 @@ describe("AssetPage", () => {
     const { container } = render(
       <AssetPage api={api} assetId="a1" canManage today="2026-12-12" />,
     );
-    const handovers = await screen.findByRole("table", { name: "Handovers" });
+    const handovers = await screen.findByRole("list", { name: "Handovers" });
     expect(handovers.textContent).toContain("Still held");
     expect(handovers.textContent).toContain("Scratched lid");
     expect(screen.getByText("Asha A · ATS-000001")).toBeTruthy();
@@ -446,7 +468,7 @@ describe("AssetPage", () => {
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Record return" }),
     );
-    expect((await screen.findByRole("status")).textContent).toContain(
+    expect((await screen.findByRole("status", { name: "Return recorded" })).textContent).toContain(
       "Recorded the return of LAP-0101.",
     );
     expect(calls.find((c) => c.url === "/assets/a1/return")?.body).toEqual({
@@ -504,7 +526,7 @@ describe("AssetPage", () => {
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Hand over" }),
     );
-    expect((await screen.findByRole("status")).textContent).toContain(
+    expect((await screen.findByRole("status", { name: "Device assigned" })).textContent).toContain(
       "Handed PHN-0301 to Arjun S.",
     );
     expect(
@@ -528,7 +550,7 @@ describe("AssetPage", () => {
     render(
       <AssetPage api={api} assetId="a1" canManage={false} today="2026-12-12" />,
     );
-    await screen.findByRole("table", { name: "Handovers" });
+    await screen.findByRole("list", { name: "Handovers" });
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Record return" })).toBeNull();
     render(<AssetPage api={api} assetId="zz" canManage today="2026-12-12" />);
@@ -558,12 +580,17 @@ describe("AssetRequests", () => {
       <AssetRequests api={api} canManage myEmployeeId="e1" />,
     );
     const table = await screen.findByRole("table", { name: "Requests to IT" });
-    expect(calls[0]?.search).toContain("status=submitted");
+    // The queue opens on the open requests (UX-E-121): the submitted ones and those IT is working on.
+    expect(new URLSearchParams(calls[0]?.search).getAll("statuses")).toEqual(["submitted", "approved", "with_vendor", "ready"]);
     expect(table.textContent).toContain("High urgency");
     expect(within(table).getByText("Your own request")).toBeTruthy();
+    // One's own request has no stage buttons; its row still opens the Details sheet (UX-E-120).
     expect(
-      within(table).queryByRole("button", { name: /Asha A's/ }),
+      within(table).queryByRole("button", { name: /^(Approve|Reject|Send to vendor|Mark ready for pickup|Close): Asha A's/ }),
     ).toBeNull();
+    expect(
+      within(table).getAllByRole("button", { name: /Asha A's/ }).map((b) => b.getAttribute("aria-label")),
+    ).toEqual(["Details of Asha A's new item request"]);
     expect(await axeViolations(container)).toEqual([]);
     await userEvent.click(
       within(table).getByRole("button", {
@@ -584,7 +611,7 @@ describe("AssetRequests", () => {
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Reject" }),
     );
-    expect((await screen.findByRole("status")).textContent).toContain(
+    expect((await screen.findByRole("status", { name: "Request updated" })).textContent).toContain(
       "Arjun S's request is now: rejected.",
     );
     await userEvent.click(
@@ -624,12 +651,22 @@ describe("AssetRequests", () => {
         : [500],
     );
     render(<AssetRequests api={api} canManage={false} myEmployeeId={null} />);
+    // UX-E-121: the stage is picked in the Filter menu, under Open / Closed / All.
+    await screen.findByRole("table", { name: "Requests to IT" });
+    screen.getByRole("button", { name: "Filter" }).focus();
+    await userEvent.keyboard("{Enter}");
+    (await screen.findByRole("menuitem", { name: /Stage/ })).focus();
+    await userEvent.keyboard("{ArrowRight}");
     await userEvent.click(
-      await screen.findByRole("button", { name: "With vendor" }),
+      await screen.findByRole("menuitemcheckbox", { name: "With vendor" }),
     );
+    await userEvent.keyboard("{Escape}{Escape}");
     const table = await screen.findByRole("table", { name: "Requests to IT" });
     expect(table.textContent).toContain("At the service centre");
-    expect(within(table).queryByRole("button")).toBeNull();
+    // A viewer has no stage buttons, only the row's Details (UX-E-120).
+    expect(
+      within(table).getAllByRole("button").map((b) => b.getAttribute("aria-label")),
+    ).toEqual(["Details of Arjun S's repair request"]);
     expect(calls.some((c) => c.search.includes("status=with_vendor"))).toBe(
       true,
     );

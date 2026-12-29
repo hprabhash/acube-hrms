@@ -54,6 +54,19 @@ describe("EmailTemplates", () => {
     expect(editor.textContent).toContain("This email is mandatory and can't be turned off.");
   });
 
+  it("turns an email back on with Undo in the toast (D-68)", async () => {
+    const { api: client, calls } = api();
+    const user = userEvent.setup();
+    render(<EmailTemplates api={client} organization="ATS Technologies" />);
+    const editor = await screen.findByRole("region", { name: "Leave request" });
+    await user.click(within(editor).getByRole("switch", { name: "Send this email" }));
+    const toast = await screen.findByRole("status", { name: "Leave request turned off" });
+    await user.click(within(toast).getByRole("button", { name: "Undo" }));
+    expect((await screen.findByRole("status", { name: "Leave request turned on" })).textContent).toContain("It will be sent automatically again.");
+    expect(within(await screen.findByRole("status", { name: "Leave request turned on" })).queryByRole("button", { name: "Undo" })).toBeNull();
+    expect((calls.filter((c) => c.method === "PUT").at(-1)!.body as { templates: { enabled: boolean }[] }).templates[0]!.enabled).toBe(true);
+  });
+
   it("turns an email off and says so", async () => {
     const { api: client, calls } = api();
     const user = userEvent.setup();
@@ -114,7 +127,7 @@ describe("EmailTemplates", () => {
     render(<EmailTemplates api={client} organization="ATS Technologies" />);
     const editor = await screen.findByRole("region", { name: "Leave request" });
     await user.click(within(editor).getByRole("button", { name: "Send test" }));
-    const sent = await within(editor).findByRole("status", { name: "Test sent to your email" });
+    const sent = await screen.findByRole("status", { name: "Test sent to your email" });
     expect(sent.textContent).toContain("“A leave request is waiting for you” with sample data, to the demo console.");
     expect(calls.find((c) => c.method === "POST")!.url).toBe("/notification-settings/templates/leave.requested/test");
     // The caller is the only recipient: the request carries no address, and nothing asks for one.
@@ -129,9 +142,12 @@ describe("EmailTemplates", () => {
     render(<EmailTemplates api={client} organization="ATS Technologies" />);
     const editor = await screen.findByRole("region", { name: "Leave request" });
     await user.click(within(editor).getByRole("button", { name: "Send test" }));
-    expect((within(editor).getByRole("button", { name: /Sending/ }) as HTMLButtonElement).disabled).toBe(true);
+    // Busy keeps the button's name and size (R3): it is disabled and marked busy, not relabelled.
+    const sending = within(editor).getByRole("button", { name: "Send test" }) as HTMLButtonElement;
+    expect(sending.disabled).toBe(true);
+    expect(sending.getAttribute("aria-busy")).toBe("true");
     release([200, { delivery: "console" }]);
-    expect(await within(editor).findByRole("status", { name: "Test sent to your email" })).toBeTruthy();
+    expect(await screen.findByRole("status", { name: "Test sent to your email" })).toBeTruthy();
   });
 
   it("says why a test was not sent", async () => {

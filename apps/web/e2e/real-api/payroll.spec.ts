@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { pdfText } from "./pdf-text";
 
 // Payroll end to end against the real API (PAY-002..008, IMP-086): the payroll person saves
 // the settings with provident fund on, adds Basic (PF wages) and a special allowance, builds a
@@ -47,7 +48,8 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await expect(main.getByText(/nothing is saved yet/)).toBeVisible({ timeout: 15_000 });
   await main.getByLabel("Deduct provident fund (EPF)").check();
   await main.getByRole("button", { name: "Save settings" }).click();
-  await expect(main.getByRole("status")).toContainText("Settings saved");
+  // Outcomes are toasts (D-68), outside the page's main region.
+  await expect(pay.getByRole("status").filter({ hasText: "Settings saved" })).toBeVisible();
   await addComponent(pay, "BASIC", "Basic", "wages");
   await addComponent(pay, "SPECIAL", "Special allowance", "excluded");
 
@@ -68,7 +70,7 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
 
   // Kavin's salary: ₹12,00,000 a year from his joining date, so Basic (₹50,000 a month) is
   // above the PF wage ceiling and the payslip shows the ceiling applied.
-  await main.getByRole("tab", { name: "Employees' salaries" }).click();
+  await main.getByRole("tab", { name: "Employees" }).click();
   await main.getByRole("button", { name: "Revise the salary of Kavin K" }).click({ timeout: 15_000 });
   const r = pay.getByRole("dialog", { name: "Salary revision for Kavin K" });
   await r.getByLabel("Structure").selectOption({ label: "Standard staff" });
@@ -93,7 +95,7 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await expect(pay).toHaveURL(/\/payroll\/runs\//, { timeout: 15_000 });
   const runUrl = pay.url();
   await main.getByRole("button", { name: "Compute" }).click({ timeout: 15_000 });
-  await expect(main.getByText("Computed. Review the problems and changes before approval.")).toBeVisible({ timeout: 30_000 });
+  await expect(pay.getByRole("status", { name: "Run computed" }).filter({ hasText: "Computed. Review the problems and changes before approval." })).toBeVisible({ timeout: 30_000 });
   await expect(main.getByRole("region", { name: "Run totals" })).toContainText("₹1,50,000");
   // Nila's salary is held this month (IMP-090): computed and taxed, but not paid.
   await main.getByRole("tab", { name: /This month's changes/ }).click();
@@ -106,7 +108,7 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await h.getByRole("button", { name: "Save" }).click();
   await expect(h).toBeHidden();
   await main.getByRole("button", { name: /^Compute/ }).click();
-  await expect(main.getByText("Computed. Review the problems and changes before approval.")).toBeVisible({ timeout: 30_000 });
+  await expect(pay.getByRole("status", { name: "Run computed" }).filter({ hasText: "Computed. Review the problems and changes before approval." })).toBeVisible({ timeout: 30_000 });
   await expect(main.getByRole("region", { name: "Run totals" })).toContainText("1 on hold");
   // No approve button for the payroll person (who holds no approve code); the checker below
   // sees it, so its absence here is about who is looking. (That the
@@ -119,7 +121,7 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   const cm = chk.getByRole("main");
   await cm.getByRole("button", { name: /Approve and lock/ }).click({ timeout: 15_000 });
   await chk.getByRole("dialog").getByRole("button", { name: "Approve and lock" }).click();
-  await expect(cm.getByText("Approved. The month is locked.")).toBeVisible();
+  await expect(chk.getByRole("status", { name: "Run approved" }).filter({ hasText: "Approved. The month is locked." })).toBeVisible();
 
   // Unlocking (IMP-098): the payroll person asks with a reason, the checker approves, and the
   // month is computed and approved again.
@@ -132,26 +134,26 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await chk.reload();
   await cm.getByRole("region", { name: "Unlock request" }).getByRole("button", { name: "Approve unlock" }).click({ timeout: 15_000 });
   await chk.getByRole("dialog").getByRole("button", { name: "Unlock run" }).click();
-  await expect(cm.getByText("Unlocked. The run is open for changes: compute it again, then approve.")).toBeVisible();
+  await expect(chk.getByRole("status", { name: "Run unlocked" }).filter({ hasText: "Unlocked. The run is open for changes: compute it again, then approve." })).toBeVisible();
   await pay.reload();
   await main.getByRole("button", { name: /^Compute/ }).click({ timeout: 15_000 });
-  await expect(main.getByText("Computed. Review the problems and changes before approval.")).toBeVisible({ timeout: 30_000 });
+  await expect(pay.getByRole("status", { name: "Run computed" }).filter({ hasText: "Computed. Review the problems and changes before approval." })).toBeVisible({ timeout: 30_000 });
   await chk.reload();
   await cm.getByRole("button", { name: /Approve and lock/ }).click({ timeout: 15_000 });
   await chk.getByRole("dialog").getByRole("button", { name: "Approve and lock" }).click();
-  await expect(cm.getByText("Approved. The month is locked.")).toBeVisible();
+  await expect(chk.getByRole("status", { name: "Run approved" }).filter({ hasText: "Approved. The month is locked." })).toBeVisible();
 
   // The payroll person marks it paid.
   await pay.reload();
   await main.getByRole("button", { name: "Mark paid" }).click({ timeout: 15_000 });
   await pay.getByRole("dialog").getByRole("button", { name: "Mark paid" }).click();
-  await expect(main.getByText("Marked paid. Employees can now see their payslips.")).toBeVisible();
+  await expect(pay.getByRole("status", { name: "Run marked paid" }).filter({ hasText: "Marked paid. Employees can now see their payslips." })).toBeVisible();
 
   // The salary register (PAY-010): a CSV whose total row equals the run's.
   const [file] = await Promise.all([pay.waitForEvent("download"), main.getByRole("button", { name: "Register (CSV download)" }).click()]);
   expect(file.suggestedFilename()).toMatch(/^payroll-register-\d{4}-\d{2}\.csv$/);
   // The API made it, a private export file of Pooja's (D-08, Z-09b3b).
-  await expect(main.getByText(/^Register saved as payroll-register-\d{4}-\d{2}\.csv: 3 rows\. Only you can download it; it is deleted after 24 hours\.$/)).toBeVisible();
+  await expect(pay.getByRole("status").getByText(/^Register saved as payroll-register-\d{4}-\d{2}\.csv: 3 rows\. Only you can download it; it is deleted after 24 hours\.$/)).toBeVisible();
   const csv = await readFile((await file.path()) ?? "", "utf8");
   const rows = csv.replace(/^\uFEFF/, "").trimEnd().split("\r\n");
   expect(rows[0]).toMatch(/^Employee code,Employee,Branch,Paid days,Loss-of-pay days,Basic,Special allowance,Gross earnings,/);
@@ -181,7 +183,7 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   expect(bank).toHaveLength(2);
   expect(bank[1]).toMatch(/^SAL-\d{6}-[0-9A-F]{8},\d{4}-\d{2}-\d{2},[A-Z]{3}-000901,Kavin K,50100012344321,HDFC0001234,\d+\.\d{2},Salary /);
   const batch = bank[1]?.split(",")[0] ?? "";
-  await expect(main.getByText(new RegExp(`Bank advice saved as .*batch ${batch}\\.`))).toBeVisible();
+  await expect(pay.getByRole("status").getByText(new RegExp(`Bank advice saved as .*batch ${batch}\\.`))).toBeVisible(); // a toast (D-68)
   const [again] = await Promise.all([pay.waitForEvent("download"), bankButton.click()]);
   const second = (await readFile((await again.path()) ?? "", "utf8")).replace(/^\uFEFF/, "").trimEnd().split("\r\n");
   expect(second).toEqual(bank);
@@ -195,7 +197,7 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   const rel = chk.getByRole("dialog", { name: "Release Nila K's salary" });
   await rel.getByLabel("Reason").fill("Documents received");
   await rel.getByRole("button", { name: "Release salary" }).click();
-  await expect(cm.getByText("Nila K's salary is released. It is paid in the next bank advice batch.")).toBeVisible();
+  await expect(chk.getByRole("status", { name: "Salary released" }).filter({ hasText: "Nila K's salary is released. It is paid in the next bank advice batch." })).toBeVisible();
   await pay.reload();
   const [b2] = await Promise.all([pay.waitForEvent("download"), bankButton.click({ timeout: 15_000 })]);
   expect(b2.suggestedFilename()).toMatch(/^payroll-bank-advice-\d{4}-\d{2}-batch-2\.csv$/);
@@ -213,7 +215,7 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await expect(main.getByRole("rowheader", { name: "Engineering" })).toBeVisible({ timeout: 15_000 });
   const [dfile] = await Promise.all([pay.waitForEvent("download"), main.getByRole("button", { name: "Export CSV" }).click()]);
   expect(dfile.suggestedFilename()).toMatch(/^payroll-department-cost-\d{4}-\d{2}\.csv$/);
-  const dept = (await readFile((await dfile.path()) ?? "", "utf8")).replace(/^﻿/, "").trimEnd().split("\r\n");
+  const dept = (await readFile((await dfile.path()) ?? "", "utf8")).replace(/^\uFEFF/, "").trimEnd().split("\r\n");
   expect(dept[0]).toBe("Department,Headcount,Gross pay,Employer PF,Other employer contributions,Monthly cost");
   expect(dept[1]).toMatch(/^Engineering,2,150000\.00,/);
   expect(dept.at(-1)).toMatch(/^Total,2,150000\.00,/);
@@ -237,7 +239,7 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await kavin.goto("/me/payroll");
   const km = kavin.getByRole("main");
   await km.getByRole("link", { name: "View payslip" }).click({ timeout: 15_000 });
-  await expect(km.getByRole("heading", { name: /^Payslip for / })).toBeVisible({ timeout: 15_000 });
+  await expect(km.getByRole("heading", { name: /^Payslip · / })).toBeVisible({ timeout: 15_000 });
   await expect(km.getByRole("rowheader", { name: "Basic" })).toBeVisible();
   await expect(km).toContainText("Gross earnings₹1,00,000");
   await expect(km).toContainText("Employee provident fund₹3,000");
@@ -249,7 +251,8 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   expect(pdf.suggestedFilename()).toMatch(/^Payslip_\d{4}-\d{2}\.pdf$/);
   const pdfBody = await readFile((await pdf.path()) ?? "", "latin1");
   expect(pdfBody.startsWith("%PDF-1.4")).toBe(true);
-  expect(pdfBody).toContain("(Rs 1,00,000.00) Tj");
+  // Drawn in embedded Inter (UX-D-011): the amount with the rupee sign, read through the font's map.
+  expect(pdfText(pdfBody).split("\n")).toContain("₹1,00,000.00");
 
   // An off-cycle run (IMP-092), opened from the run's header: a one-time ₹20,000 for Kavin,
   // with no loss of pay and no comparison; approved by the checker, paid, then a payslip of
@@ -272,21 +275,22 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await v.getByRole("button", { name: "Save" }).click();
   await expect(v).toBeHidden();
   await main.getByRole("button", { name: "Compute" }).click();
-  await expect(main.getByText("Computed. Review the problems and changes before approval.")).toBeVisible({ timeout: 30_000 });
+  await expect(pay.getByRole("status", { name: "Run computed" }).filter({ hasText: "Computed. Review the problems and changes before approval." })).toBeVisible({ timeout: 30_000 });
   await expect(main.getByRole("region", { name: "Run totals" })).toContainText("₹20,000");
   await chk.goto(ocUrl);
   await cm.getByRole("button", { name: /Approve and lock/ }).click({ timeout: 15_000 });
   await chk.getByRole("dialog").getByRole("button", { name: "Approve and lock" }).click();
-  await expect(cm.getByText("Approved. The run is locked.")).toBeVisible();
+  await expect(chk.getByRole("status", { name: "Run approved" }).filter({ hasText: "Approved. The run is locked." })).toBeVisible();
   await pay.reload();
   await main.getByRole("button", { name: "Mark paid" }).click({ timeout: 15_000 });
   await pay.getByRole("dialog").getByRole("button", { name: "Mark paid" }).click();
-  await expect(main.getByText("Marked paid. Employees can now see their payslips.")).toBeVisible();
+  await expect(pay.getByRole("status", { name: "Run marked paid" }).filter({ hasText: "Marked paid. Employees can now see their payslips." })).toBeVisible();
   await pay.goto("/payroll");
   await expect(main.getByRole("link", { name: /^Festival bonus · / })).toBeVisible({ timeout: 15_000 });
-  await kavin.goto("/me/payroll");
-  await km.getByRole("region", { name: "All payslips" }).getByRole("link", { name: /^Festival bonus · / }).click({ timeout: 15_000 });
-  await expect(km.getByRole("heading", { name: /^Payslip: Festival bonus · / })).toBeVisible({ timeout: 15_000 });
+  // UX-D-001: the Payslips tab's library lists every paid month, the off-cycle run's included.
+  await kavin.goto("/me/payroll?tab=slips");
+  await km.getByRole("navigation", { name: "Payslips" }).getByRole("link", { name: /^Festival bonus · / }).click({ timeout: 15_000 });
+  await expect(km.getByRole("heading", { name: /^Payslip · Festival bonus · / })).toBeVisible({ timeout: 15_000 });
   await expect(km).toContainText("Gross earnings₹20,000");
 
   // Tax declarations (TAX-001, TAX-003, IMP-106): Kavin picks the old regime, declares PPF and
@@ -296,9 +300,10 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await km.getByRole("radio", { name: /Old regime/ }).click();
   await km.getByLabel("Public Provident Fund (PPF) amount").fill("50000");
   await km.getByRole("button", { name: "Save declaration" }).click();
-  await expect(km.getByRole("status")).toContainText("Declaration saved");
+  // Outcomes are toasts (D-68), outside the page's main region.
+  await expect(kavin.getByRole("status").filter({ hasText: "Declaration saved" })).toBeVisible();
   await km.getByRole("button", { name: "Submit to payroll" }).click();
-  await expect(km.getByRole("status")).toContainText("Submitted to payroll");
+  await expect(kavin.getByRole("status").filter({ hasText: "Submitted to payroll" })).toBeVisible();
   await expect(km.getByText(/^Submitted \d+ \w+ \d{4}\./)).toBeVisible();
 
   await pay.goto("/payroll/declarations");
@@ -312,7 +317,7 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await sheet.getByLabel("Public Provident Fund (PPF) amount").fill("60000");
   await sheet.getByLabel("Reason (shown in the audit log)").fill("Proof shows a larger PPF deposit");
   await sheet.getByRole("button", { name: "Save change" }).click();
-  await expect(sheet.getByRole("status")).toContainText("Kavin K's declaration changed and submitted.");
+  await expect(pay.getByRole("status", { name: "Declaration submitted" })).toContainText("Kavin K's declaration changed and submitted.");
   await expect(sheet.getByText("Public Provident Fund (PPF)").locator("..")).toContainText("₹60,000");
   await pay.keyboard.press("Escape");
   await expect(kavinRow).toContainText("₹60,000");
@@ -333,7 +338,7 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await ask.getByLabel(/^Purpose/).fill("Medical expense");
   await expect(ask.getByText(/About ₹5,000 a month for 2 months/)).toBeVisible({ timeout: 15_000 });
   await ask.getByRole("button", { name: "Submit request" }).click();
-  await expect(km.getByRole("status")).toContainText("Request submitted", { timeout: 15_000 });
+  await expect(kavin.getByRole("status").filter({ hasText: "Request submitted" })).toBeVisible({ timeout: 15_000 });
   await expect(km.getByRole("table", { name: "Loan history" })).toContainText("Pending");
   await expect(km.getByRole("region", { name: "What you can borrow" })).not.toContainText("Personal loan");
   // Gratuity (IMP-110): Kavin's own, from the API, with an estimate for an exit date.
@@ -344,7 +349,7 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await expect(est.getByText(/15 ÷ 26 × ₹[\d,]+ wages × \d+ years/)).toBeVisible();
   await pay.goto("/payroll/loans");
   await main.getByRole("button", { name: /^Approve loan for Kavin/ }).click({ timeout: 15_000 });
-  await expect(main.getByRole("status")).toContainText("Loan approved", { timeout: 15_000 });
+  await expect(pay.getByRole("status").filter({ hasText: "Loan approved" })).toBeVisible({ timeout: 15_000 });
   await expect(main.getByRole("table", { name: "Active loans" })).toContainText("Kavin");
 
   // Reimbursements (IMP-111..113): payroll adds the suggested claim types; Kavin claims client
@@ -355,7 +360,7 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await pay.goto("/payroll/reimbursements");
   await main.getByRole("tab", { name: "Policy" }).click({ timeout: 15_000 });
   await main.getByRole("button", { name: /^Add suggested types/ }).click({ timeout: 15_000 });
-  await expect(main.getByRole("status")).toContainText("Suggested types added", { timeout: 15_000 });
+  await expect(pay.getByRole("status").filter({ hasText: "Suggested types added" })).toBeVisible({ timeout: 15_000 });
   await expect(main.getByRole("table", { name: "Business expenses" })).toContainText("Client entertainment");
   await kavin.goto("/reimbursements");
   await km.getByRole("button", { name: "New claim" }).click({ timeout: 15_000 });
@@ -374,16 +379,16 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
     .setInputFiles({ name: `cab-receipts-${Date.now()}.pdf`, mimeType: "application/pdf", buffer: Buffer.from(`%PDF-1.4\n% Fictional sample data: cab receipts\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n`) });
   await expect(claimForm.getByText("Ready to submit")).toBeVisible({ timeout: 15_000 });
   await claimForm.getByRole("button", { name: "Submit claim" }).click();
-  await expect(km.getByRole("status")).toContainText("Claim submitted · ₹1,250", { timeout: 15_000 });
+  await expect(kavin.getByRole("status").filter({ hasText: "Claim submitted · ₹1,250" })).toBeVisible({ timeout: 15_000 });
   await expect(km.getByRole("table", { name: "Your claims" })).toContainText("Submitted");
   const approverPage = await as(browser, `orgadmin@${domain}`);
   const am = approverPage.getByRole("main");
   await approverPage.goto("/reimbursements");
   await am.getByRole("table", { name: "Team claims" }).getByRole("row", { name: /Kavin K/ }).getByRole("button", { name: /^Approve / }).click({ timeout: 15_000 });
-  await expect(am.getByRole("status")).toContainText("approved", { timeout: 15_000 });
+  await expect(approverPage.getByRole("status").filter({ hasText: "approved" })).toBeVisible({ timeout: 15_000 });
   await pay.goto("/payroll/reimbursements");
   await main.getByRole("table", { name: "Claims to verify" }).getByRole("row", { name: /Kavin K/ }).getByRole("button", { name: /^Verify / }).click({ timeout: 15_000 });
-  await expect(main.getByRole("status")).toContainText("verified", { timeout: 15_000 });
+  await expect(pay.getByRole("status").filter({ hasText: "verified" })).toBeVisible({ timeout: 15_000 });
   await kavin.goto("/reimbursements");
   await expect(km.getByRole("table", { name: "Your claims" })).toContainText("Verified", { timeout: 15_000 });
 });

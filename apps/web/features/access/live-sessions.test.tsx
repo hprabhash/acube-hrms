@@ -66,7 +66,8 @@ describe("LiveSessionsPanel", () => {
     const dialog = await screen.findByRole("dialog", { name: "Sign Chitra C out everywhere?" });
     expect(within(dialog).getByText(/Every session of theirs ends now/)).toBeTruthy();
     await userEvent.click(within(dialog).getByRole("button", { name: "Sign out everywhere" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Chitra C is signed out of every session.");
+    // The outcome is a toast (D-68): its title names it, the sentence says what happened.
+    expect((await screen.findByRole("status", { name: "Signed out everywhere" })).textContent).toContain("Chitra C is signed out of every session.");
     expect(calls.filter((c) => c.method === "DELETE").map((c) => c.url)).toEqual(["/users/u-chitra/sessions"]);
     await waitFor(() => expect(screen.queryByRole("button", { name: "Sign out Chitra C everywhere" })).toBeNull());
     expect(calls.filter((c) => c.url === "/live-sessions").length).toBe(2);

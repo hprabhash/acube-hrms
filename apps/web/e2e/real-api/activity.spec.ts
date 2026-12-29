@@ -33,19 +33,19 @@ test("an administrator finds a change in the audit log and reads their notificat
 
   // The audit log shows it, newest first, with who did it.
   await page.goto("/audit");
-  await main.getByLabel("Action").fill("client.created", { timeout: 15_000 });
+  await main.getByLabel("Action", { exact: true }).fill("client.created", { timeout: 15_000 });
   await main.getByRole("button", { name: "Apply" }).click();
   const events = main.getByRole("table", { name: "Audit events" });
   const first = events.getByRole("row").nth(1);
   await expect(first).toContainText("client.created", { timeout: 15_000 });
   await expect(first).toContainText("Pranav Projects");
-  await first.getByRole("button", { name: "Details of client.created" }).click();
+  await first.getByRole("button", { name: "View client.created" }).click();
   const detail = page.getByRole("dialog", { name: "client.created" });
   await expect(detail).toContainText("client ·");
   await page.keyboard.press("Escape");
 
   // A filter with nothing to find, then cleared.
-  await main.getByLabel("Action").fill("payroll.locked");
+  await main.getByLabel("Action", { exact: true }).fill("payroll.locked");
   await main.getByRole("button", { name: "Apply" }).click();
   await expect(main.getByText("No events match these filters")).toBeVisible();
   await main.getByRole("button", { name: "Clear filters" }).click();
@@ -56,7 +56,7 @@ test("an administrator finds a change in the audit log and reads their notificat
   await main.getByLabel("Action", { exact: true }).fill("client.created");
   await main.getByRole("button", { name: "Apply" }).click();
   await expect(first).toContainText("client.created", { timeout: 15_000 });
-  await main.getByRole("button", { name: "Export CSV" }).click();
+  await main.getByRole("button", { name: "Export log" }).click();
   await expect(main.getByText("Audit export ready")).toBeVisible({ timeout: 30_000 });
   const [csv] = await Promise.all([page.waitForEvent("download"), main.getByRole("button", { name: "Download CSV" }).click()]);
   expect(csv.suggestedFilename()).toMatch(/^audit-log-\d{4}-\d{2}-\d{2}\.csv$/);

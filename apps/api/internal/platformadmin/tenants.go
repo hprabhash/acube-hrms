@@ -21,7 +21,7 @@ const RecentEvents = 6
 
 func tenantBody(t db.TenantRecord) api.Tenant {
 	return api.Tenant{Id: uuid(t.ID), Name: t.Name, LegalName: t.LegalName, Slug: t.Slug, EmployeeIdPrefix: t.Prefix,
-		Status: api.TenantStatus(t.Status), Timezone: t.Timezone, SuspendedAt: utcPtr(t.SuspendedAt), CreatedAt: t.CreatedAt.UTC()}
+		Status: api.TenantStatus(t.Status), Timezone: t.Timezone, SuspendedAt: utcPtr(t.SuspendedAt), CreatedAt: t.CreatedAt.UTC(), Demo: t.Demo}
 }
 
 func utcPtr(t *time.Time) *time.Time {
@@ -171,7 +171,7 @@ func (h *Handlers) CreateTenant(ctx context.Context, req api.CreateTenantRequest
 		}
 		b := req.Body
 		id, err := h.DB.CreateTenant(ctx, c.tok, db.PlatformNewTenant{Name: b.Name, LegalName: b.LegalName, Slug: b.Slug, Prefix: b.EmployeeIdPrefix,
-			Timezone: b.Timezone, AdminEmail: string(b.FirstAdmin.Email), AdminName: b.FirstAdmin.DisplayName})
+			Timezone: b.Timezone, AdminEmail: string(b.FirstAdmin.Email), AdminName: b.FirstAdmin.DisplayName, Demo: b.Demo != nil && *b.Demo})
 		if err != nil {
 			return createProblem(err)
 		}

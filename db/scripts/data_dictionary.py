@@ -13,33 +13,34 @@ import sys
 GROUPS = [
     ("Platform", "tenants platform_users platform_sessions platform_recovery_codes platform_audit_events "
      "organization_settings organization_legal_details legal_texts ip_allowlists ip_allowlist_requests employee_id_sequences company_suspension_requests policy_setting_versions policy_setting_locks policy_setting_schedules"),
-    ("Organization", "branches departments designations holiday_calendars holidays optional_holidays master_values master_value_labels grades"),
+    ("Organization", "branches job_openings departments designations holiday_calendars holidays optional_holidays master_values master_value_labels grades"),
     ("Identity and access", "users password_credentials external_identities sessions mfa_totp_factors mfa_recovery_codes "
      "trusted_devices two_step_challenges authentication_events invitations password_reset_tokens email_verification_tokens "
      "oidc_sign_in_flows roles role_permissions user_roles user_role_branches role_change_requests role_grant_requests "
-     "second_admin_requests account_action_requests recovery_restrictions clearance_attempts user_status_changes idempotency_keys"),
-    ("People", "employees employee_positions employee_bank_accounts employee_tax_ids employee_aadhaar aadhaar_settings employee_record_settings employee_pt_exemptions employee_statutory_numbers files file_object_purges employee_documents employee_change_requests employee_family_members employee_nominations employee_skills employee_certifications employee_passports employee_visas employee_nomination_filings employee_qualifications employee_previous_employment"),
-    ("Attendance and timesheets", "attendance_punches attendance_corrections attendance_flags attendance_flag_reviews shifts attendance_settings branch_geofences attendance_devices attendance_device_users employee_shift_assignments night_consents overtime_eligibility overtime_approvals employee_rosters timesheet_weeks timesheet_entries timesheet_queries timesheet_settings timesheet_reminders"),
+     "second_admin_requests account_action_requests recovery_restrictions clearance_attempts user_status_changes idempotency_keys "
+     "user_presence"),
+    ("People", "employees employee_positions employee_bank_accounts employee_tax_ids employee_aadhaar aadhaar_settings employee_record_settings employee_pt_exemptions employee_statutory_numbers files file_object_purges employee_documents employee_document_requests employee_change_requests employee_family_members employee_verifications employee_nominations employee_skills employee_certifications employee_passports employee_visas employee_nomination_filings employee_qualifications employee_previous_employment"),
+    ("Attendance and timesheets", "attendance_punches attendance_corrections on_duty_requests attendance_flags attendance_flag_reviews attendance_unlocks shifts attendance_settings branch_geofences attendance_devices attendance_device_users employee_shift_assignments night_consents overtime_eligibility overtime_approvals employee_rosters timesheet_weeks timesheet_entries timesheet_queries timesheet_settings timesheet_reminders"),
     ("Leave", "leave_types leave_settings leave_requests leave_request_files comp_off_requests leave_adjustments leave_policy_settings leave_refusals leave_year_closings "
      "leave_year_closing_lines work_from_home_requests leave_encashment_requests"),
     ("Assets", "assets asset_requests asset_custody asset_settings accessory_categories accessory_items accessory_assignments software_licences licence_seats asset_maintenance accessory_part_returns"),
     ("Payroll", "payroll_settings salary_components salary_structures salary_structure_lines grade_ctc_bands employee_salaries "
-     "employee_salary_lines payroll_runs payroll_run_lines payroll_run_line_items payroll_run_line_salaries payroll_run_lop "
+     "employee_salary_lines payroll_runs payroll_report_schedules payroll_run_lines payroll_run_line_items payroll_run_line_salaries payroll_run_lop "
      "payroll_run_variable payroll_run_arrears payroll_run_leave_adjustments payroll_run_leave_encashments payroll_run_holds payroll_hold_releases payroll_run_unlocks payroll_bank_advices payroll_ytd_openings "
-     "payroll_bank_advice_payments statutory_output_settings statutory_filing_records statutory_rule_versions statutory_rule_confirmations "
+     "payroll_bank_advice_payments statutory_output_settings statutory_filing_records statutory_rule_versions statutory_rule_confirmations payslip_settings "
      "statutory_format_confirmations"),
-    ("Tax declarations", "tax_declaration_windows tax_declarations tax_declaration_submissions tax_declaration_changes tax_proofs tax_proof_files tax_proof_events tax_proof_reminders"),
-    ("Loans and advances", "loan_settings employee_loans loan_perquisite_terms payroll_run_loan_recoveries"),
+    ("Tax declarations", "tax_declaration_windows tax_declarations tax_declaration_submissions tax_declaration_changes tax_proofs tax_proof_files tax_proof_events tax_proof_reminders tax_certificates"),
+    ("Loans and advances", "loan_settings employee_loans loan_perquisite_terms payroll_run_loan_recoveries employee_vpf_elections"),
     ("Reimbursements", "claim_settings claim_types reimbursement_claims reimbursement_claim_files payroll_run_claim_payments"),
     ("Approvals and projects", "approval_requests approval_steps approval_settings approval_delegations approval_step_events clients projects project_assignments staffing_requests project_assignment_rates project_settings"),
-    ("Announcements and policies", "announcements announcement_reads announcement_notices policy_settings policy_documents policy_document_versions policy_acknowledgements policy_reminders policy_reminder_runs"),
+    ("Announcements and policies", "announcements announcement_reads announcement_recipients announcement_notices policy_settings policy_documents policy_document_versions policy_acknowledgements policy_reminders policy_reminder_runs policy_version_chapters policy_version_drafts policy_draft_chapters policy_chapter_reads"),
     ("Onboarding", "onboardings onboarding_offers onboarding_checklist_templates onboarding_items onboarding_settings"),
     ("Help desk", "helpdesk_tickets helpdesk_messages helpdesk_ticket_events helpdesk_ticket_sequences helpdesk_settings helpdesk_ticket_ratings helpdesk_ticket_files"),
-    ("Exits", "exit_cases exit_clearance_items exit_interviews exit_settings settlements settlement_lines settlement_due_notices former_employee_access"),
-    ("Reports", "saved_reports saved_report_shares report_schedules report_schedule_recipients report_deliveries"),
+    ("Exits", "exit_cases exit_clearance_items exit_interviews exit_settings settlements settlement_lines settlement_due_notices former_employee_access exit_asset_recoveries"),
+    ("Reports", "saved_reports saved_report_shares report_schedules report_schedule_recipients report_deliveries report_favourites"),
     ("Appraisals", "appraisal_settings appraisal_cycles appraisals appraisal_ratings appraisal_reminder_runs appraisal_nudges appraisal_self_review_drafts"),
     ("Data retention and erasure", "retention_settings retention_terms retention_erasure_documents retention_terms_confirmations retention_runs erasure_requests"),
-    ("Notifications and audit", "notifications notification_deliveries notification_preferences notification_settings notification_templates email_sender_settings email_test_sends audit_events export_jobs"),
+    ("Notifications and audit", "notifications notification_deliveries notification_preferences reminders_sent notification_settings notification_templates email_sender_settings email_test_sends audit_events export_jobs"),
 ]
 
 # Data classes of NON_FUNCTIONAL_REQUIREMENTS.md. Sensitive: credentials, secrets,
@@ -52,18 +53,18 @@ _SENSITIVE = (
     "payroll_ytd_openings payroll_run_holds payroll_hold_releases payroll_bank_advices payroll_bank_advice_payments tax_declarations tax_declaration_submissions tax_proofs tax_proof_events employee_loans loan_perquisite_terms payroll_run_loan_recoveries reimbursement_claims payroll_run_claim_payments onboarding_offers exit_interviews settlements settlement_lines idempotency_keys"
 )
 _PERSONAL = (
-    "employees employee_positions users sessions external_identities invitations audit_events export_jobs notifications "
+    "employees employee_positions users sessions user_presence external_identities invitations audit_events export_jobs notifications "
     "notification_deliveries email_test_sends notification_preferences platform_sessions platform_audit_events trusted_devices password_reset_tokens "
     "email_verification_tokens two_step_challenges authentication_events oidc_sign_in_flows account_action_requests "
     "recovery_restrictions clearance_attempts user_status_changes second_admin_requests role_change_requests role_grant_requests "
-    "attendance_punches attendance_corrections attendance_flags attendance_device_users employee_shift_assignments night_consents overtime_eligibility overtime_approvals employee_rosters timesheet_weeks timesheet_entries timesheet_queries timesheet_reminders leave_requests leave_adjustments comp_off_requests "
+    "attendance_punches attendance_corrections on_duty_requests attendance_flags attendance_device_users employee_shift_assignments night_consents overtime_eligibility overtime_approvals employee_rosters timesheet_weeks timesheet_entries timesheet_queries timesheet_reminders leave_requests leave_adjustments comp_off_requests "
     "leave_refusals leave_year_closing_lines work_from_home_requests leave_encashment_requests staffing_requests asset_requests asset_custody accessory_assignments accessory_part_returns licence_seats approval_requests approval_steps approval_delegations approval_step_events project_assignments user_roles user_role_branches payroll_run_unlocks tax_declaration_changes "
-    "announcement_reads onboardings onboarding_items helpdesk_tickets helpdesk_messages helpdesk_ticket_events helpdesk_ticket_ratings helpdesk_ticket_files exit_cases exit_clearance_items former_employee_access "
-    "organization_legal_details policy_acknowledgements policy_reminders policy_reminder_runs appraisal_reminder_runs appraisal_nudges tax_proof_reminders employee_family_members employee_nominations employee_skills employee_certifications employee_visas employee_nomination_filings employee_qualifications employee_previous_employment"
+    "announcement_reads announcement_recipients employee_document_requests onboardings onboarding_items helpdesk_tickets helpdesk_messages helpdesk_ticket_events helpdesk_ticket_ratings helpdesk_ticket_files exit_cases exit_clearance_items former_employee_access "
+    "organization_legal_details policy_acknowledgements policy_chapter_reads policy_reminders policy_reminder_runs reminders_sent appraisal_reminder_runs appraisal_nudges tax_proof_reminders employee_family_members employee_verifications employee_nominations employee_skills employee_certifications employee_visas employee_nomination_filings employee_qualifications employee_previous_employment"
 )
 _INTERNAL = (
-    "tenants organization_settings legal_texts ip_allowlists ip_allowlist_requests employee_id_sequences company_suspension_requests branches branch_geofences attendance_devices departments designations "
-    "holiday_calendars holidays optional_holidays roles role_permissions leave_types leave_settings leave_policy_settings approval_settings timesheet_settings loan_settings claim_settings aadhaar_settings employee_record_settings file_object_purges assets asset_settings software_licences asset_maintenance accessory_categories accessory_items payroll_settings statutory_output_settings "
+    "policy_version_chapters policy_version_drafts policy_draft_chapters tenants organization_settings legal_texts ip_allowlists ip_allowlist_requests employee_id_sequences company_suspension_requests branches branch_geofences attendance_devices departments designations "
+    "holiday_calendars job_openings holidays optional_holidays roles role_permissions leave_types leave_settings leave_policy_settings approval_settings timesheet_settings loan_settings claim_settings aadhaar_settings employee_record_settings file_object_purges assets asset_settings software_licences asset_maintenance accessory_categories accessory_items payroll_settings statutory_output_settings "
     "salary_components salary_structures salary_structure_lines payroll_runs projects tax_declaration_windows claim_types "
     "statutory_rule_versions statutory_rule_confirmations statutory_format_confirmations "
     "announcements announcement_notices attendance_flag_reviews settlement_due_notices onboarding_checklist_templates onboarding_settings helpdesk_ticket_sequences helpdesk_settings exit_settings notification_settings notification_templates email_sender_settings project_settings policy_settings policy_documents policy_document_versions master_values master_value_labels grades shifts attendance_settings"
@@ -91,6 +92,7 @@ DATA_CLASS.update({
     "appraisal_cycles": "Internal (who opened or closed a cycle is Personal)",
     # IMP-180: saved reports keep a report's definition, never its figures; who owns and receives them is Personal.
     "saved_reports": "Internal (the owner's user ID and the name they chose are Personal)",
+    "report_favourites": "Internal (a person's own starred reports; the user ID is Personal)",
     "saved_report_shares": "Internal",
     "report_schedules": "Internal (who set it is Personal)",
     "report_schedule_recipients": "Personal",
@@ -104,6 +106,17 @@ DATA_CLASS.update({
     "clients": "Personal (the primary contact's name, role, email and phone; the rest is Internal)",
     "files": "Personal (contents may be Sensitive)",
     "employee_documents": "Personal (contents may be Sensitive)",
+    # UX-D-023 (D-80 (11)): HR unlocking an approved month's attendance, with the reason.
+    "attendance_unlocks": "Internal (who unlocked or locked again, and the reason, are Personal)",
+    # UX-D-032 (D-81 (2)): a person's own payroll report email schedule; no figures.
+    "payroll_report_schedules": "Internal",
+    # UX-D-014 (D-81 (4)): an employee's issued Form 16 / Form 130 part; the PDF holds PAN and tax figures.
+    "tax_certificates": "Sensitive (the certificate holds PAN, salary and tax figures)",
+    # UX-D-021 (D-78 (4)): an employee's voluntary PF percentage and payroll's decision.
+    "employee_vpf_elections": "Sensitive (a salary deduction the person chose)",
+    # UX-E-110 (D-78 (5)): HR's recovery from a leaver's settlement for a device not returned, with a note.
+    "exit_asset_recoveries": "Sensitive (a deduction from the person's final pay, with HR's reason)",
+    "payslip_settings": "Internal (what the payslip PDF shows; no personal data)",
     "tax_proof_files": "Personal (contents may be Sensitive)",
     "reimbursement_claim_files": "Personal (contents may be Sensitive)",
     "leave_request_files": "Personal (contents may be Sensitive: a medical certificate)",

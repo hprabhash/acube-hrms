@@ -3,14 +3,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AppHeader } from "@/components/shell/app-header";
-import {
-  NoAccess,
-  PageHeader,
-  PageMain,
-  buttonClass,
-} from "@/components/app/kit";
+import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";
+import { buttonClass } from "@/components/app/classes";
 import { SavedReportScreen } from "@/features/reports/screens";
 import { pageSession } from "@/lib/page-access";
+import { ArrowLeft } from "lucide-react";
 
 export const metadata: Metadata = { title: "Saved report" };
 
@@ -29,6 +26,7 @@ export default async function SavedReportPage({
           title="Saved report"
           actions={
             <Link href="/reports/saved" className={buttonClass}>
+              <ArrowLeft aria-hidden="true" className="size-4" />
               Saved reports
             </Link>
           }

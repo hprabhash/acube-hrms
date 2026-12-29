@@ -45,8 +45,9 @@ test("HR adds and assigns a shift; a late check-in is marked, recorded only", as
   // She assigns it from Ishaan's record, from today.
   await hr.goto("/hr/employees");
   await main.getByLabel("Search employees").fill("Ishaan");
-  await main.getByRole("button", { name: "Search" }).click();
-  await main.getByRole("table", { name: "Employees" }).getByRole("link", { name: "Ishaan I" }).click();
+  await main.getByLabel("Search employees").press("Enter");
+  // The table, or the cards under 720px (UX-B-014): both are named Employees. Exact, so "View Ishaan I" is not matched.
+  await main.getByLabel("Employees", { exact: true }).getByRole("link", { name: "Ishaan I", exact: true }).click();
   await hr.getByRole("tab", { name: "Attendance" }).click({ timeout: 15_000 });
   const card = main.getByRole("region", { name: "Shift", exact: true });
   await card.getByRole("button", { name: "Change shift" }).click({ timeout: 15_000 });
@@ -62,7 +63,8 @@ test("HR adds and assigns a shift; a late check-in is marked, recorded only", as
   const me = emp.getByRole("main");
   const today = me.getByRole("region", { name: "Today" });
   await today.getByRole("button", { name: "Check in" }).click({ timeout: 15_000 });
-  const status = me.getByRole("status").filter({ hasText: "Checked in at" });
+  // Outcomes are toasts (D-68), outside the page's main region; the newest is first.
+  const status = emp.getByRole("status").filter({ hasText: "Checked in at" }).first();
   await expect(status).toBeVisible();
   const at = /Checked in at (\d\d):(\d\d)/.exec((await status.textContent()) ?? "");
   const minutes = at ? Number(at[1]) * 60 + Number(at[2]) : 0;
@@ -80,12 +82,12 @@ test("HR adds and assigns a shift; a late check-in is marked, recorded only", as
     info.annotations.push({ type: "skipped-check", description: "Checked in before 00:46 company time: not late, by the rule." });
   }
 
-  // Her profile shows the shift under the work location.
-  await emp.goto("/me/profile");
-  await expect(emp.getByRole("list", { name: "Key facts" })).toContainText(`${name} · 00:30–08:30`, { timeout: 15_000 });
+  // Her profile shows the shift with the work location, on the Employment view (UX-B-021).
+  await emp.goto("/me/profile/employment");
+  await expect(emp.getByRole("region", { name: "Work location" })).toContainText(`${name} · 00:30–08:30`, { timeout: 15_000 });
 
   // Leave things as found: check out.
   await emp.goto("/attendance");
   await me.getByRole("region", { name: "Today" }).getByRole("button", { name: "Check out" }).click({ timeout: 15_000 });
-  await expect(me.getByRole("status").filter({ hasText: "Checked out at" })).toBeVisible();
+  await expect(emp.getByRole("status").filter({ hasText: "Checked out at" }).first()).toBeVisible();
 });

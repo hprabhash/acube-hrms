@@ -12,7 +12,7 @@ const isNarrow = (page: Page) => (page.viewportSize()?.width ?? 1440) < 900;
 
 async function openMenu(page: Page) {
   if (isNarrow(page)) {
-    await page.getByRole("button", { name: "Toggle navigation" }).click();
+    await page.getByRole("button", { name: "Open navigation" }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
   }
   return page.getByRole("navigation", { name: "Main" });
@@ -116,7 +116,8 @@ test("the desktop sidebar collapses to icons and remembers it", async ({
     (await page.locator('[data-slot="sidebar-inner"]').boundingBox())?.width ??
     0;
   expect(Math.round(await width())).toBe(256);
-  await page.getByRole("button", { name: "Toggle navigation" }).click();
+  // UX-A-003: the toggle is named for what it does.
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
   await expect.poll(async () => Math.round(await width())).toBe(64);
   await page.reload();
   await expect.poll(async () => Math.round(await width())).toBe(64);
@@ -164,7 +165,10 @@ test("the selected item shows its 3px primary bar", async ({ page }) => {
       };
     });
   expect(bar.width).toBe("3px");
-  expect(Number.parseFloat(bar.left)).toBeGreaterThanOrEqual(0); // inside the row, so the button's overflow does not clip it
+  // UX-A-008 (Main.dc.html L810): the bar hugs the sidebar's edge, 12px left of the row, so the
+  // row no longer clips its overflow.
+  expect(bar.left).toBe("-12px");
+  expect(bar.overflow).toBe("visible");
 });
 
 test("the top bar: breadcrumbs, search, the quick action, theme and account", async ({ page }, info) => {
@@ -189,4 +193,27 @@ test("the top bar: breadcrumbs, search, the quick action, theme and account", as
   await page.getByRole("banner").getByRole("link", { name: "Apply leave" }).click();
   await expect(page.getByRole("dialog", { name: "Apply leave" })).toBeVisible();
   await expect(page).toHaveURL(/\/leave$/);
+});
+
+// IMP-430: a button lifts by 1px under the pointer. With the pointer on its bottom edge the lift used
+// to take it out from under the pointer, so it dropped and lifted without end.
+test("a button stays still with the pointer on its bottom edge", async ({ page }, info) => {
+  test.skip(!info.project.name.startsWith("desktop"), "hover needs a pointer");
+  await signInAs(page, "e2e-employee");
+  await page.goto("/leave");
+  const button = page.getByRole("main").getByRole("button", { name: "Apply leave" }).first();
+  await expect(button).toBeVisible({ timeout: 15_000 });
+  await page.waitForLoadState("networkidle");
+  const box = (await button.boundingBox())!;
+  await page.mouse.move(box.x + 20, box.y + box.height - 0.5);
+  await page.waitForTimeout(400);
+  const tops = await button.evaluate(async (el) => {
+    const seen = new Set<number>();
+    for (let i = 0; i < 40; i++) {
+      await new Promise(requestAnimationFrame);
+      seen.add(el.getBoundingClientRect().top);
+    }
+    return [...seen];
+  });
+  expect(tops).toEqual([box.y - 1]);
 });

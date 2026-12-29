@@ -15,14 +15,17 @@ export default async function ApprovalsPage() {
     <>
       <AppHeader title="Approvals" />
       <PageMain>
-        <PageHeader title="Approvals" description="Requests waiting for your decision. Rejecting needs a reason, which the person sees." />
+        {/* The header card with the request-type tabs is drawn by the inbox (UX-C-018). */}
         {can("approvals.decide") || can("leave.manage") ? (
           <>
             <ApprovalsScreen csrfToken={session.csrfToken} timeZone={session.organization.timezone} />
             <MyDelegationsScreen csrfToken={session.csrfToken} meId={session.user.id} today={businessDate(session.organization.timezone)} />
           </>
         ) : (
-          <NoAccess what="approvals" />
+          <>
+            <PageHeader title="Approvals" description="Requests waiting for your decision. Rejecting needs a reason, which the person sees." />
+            <NoAccess what="approvals" />
+          </>
         )}
       </PageMain>
     </>

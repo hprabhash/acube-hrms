@@ -169,7 +169,7 @@ describe("MasterDataPanel", () => {
     const { api } = server();
     render(<MasterDataPanel api={api} canManage />);
     await user.click(await screen.findByRole("button", { name: /Banks/ }));
-    expect(await screen.findByText(/Provisional default \(design Organisation\.dc\.html, sample values\)/)).toBeTruthy();
+    expect(await screen.findByText(/Provisional default \(sample values\)/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Add 1 suggested value" }));
     expect(await screen.findByRole("cell", { name: "HDFC Bank" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /suggested value/ })).toBeNull();

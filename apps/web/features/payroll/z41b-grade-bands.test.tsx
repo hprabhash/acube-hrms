@@ -59,7 +59,7 @@ describe("CTC bands by grade (Z-41b)", () => {
     await userEvent.type(within(dialog).getByLabelText("Highest annual CTC (₹)"), "450000");
     await userEvent.click(within(dialog).getByRole("button", { name: "Save band" }));
     expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ ctcMin: "300000.00", ctcMax: "450000.00" });
-    expect((await screen.findByRole("status")).textContent).toContain("Band saved for G1 Associate");
+    expect((await screen.findByRole("status", { name: "Band saved" })).textContent).toContain("Band saved for G1 Associate");
   });
 
   it("clears a band", async () => {
@@ -68,7 +68,7 @@ describe("CTC bands by grade (Z-41b)", () => {
     const table = await screen.findByRole("table", { name: "CTC bands by grade" });
     await userEvent.click(within(table).getByRole("button", { name: "Clear the band of G2 Senior" }));
     expect(calls.some((c) => c.method === "DELETE" && c.url === "/payroll/grade-bands/g2")).toBe(true);
-    expect((await screen.findByRole("status")).textContent).toContain("Band cleared for G2 Senior");
+    expect((await screen.findByRole("status", { name: "Band cleared" })).textContent).toContain("Band cleared for G2 Senior");
   });
 
   it("changes nothing while an org admin has locked payroll", async () => {
@@ -92,7 +92,7 @@ describe("CTC bands by grade (Z-41b)", () => {
       return [404];
     });
     render(<SalaryStructures api={api} canManage />);
-    await userEvent.click(await screen.findByRole("tab", { name: "Employees' salaries" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Employees" }));
     await userEvent.click(await screen.findByRole("button", { name: "Revise the salary of Asha A" }));
     const dialog = screen.getByRole("dialog", { name: "Salary revision for Asha A" });
     expect(await within(dialog).findByText("Grade G2 Senior: ₹6,00,000 to ₹9,00,000 a year.")).toBeTruthy();

@@ -18,6 +18,7 @@ import {
   ROWS,
 } from "./exits-test-data";
 import { HrExits } from "./hr-exits";
+import { STATUSES, TYPES } from "./exits-logic";
 import { settlementOf } from "@/features/payroll/settlement-test-data";
 
 const TZ = "Asia/Kolkata";
@@ -203,11 +204,38 @@ describe("HrExits", () => {
     await userEvent.clear(
       screen.getByRole("searchbox", { name: "Search people" }),
     );
+    // The filter is the design's menu (`.popin` L1182-1201): fields with icons and value counts,
+    // then the field's values with their counts (UX-E-312).
     await userEvent.click(screen.getByRole("button", { name: "Filter" }));
-    await userEvent.selectOptions(
-      screen.getByLabelText("Type"),
-      "end_of_contract",
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByText("Filter by")).toBeTruthy();
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((m) => m.textContent),
+    ).toEqual([`Type${TYPES.length}`, `Status${STATUSES.length}`]);
+    await userEvent.click(within(menu).getByRole("menuitem", { name: /^Type/ }));
+    const values = await screen.findByRole("menu");
+    expect(within(values).getByRole("menuitem", { name: "Back to fields" })).toBeTruthy();
+    // The values are ticked, several at a time (the design's check marks); the menu stays open.
+    await userEvent.click(
+      within(values).getByRole("menuitemcheckbox", { name: /^End of contract\s*\d+$/ }),
     );
+    await userEvent.click(
+      within(screen.getByRole("menu")).getByRole("menuitemcheckbox", { name: /^Resignation\s*\d+$/ }),
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(screen.getByRole("button", { name: "Filter, 1 active" })).toBeTruthy();
+    expect(within(table()).getAllByRole("row")).toHaveLength(4);
+    expect(screen.getByRole("group", { name: "Filter: Type is Resignation, End of contract" })).toBeTruthy();
+    // Unticking one leaves the other.
+    await userEvent.click(screen.getByRole("button", { name: "Filter, 1 active" }));
+    await userEvent.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: /^Type/ }));
+    await userEvent.click(
+      within(await screen.findByRole("menu")).getByRole("menuitemcheckbox", { name: /^Resignation\s*\d+$/ }),
+    );
+    await userEvent.keyboard("{Escape}");
     expect(within(table()).getAllByRole("row")).toHaveLength(2);
     const chip = screen.getByRole("group", {
       name: "Filter: Type is End of contract",
@@ -291,10 +319,70 @@ describe("HrExits", () => {
         "Still with them: 1 device, 1 loan or advance, 0 claims",
       ),
     ).toBeTruthy();
+    // The steps sit in one bordered container (L1540-1550, UX-E-317).
+    expect(teams.className).toContain("border");
+    // Previous and Next are cards naming the neighbours (`.shnav` L1643-1646, UX-E-316).
+    const nav = within(sheet).getByRole("navigation", { name: "Browse records" });
+    expect(within(nav).getByRole("button", { name: "Next Rohan Das" })).toBeTruthy();
     await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    const rohan = await screen.findByRole("dialog", { name: "Rohan Das" });
     expect(
-      await screen.findByRole("dialog", { name: "Rohan Das" }),
+      within(rohan).getByRole("button", { name: "Previous Kavya Iyer" }),
     ).toBeTruthy();
+  });
+
+  it("shows no action of the exit it moved away from while the next one loads (review finding)", async () => {
+    // The sheet stays mounted on Next, and a load keeps its last answer until the new one arrives:
+    // Kavya's clearance buttons must not stay up over Rohan's id.
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    const base = fake();
+    const { api, calls } = routedApi(async (c) => {
+      if (c.method === "GET" && c.url === "/hr/exits/x2") await held;
+      const r = await base.api.GET(c.url as never, {} as never);
+      return [r.response.status, r.data ?? r.error, { etag: r.response.headers.get("etag") ?? "" }] as Reply;
+    });
+    show(api);
+    const sheet = await open("Kavya Iyer");
+    await within(sheet).findByRole("button", { name: "Mark HR cleared" });
+    await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    await waitFor(() => expect(calls.some((c) => c.url === "/hr/exits/x2")).toBe(true));
+    expect(screen.queryByRole("button", { name: "Mark HR cleared" })).toBeNull();
+    expect(screen.getByRole("status", { name: "Loading the exit" })).toBeTruthy();
+    release();
+    expect(await screen.findByRole("dialog", { name: "Rohan Das" })).toBeTruthy();
+  });
+
+  it("keeps the exit now open when an action on the one just left answers late", async () => {
+    // "Mark HR cleared" is still running when Next is pressed. Its answer is said and the list is
+    // read again, but the sheet neither reads Kavya's exit again nor waits on it.
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    const base = fake();
+    const { api, calls } = routedApi(async (c) => {
+      if (c.url === "/hr/exits/x1/clearance/hr") {
+        await held;
+        return [200, exitOf({ clearance: [...DETAIL.x1!.clearance.slice(0, 3), item("hr", { state: "cleared", updatedBy: "Priya Venkatesh", canChange: true })] })];
+      }
+      const r = await base.api.GET(c.url as never, {} as never);
+      return [r.response.status, r.data ?? r.error, { etag: r.response.headers.get("etag") ?? "" }] as Reply;
+    });
+    show(api);
+    const sheet = await open("Kavya Iyer");
+    await userEvent.click(await within(sheet).findByRole("button", { name: "Mark HR cleared" }));
+    await userEvent.click(within(sheet).getByRole("button", { name: "Next Rohan Das" }));
+    const rohan = await screen.findByRole("dialog", { name: "Rohan Das" });
+    const previous = within(rohan).getByRole("button", { name: "Previous Kavya Iyer" });
+    previous.focus();
+    const listReads = () => calls.filter((c) => c.url === "/hr/exits").length;
+    const before = listReads();
+    release();
+    expect(await screen.findByRole("status", { name: "HR cleared" })).toBeTruthy();
+    await waitFor(() => expect(listReads()).toBe(before + 1));
+    expect(calls.filter((c) => c.method === "GET" && c.url === "/hr/exits/x1")).toHaveLength(1);
+    expect(screen.getByRole("dialog", { name: "Rohan Das" })).toBeTruthy();
+    expect(screen.queryByRole("status", { name: "Loading the exit" })).toBeNull();
+    expect(document.activeElement).toBe(previous);
   });
 
   it("clears the caller's team's item, and flags it only with a note", async () => {
@@ -326,7 +414,7 @@ describe("HrExits", () => {
       await within(sheet).findByRole("button", { name: "Mark HR cleared" }),
     );
     expect(
-      await within(sheet).findByRole("status", { name: "HR cleared" }),
+      await screen.findByRole("status", { name: "HR cleared" }),
     ).toBeTruthy();
     expect(
       calls.find((c) => c.url === "/hr/exits/x1/clearance/hr")?.body,
@@ -344,7 +432,7 @@ describe("HrExits", () => {
     );
     await userEvent.click(within(dialog).getByRole("button", { name: "Flag" }));
     expect(
-      await within(sheet).findByRole("status", { name: "HR flagged" }),
+      await screen.findByRole("status", { name: "HR flagged" }),
     ).toBeTruthy();
     expect(flagged).toBe(true);
     expect(
@@ -402,7 +490,7 @@ describe("HrExits", () => {
       within(dialog).getByRole("button", { name: "Confirm" }),
     );
     expect(
-      await within(sheet).findByRole("status", { name: "Exit confirmed" }),
+      await screen.findByRole("status", { name: "Exit confirmed" }),
     ).toBeTruthy();
     const post = calls.find((c) => c.url === "/hr/exits/x2/confirm")!;
     expect(post.headers.get("If-Match")).toBe('"1"');
@@ -496,7 +584,7 @@ describe("HrExits", () => {
       within(dialog).getByRole("button", { name: "Save interview" }),
     );
     expect(
-      await within(sheet).findByRole("status", {
+      await screen.findByRole("status", {
         name: "Exit interview saved",
       }),
     ).toBeTruthy();

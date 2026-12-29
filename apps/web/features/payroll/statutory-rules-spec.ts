@@ -23,9 +23,25 @@ export type Field =
   | (Num & { kind: "months" })
   | (Num & { kind: "classes" })
   | (Num & { kind: "group"; fields: Field[] })
-  | (Num & { kind: "pattern" });
+  | (Num & { kind: "pattern" })
+  // UX-D-038 (filing_due): four MM-DD dates, one a quarter; and days per state code, a map.
+  | (Num & { kind: "monthDays"; labels: string[] })
+  | (Num & { kind: "stateDays"; none: string });
 
-export type Kind = "pf" | "esi" | "pt" | "lwf" | "gratuity" | "bonus" | "tax" | "no_pan" | "loan_perquisite" | "settlement" | "exit_compensation" | "id_formats";
+export type Kind =
+  | "pf"
+  | "esi"
+  | "pt"
+  | "lwf"
+  | "gratuity"
+  | "bonus"
+  | "tax"
+  | "no_pan"
+  | "loan_perquisite"
+  | "settlement"
+  | "exit_compensation"
+  | "id_formats"
+  | "filing_due";
 type Spec = { title: string; description: string; fields: Field[] };
 
 const regime = (label: string, key: string): Field => ({
@@ -49,6 +65,33 @@ const regime = (label: string, key: string): Field => ({
 const pattern = (key: string, label: string): Field => ({ key, label, kind: "pattern", hint: "A whole-value pattern, from ^ to $" });
 
 export const SPECS: Record<Kind, Spec> = {
+  // UX-D-038 (owner decision D-80 (10); Z-28e): when each filing falls due, for the filing tracker and
+  // the compliance calendar. Provisional, with its source, until the payroll adviser confirms it.
+  filing_due: {
+    title: "Statutory due dates",
+    description:
+      "When each filing falls due, for the filing tracker and the compliance calendar. Provisional until the payroll adviser confirms them. Professional tax dates are set per state and start empty.",
+    fields: [
+      { key: "pfDays", label: "PF: days after the wage month", kind: "int", min: 0, max: 60 },
+      { key: "esiDays", label: "ESI: days after the wage month", kind: "int", min: 0, max: 60 },
+      { key: "tdsDepositDay", label: "TDS deposit: day of the next month", kind: "int", min: 1, max: 28 },
+      { key: "tdsMarchDepositDay", label: "March's TDS deposit: day of April", kind: "int", min: 1, max: 30 },
+      {
+        key: "statementDue",
+        label: "TDS statement (Form 138) due",
+        kind: "monthDays",
+        labels: ["April to June", "July to September", "October to December", "January to March"],
+        hint: "Each quarter's date as MM-DD; the last two fall in the next calendar year.",
+      },
+      { key: "lwfDays", label: "Labour welfare fund: days after the month deducted", kind: "stateDays", none: "None set: no due date" },
+      {
+        key: "ptDays",
+        label: "Professional tax: days after the statement's period",
+        kind: "stateDays",
+        none: "None set: Karnataka keeps its s.6A rule; other states have no due date",
+      },
+    ],
+  },
   // Z-28a2 (owner decision D-28 (3)): the registration number formats, for the adviser to confirm.
   id_formats: {
     title: "Registration number formats",
@@ -324,7 +367,33 @@ function valueText(f: Field, v: unknown, kind: Kind): string {
       return "";
     case "pattern":
       return String(v ?? "");
+    case "monthDays":
+      return ((v ?? []) as string[]).map((d, i) => `${f.labels[i]}: ${monthDayText(d)}`).join("; ");
+    case "stateDays": {
+      const rows = stateRows(v);
+      return rows.length ? rows.map(([code, days]) => `${STATES[code] ?? code}: ${days} ${days === 1 ? "day" : "days"}`).join("; ") : f.none;
+    }
   }
+}
+
+const monthDayText = (d: string) => `${Number(d.slice(3, 5))} ${SHORT_MONTHS[Number(d.slice(0, 2)) - 1] ?? d}`;
+
+/** A state-days value as [code, days] rows: a map from the API, or the editor's rows. */
+export function stateRows(v: unknown): [string, unknown][] {
+  if (Array.isArray(v)) return (v as { code: string; days: unknown }[]).map((r) => [r.code, r.days]);
+  return Object.entries((v ?? {}) as Record<string, unknown>);
+}
+
+/** The rule as the API takes it: each state-days field's editor rows back to a map. */
+export function ruleBody(family: string, rule: Record<string, unknown>): Record<string, unknown> {
+  const out = { ...rule };
+  for (const f of SPECS[familyKind(family)].fields) {
+    if (f.kind !== "stateDays" || !Array.isArray(out[f.key])) continue;
+    const rows = stateRows(out[f.key]);
+    if (rows.length === 0 && f.key === "ptDays") delete out[f.key];
+    else out[f.key] = Object.fromEntries(rows);
+  }
+  return out;
 }
 
 /** The rule's values as [label, words] rows; a group's rows carry its label first. */
@@ -358,6 +427,13 @@ function wholePattern(v: unknown): boolean {
   }
 }
 const PERCENT = /^\d{1,3}(\.\d{1,2})?$/;
+
+/** "07-31": a real day of a month (29 February allowed), as MM-DD. */
+function realMonthDay(v: unknown): boolean {
+  if (typeof v !== "string" || !/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v)) return false;
+  const [m, d] = v.split("-").map(Number) as [number, number];
+  return d <= new Date(Date.UTC(2028, m, 0)).getUTCDate();
+}
 const asNumber = (s: string) => Number(s);
 
 /** Problems with a rule's form, keyed by the field's path ("bands.1.above"); empty when none. */
@@ -417,6 +493,22 @@ export function validateRule(family: string, rule: Record<string, unknown>): Rec
         case "pattern":
           if (!wholePattern(v)) errors[path] = "Enter a pattern that starts with ^ and ends with $, like ^[0-9]{17}$.";
           break;
+        case "monthDays":
+          f.labels.forEach((_, i) => {
+            const d = ((v ?? []) as unknown[])[i];
+            if (!realMonthDay(d)) errors[`${path}.${i}`] = "Enter a real day as MM-DD, like 07-31.";
+          });
+          break;
+        case "stateDays": {
+          const seen = new Set<string>();
+          stateRows(v).forEach(([code, days], i) => {
+            if (!/^[A-Z][A-Z-]{1,19}$/.test(code)) errors[`${path}.${i}.code`] = "Enter the state's code in capitals, like MH.";
+            else if (seen.has(code)) errors[`${path}.${i}.code`] = "This state is already listed.";
+            seen.add(code);
+            if (typeof days !== "number" || !Number.isInteger(days) || days < 0 || days > 60) errors[`${path}.${i}.days`] = "Enter a whole number from 0 to 60.";
+          });
+          break;
+        }
         default:
           break;
       }

@@ -1,5 +1,6 @@
 -- Migration 00235 (Z-92f; owner decision D-48; KL-100; IMP-377): the company's Privacy and
--- Acceptable use texts, area legal. Null until the company supplies them; every bound user of the
+-- Acceptable use texts, area legal. The privacy text starts as the provisional notice (D-84, 00289;
+-- test 297), the acceptable use text is null until the company supplies it; every bound user of the
 -- company reads them, never another company; an org admin for all branches changes them, versioned
 -- and lockable. Red first: before 00235 none of this exists. Fictional data only.
 \i db/tests/_assertions.sql
@@ -43,8 +44,8 @@ $$;
 \set setPrivacy '$q$UPDATE legal_texts SET privacy_text = %L RETURNING left(privacy_text, 20)$q$'
 
 SELECT pg_temp.assert_eq((SELECT count(*)::text FROM legal_texts), (SELECT count(*)::text FROM tenants), 'a row for every company');
-SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaT, $q$SELECT concat_ws(',', count(*), count(privacy_text), count(acceptable_use_text)) FROM legal_texts$q$), '1,0,0',
-  'everyone reads their company''s row, empty until supplied');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaT, $q$SELECT concat_ws(',', count(*), count(privacy_text), count(acceptable_use_text)) FROM legal_texts$q$), '1,1,0',
+  'everyone reads their company''s row: the provisional privacy notice, no acceptable use text until supplied');
 SELECT pg_temp.assert_eq((SELECT count(*)::text FROM policy_setting_versions WHERE tenant_id = :A AND area = 'legal'), '1', 'the first version');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaT, format(:setPrivacy, 'Ours')), 'null', 'the employee changes nothing');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:br, format(:setPrivacy, 'Ours')), 'null', 'nor a branch-limited org admin');
@@ -52,7 +53,8 @@ SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, format(:setPrivacy, '   ')), 'erro
 SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, format(:setPrivacy, repeat('x', 20001))), 'error 23514', 'at most 20,000 characters');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, format(:setPrivacy, 'We process your data')), 'We process your data', 'the org admin supplies it');
 SELECT pg_temp.assert_eq((SELECT count(*)::text FROM policy_setting_versions WHERE tenant_id = :A AND area = 'legal'), '2', 'a new version');
-SELECT pg_temp.assert_eq(pg_temp.as_app(:balaT, $q$SELECT count(privacy_text)::text FROM legal_texts$q$), '0', 'another company never reads it');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:balaT, $q$SELECT concat_ws(',', count(*), count(*) FILTER (WHERE privacy_text = 'We process your data')) FROM legal_texts$q$), '1,0',
+  'another company never reads it: only its own row');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, $q$DELETE FROM legal_texts RETURNING 1$q$), 'error 42501', 'never deleted');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, $q$SELECT app.lock_policy_setting('legal', 'Legal review')$q$), 'locked', 'the admin locks the area');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, format(:setPrivacy, 'Changed')), 'error ACB11', 'a locked text does not change');

@@ -5,10 +5,10 @@
 // the settings), changes an open cycle's dates and closes it; HR covering the employees sees each
 // cycle's appraisals, reads one (audited), changes the appraiser before the rating and signs rated
 // ones off. A cycle keeps the scale it opened with. No pay effect.
-import { useState } from "react";
+import { useId, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import type { ApiClient } from "@acube/api-client";
-import { CalendarPlus, Lock, Settings } from "lucide-react";
+import { ArrowLeft, CalendarCog, CalendarPlus, Check, CircleCheck, Clock, Lock, Mail, PenLine, Settings, UserPlus, Users } from "lucide-react";
 import {
   Busy,
   EmptyState,
@@ -17,20 +17,31 @@ import {
   LoadingRows,
   PageHeader,
   StatusPill,
+  TabCount,
+  TabIcon,
   TextField,
   buttonClass,
   cardClass,
   primaryClass,
+  tabClass,
+  tabStripClass,
 } from "@/components/app/kit";
+import { HkKpi, KpiStrip } from "@/features/helpdesk/helpdesk-parts";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
+import { toasts } from "@/components/app/toast";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
 import { dayLabel, lockLine } from "@/features/policy-settings/policy-settings-logic";
 import {
   addDays,
   addPerson,
+  daysBetween,
+  departmentRows,
+  doneCounts,
+  percent,
+  stageCells,
   changeAppraiser,
   closeCycle,
   cycleDateErrors,
@@ -51,9 +62,11 @@ import {
   type AppraisalSettings,
   type AppraisalStageCounts,
   type CycleDates,
+  type DepartmentRow,
 } from "./appraisals-client";
 import { PersonPicker, personLabel } from "@/features/employees/person-picker";
-import { AppraisalContent, Problem, StageStrip, refusal } from "./appraisal-parts";
+import { ListExportButton } from "@/features/files/list-export";
+import { AppraisalContent, Problem, StageSteps, StageStrip, refusal } from "./appraisal-parts";
 
 /** The org admin's lock on the appraisals area, as one line, or undefined. */
 function useAppraisalsLock(api: ApiClient) {
@@ -71,23 +84,170 @@ function LockNote({ line }: { line: string }) {
   );
 }
 
-/** The cycle progress tiles: the count at each stage. */
-function Progress({ counts, selfReview }: { counts: AppraisalStageCounts; selfReview: boolean }) {
-  const tiles = [
-    ...(selfReview ? [{ label: "Self-review", n: counts.selfReview }] : []),
-    { label: "Manager rating", n: counts.managerReview },
-    { label: "HR sign-off", n: counts.hrReview },
-    { label: "Complete", n: counts.signedOff },
+/**
+ * "Cycle progress" as the design's funnel (`.ap-fun` / `.ap-fr` L1471-1477, CSS L897-903): a row per
+ * step with a numbered 30px chip in the step's colour, "n of N · %", an 8px bar and the due line.
+ */
+function Funnel({ cycle: c, counts, today }: { cycle: AppraisalCycle; counts: AppraisalStageCounts; today: string }) {
+  const done = doneCounts(counts);
+  const due = (d: string | null) => (d ? (today && d < today && c.status === "open" ? [`Was due ${dayLabel(d)}`, "text-ac-warning"] : [`Due ${dayLabel(d)}`, "text-ac-muted"]) : ["No due date", "text-ac-muted"]);
+  const rows: { t: string; n: number; fill: string; chip: string; due: string[] }[] = [
+    ...(c.selfReviewEnabled ? [{ t: "Self-review submitted", n: done.selfReviews, fill: "bg-ac-c2", chip: "bg-ac-c2/15 text-ac-fg", due: due(c.selfReviewDue) }] : []),
+    { t: "Manager rated", n: done.ratings, fill: "bg-ac-c3", chip: "bg-ac-c3/15 text-ac-fg", due: due(c.managerReviewDue) },
+    { t: "Signed off by HR", n: counts.signedOff, fill: "bg-ac-success", chip: "bg-ac-success-soft text-ac-success", due: due(null) },
   ];
   return (
-    <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {tiles.map((t) => (
-        <div key={t.label} className="grid gap-0.5 rounded-lg border border-ac-border px-3 py-2">
-          <dt className="text-[12px] text-ac-muted">{t.label}</dt>
-          <dd className="text-[20px] font-semibold text-ac-fg">{t.n}</dd>
-        </div>
-      ))}
-    </dl>
+    <ol aria-label="Steps" className="flex flex-col">
+      {rows.map((f, i) => {
+        const pct = percent(f.n, counts.total);
+        return (
+          <li key={f.t} className="flex items-start gap-3 border-t border-ac-border px-[18px] py-[13px] first:border-t-0">
+            <span aria-hidden="true" className={cn("grid size-[30px] shrink-0 place-items-center rounded-[9px] text-[12px] font-bold", f.chip)}>
+              {i + 1}
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="mb-1.5 flex justify-between gap-2 text-[13px]">
+                <b className="font-semibold text-ac-fg">{f.t}</b>
+                <span className="text-[12px] text-ac-fg-2 tabular-nums">{`${f.n} of ${counts.total} · ${pct}%`}</span>
+              </div>
+              <span aria-hidden="true" className="block h-2 overflow-hidden rounded-full bg-ac-surface-2">
+                <span className={cn("transition-[width] duration-(--duration-slow) ease-(--ease-out) block h-full rounded-full", f.fill)} style={{ width: `${pct}%` }} />
+              </span>
+              <span className={cn("mt-[5px] block text-[11.5px]", f.due[1])}>{f.due[0]}</span>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** Initials of a department for its chip (C.ent L2764). */
+const deptInitials = (name: string) =>
+  name
+    .replace(/&/g, "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w[0]!.toUpperCase())
+    .join("")
+    .slice(0, 2);
+
+/** A meter cell (C.meter): "n of N" with the per cent and a 5px bar. */
+function Meter({ n, of, fill, warn }: { n: number; of: number; fill: string; warn?: boolean }) {
+  const pct = percent(n, of);
+  return (
+    <span className="block min-w-0">
+      <span className="flex items-baseline justify-between gap-2">
+        <span className={cn("text-[13px] font-semibold tabular-nums", warn ? "text-ac-warning" : "text-ac-fg")}>{`${n} of ${of}`}</span>
+        <span className="text-[11.5px] text-ac-muted tabular-nums">{`${pct}%`}</span>
+      </span>
+      <span aria-hidden="true" className="mt-1.5 block h-[5px] overflow-hidden rounded-[3px] bg-ac-surface-2">
+        <span className={cn("transition-[width] duration-(--duration-slow) ease-(--ease-out) block h-full rounded-[3px]", warn ? "bg-ac-warning" : fill)} style={{ width: `${pct}%` }} />
+      </span>
+    </span>
+  );
+}
+
+/**
+ * The Departments tab (L1484-1781, script L2764): each department's eligible people, self-review and
+ * manager-review meters and its status, from the appraisals HR covers, by the department held at
+ * the period's end (KL-169). "Behind" is the design's own mark, under half done (L2764). Remind
+ * (L2768; D-80 (7)) tells the department's people whose self-review waits, else the appraisers of
+ * those whose rating waits, each once a day.
+ */
+function Departments({ rows, selfReview, open, onRemind }: { rows: DepartmentRow[]; selfReview: boolean; open: boolean; onRemind?: (d: DepartmentRow) => Promise<void> }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  if (rows.length === 0) return <p className="px-5 py-6 text-[13px] text-ac-fg-2">Nobody you cover is in this cycle.</p>;
+  const th = "px-3 py-2.5 text-[11px] font-semibold tracking-[.06em] text-ac-muted uppercase";
+  return (
+    <div role="region" aria-label="Departments table" tabIndex={0} className="overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
+      <table className="w-full min-w-[720px] text-left text-[13px]">
+        <thead>
+          <tr className="border-b border-ac-border bg-ac-surface-2">
+            <th scope="col" className={cn(th, "pl-5")}>
+              Department
+            </th>
+            <th scope="col" className={cn(th, "text-right")}>
+              Eligible
+            </th>
+            {selfReview && (
+              <th scope="col" className={th}>
+                Self-reviews
+              </th>
+            )}
+            <th scope="col" className={th}>
+              Manager reviews
+            </th>
+            <th scope="col" className={cn(th, onRemind ? "" : "pr-5")}>
+              Status
+            </th>
+            {onRemind && (
+              <th scope="col" className={cn(th, "pr-5")}>
+                <span className="sr-only">Reminder</span>
+              </th>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((d, i) => {
+            const share = percent(selfReview ? d.selfReviews : d.ratings, d.eligible);
+            const behind = open && share < 50;
+            const tone = ["bg-ac-info-soft text-ac-info", "bg-ac-primary-soft text-ac-primary-soft-fg", "bg-ac-success-soft text-ac-success", "bg-ac-warning-soft text-ac-warning"][i % 4];
+            const toGo = selfReview ? d.eligible - d.selfReviews : d.eligible - d.ratings;
+            return (
+              <tr key={d.department} className="border-b border-ac-border last:border-0">
+                <th scope="row" className="py-2.5 pr-3 pl-5 text-left font-normal">
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <span aria-hidden="true" className={cn("grid size-[30px] shrink-0 place-items-center rounded-[8px] text-[11px] font-bold", tone)}>
+                      {deptInitials(d.department)}
+                    </span>
+                    <span className="grid min-w-0">
+                      <span className="truncate font-medium text-ac-fg">{d.department}</span>
+                      <span className="truncate text-[12px] text-ac-muted">{`${toGo} ${selfReview ? (toGo === 1 ? "self-review" : "self-reviews") : toGo === 1 ? "rating" : "ratings"} to go`}</span>
+                    </span>
+                  </span>
+                </th>
+                <td className="px-3 py-2.5 text-right text-ac-fg tabular-nums">{d.eligible}</td>
+                {selfReview && (
+                  <td className="px-3 py-2.5">
+                    <Meter n={d.selfReviews} of={d.eligible} fill="bg-ac-c2" warn={behind} />
+                  </td>
+                )}
+                <td className="px-3 py-2.5">
+                  <Meter n={d.ratings} of={d.eligible} fill="bg-ac-c3" />
+                </td>
+                <td className="py-2.5 pr-5 pl-3">
+                  <span className={cn("inline-flex h-[22px] items-center rounded px-2 text-[12px] font-medium whitespace-nowrap", !open ? "bg-ac-surface-2 text-ac-fg-2" : behind ? "bg-ac-warning-soft text-ac-warning" : "bg-ac-success-soft text-ac-success")}>
+                    {!open ? "Closed" : behind ? "Behind" : "On track"}
+                  </span>
+                  {open && <span className="mt-0.5 block text-[11.5px] text-ac-muted">{behind ? "Below half done" : "Half or more done"}</span>}
+                </td>
+                {onRemind && (
+                  <td className="py-2.5 pr-5 text-right">
+                    {(d.waitingSelf.length > 0 || d.waitingRating.length > 0) && (
+                      <button
+                        type="button"
+                        className={cn(buttonClass, "h-7 px-2.5 text-[12px]")}
+                        aria-label={`Remind ${d.department}`}
+                        disabled={busy !== null}
+                        onClick={() => {
+                          setBusy(d.department);
+                          void onRemind(d).finally(() => setBusy(null));
+                        }}
+                      >
+                        <Busy busy={busy === d.department} label="Reminding…" icon={Mail}>
+                          Remind
+                        </Busy>
+                      </button>
+                    )}
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -174,7 +334,6 @@ export function HrAppraisalCycles({ api, today }: { api: ApiClient; today: strin
   const [settings] = useLoad((): Promise<Result<AppraisalSettings>> => (manage ? getSettings(api) : Promise.resolve({ kind: "not_found" })), [api, manage]);
   const lock = useAppraisalsLock(api);
   const [opening, setOpening] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const s = settings.kind === "ok" ? settings.data : null;
   const open = state.kind === "ok" ? state.data.data.find((o) => o.cycle.status === "open") : undefined;
   const header = (
@@ -219,11 +378,6 @@ export function HrAppraisalCycles({ api, today }: { api: ApiClient; today: strin
       {header}
       {manage && lock && <LockNote line={lock} />}
       {manage && open && !lock && <p className="text-[13px] text-ac-fg-2">Close the {open.cycle.year} cycle before opening another.</p>}
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
       {cycles.length === 0 ? (
         <EmptyState title="No appraisal cycle yet">{manage ? "Open this year's cycle to start the appraisals." : "When HR opens a cycle, it appears here."}</EmptyState>
       ) : (
@@ -262,7 +416,7 @@ export function HrAppraisalCycles({ api, today }: { api: ApiClient; today: strin
           onOpenChange={setOpening}
           onSaved={() => {
             setOpening(false);
-            setMessage("The cycle is open. Everyone in post has an appraisal and is told in the app.");
+            toasts.success({ title: "Cycle opened", description: "The cycle is open. Everyone in post has an appraisal and is told in the app." });
             reload();
           }}
         />
@@ -286,7 +440,7 @@ function AppraisalDialog({
   row: AppraisalRow;
   others: readonly AppraisalRow[];
   onClose: () => void;
-  onChanged: (message: string) => void;
+  onChanged: (title: string, message: string) => void;
 }) {
   const [state, reload] = useLoad(() => getHrAppraisal(api, row.id), [api, row.id]);
   const [appraiser, setAppraiser] = useState(row.appraiser?.employeeId ?? "");
@@ -306,7 +460,7 @@ function AppraisalDialog({
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") return setProblem(refusal(r));
-    onChanged(`${row.employee.name}'s appraisal is signed off. They can now see the rating.`);
+    onChanged("Appraisal signed off", `${row.employee.name}'s appraisal is signed off. They can now see the rating.`);
   }
 
   async function saveAppraiser() {
@@ -320,7 +474,7 @@ function AppraisalDialog({
     if (r.kind === "invalid") return setAppraiserError("Choose someone in post other than the employee.");
     if (r.kind !== "ok") return setProblem(refusal(r));
     const who = r.data.appraiser?.name ?? "The new appraiser";
-    onChanged(`${who} now appraises ${row.employee.name}.${r.data.appraiserCannotSignIn ? ` ${cannotSignIn(who)}` : ""}`);
+    onChanged("Appraiser changed", `${who} now appraises ${row.employee.name}.${r.data.appraiserCannotSignIn ? ` ${cannotSignIn(who)}` : ""}`);
   }
 
   return (
@@ -337,7 +491,7 @@ function AppraisalDialog({
           <ErrorState message={failMessage(state)} onRetry={reload} />
         ) : (
           <div className="grid gap-4">
-            <StageStrip stage={state.data.stage} selfReview={state.data.cycle.selfReviewEnabled} />
+            <StageSteps stage={state.data.stage} selfReview={state.data.cycle.selfReviewEnabled} />
             <AppraisalContent a={state.data} ratingHidden={state.data.stage === "hr_review" || state.data.stage === "signed_off" ? "Another HR person reads your own rating." : "Not rated yet."} />
             {problem && <Problem>{problem}</Problem>}
             {state.data.appraiserCannotSignIn && state.data.appraiser && (
@@ -375,7 +529,7 @@ function AppraisalDialog({
               </button>
               {state.data.canSignOff && (
                 <button type="button" className={primaryClass} disabled={busy !== null} onClick={() => void sign()}>
-                  <Busy busy={busy === "sign"} label="Signing off…">
+                  <Busy busy={busy === "sign"} label="Signing off…" icon={Check}>
                     Sign off
                   </Busy>
                 </button>
@@ -402,7 +556,7 @@ function PersonDialog({
   mode: "add" | "back" | "remove";
   row?: AppraisalRow;
   onClose: () => void;
-  onDone: (message: string) => void;
+  onDone: (title: string, message: string) => void;
 }) {
   const [person, setPerson] = useState(row?.employee.employeeId ?? "");
   const [reason, setReason] = useState("");
@@ -423,6 +577,7 @@ function PersonDialog({
     if (r.kind === "invalid") return setErrors(r.fields.employeeId ? { person: "Choose someone in post." } : { reason: "Give a new reason of 1 to 500 characters." });
     if (r.kind !== "ok") return setProblem(refusal(r));
     onDone(
+      mode === "remove" ? "Removed from the cycle" : mode === "back" ? "Added back" : "Added to the cycle",
       mode === "remove"
         ? `${name} is out of the cycle. Their appraisal is kept.`
         : mode === "back"
@@ -494,12 +649,13 @@ function Reminders({
         Reminders
       </h2>
       <p className="text-[13px] text-ac-fg-2">In the app, and by email where your company sends email. Each can be sent once a day.</p>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3">
         {selfReview && (
           <div className="grid gap-1.5">
             <p className="text-[12px] text-ac-muted">{line(reminded.selfReview, reminded.autoSelfReview)}</p>
             <div>
               <button type="button" className={buttonClass} disabled={busy !== null || counts.selfReview === 0 || reminded.selfReview === today} onClick={() => void remind("self_review")}>
+                <Mail aria-hidden="true" className="size-4" />
                 <Busy busy={busy === "self_review"} label="Reminding…">
                   {`Remind ${counts.selfReview} waiting for a self-review`}
                 </Busy>
@@ -511,6 +667,7 @@ function Reminders({
           <p className="text-[12px] text-ac-muted">{line(reminded.rating, reminded.autoRating)}</p>
           <div>
             <button type="button" className={buttonClass} disabled={busy !== null || reminded.rating === today} onClick={() => void remind("rating")}>
+              <Mail aria-hidden="true" className="size-4" />
               <Busy busy={busy === "rating"} label="Reminding…">
                 Remind appraisers
               </Busy>
@@ -523,15 +680,32 @@ function Reminders({
 }
 
 /** One cycle for HR: progress, the appraisals of the employees covered, and the cycle's actions. */
-export function HrAppraisalCycle({ api, cycleId, manage, today = "" }: { api: ApiClient; cycleId: string; manage: boolean; today?: string }) {
+export function HrAppraisalCycle({
+  api,
+  cycleId,
+  manage,
+  today = "",
+  canExport = false,
+  openUrl,
+}: {
+  api: ApiClient;
+  cycleId: string;
+  manage: boolean;
+  today?: string;
+  /** D-78 (7): appraisals.export, held by no role by default. */
+  canExport?: boolean;
+  openUrl?: (url: string) => void;
+}) {
   const [state, reload] = useLoad(() => getCycle(api, cycleId), [api, cycleId]);
   const lock = useAppraisalsLock(api);
   const [dialog, setDialog] = useState<"dates" | "close" | null>(null);
   const [viewing, setViewing] = useState<AppraisalRow | null>(null);
   const [people, setPeople] = useState<{ mode: "add" | "back" | "remove"; row?: AppraisalRow } | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
+  // The header card's tabs (L1134-1137, script L2750): Overview and Departments. Calibration and
+  // increments are out (IMP-074).
+  const [tab, setTab] = useState<"overview" | "departments">("overview");
+  const tabsId = useId();
   if (state.kind === "loading") return <LoadingRows rows={3} label="Loading the appraisal cycle" />;
   if (state.kind !== "ok")
     return (
@@ -543,16 +717,45 @@ export function HrAppraisalCycle({ api, cycleId, manage, today = "" }: { api: Ap
   const { cycle: c, counts, appraisals, reminded } = state.data;
   const isOpen = c.status === "open";
   const unsigned = counts.total - counts.signedOff;
+  const done = doneCounts(counts);
+  const depts = departmentRows(appraisals);
+  async function remindDepartment(d: DepartmentRow) {
+    const self = d.waitingSelf.length > 0;
+    const ids = self ? d.waitingSelf : d.waitingRating;
+    const r = await remindCycle(api, c.id, self ? "self_review" : "rating", ids);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") return void toasts.error({ title: "Couldn't send the reminder", description: refusal(r) });
+    // No Undo: a reminder is a notification already sent (D-68).
+    const n = r.data.reminded;
+    toasts.success({
+      title: "Reminder sent",
+      description: `${d.department} · ${n} ${self ? (n === 1 ? "person" : "people") : n === 1 ? "appraiser" : "appraisers"}, in the app and by email.${(r.data.alreadyToday ?? 0) > 0 ? ` ${r.data.alreadyToday} had been reminded today already.` : ""}`,
+    });
+    reload();
+  }
+  const toRatings = today ? daysBetween(today, c.managerReviewDue) : null;
+  const tabs: ["overview" | "departments", string, number | undefined, "chart" | "grid"][] = [
+    ["overview", "Overview", undefined, "chart"],
+    ["departments", "Departments", depts.length, "grid"],
+  ];
+  function tabKeys(e: KeyboardEvent) {
+    const i = tabs.findIndex(([t]) => t === tab);
+    const to = e.key === "ArrowRight" || e.key === "ArrowLeft" ? tabs[(i + 1) % 2] : e.key === "Home" ? tabs[0] : e.key === "End" ? tabs[1] : undefined;
+    if (!to) return;
+    e.preventDefault();
+    setTab(to[0]);
+    document.getElementById(`${tabsId}-${to[0]}`)?.focus();
+  }
 
   async function close() {
-    setProblem(null);
     setClosing(true);
     const r = await closeCycle(api, c.id, c.version);
     setClosing(false);
     if (r.kind === "signed_out") return goToSignIn();
     setDialog(null);
-    if (r.kind !== "ok") return setProblem(r.kind === "stale" ? "Someone else changed this cycle. It is shown again." : refusal(r));
-    setMessage(`The ${c.year} cycle is closed. Rated appraisals can still be signed off.`);
+    if (r.kind !== "ok")
+      return void toasts.error({ title: "Couldn't close the cycle", description: r.kind === "stale" ? "Someone else changed this cycle. It is shown again." : refusal(r) });
+    toasts.success({ title: "Cycle closed", description: `The ${c.year} cycle is closed. Rated appraisals can still be signed off.` });
     reload();
   }
 
@@ -562,44 +765,105 @@ export function HrAppraisalCycle({ api, cycleId, manage, today = "" }: { api: Ap
         title={`Appraisal ${c.year}`}
         description={`${dayLabel(c.periodStart)} to ${dayLabel(c.periodEnd)}${c.selfReviewDue ? ` · Self-reviews due ${dayLabel(c.selfReviewDue)}` : " · No self-review"} · Ratings due ${dayLabel(c.managerReviewDue)} · Scale: ${c.ratingLabels.map((l, i) => `${i + 1} ${l}`).join(", ")}${c.minServiceDays > 0 ? ` · Minimum service ${c.minServiceDays} days by the end of the period` : ""}`}
         actions={
+          // Each action with its icon (UX-E-407). "Export ratings" is the design's primary action, for
+          // a holder of appraisals.export (D-78 (7)); its "Send reminders" is the Reminders panel below.
           <>
             <Link href="/hr/appraisals" className={buttonClass}>
+              <ArrowLeft aria-hidden="true" className="size-4" />
               All cycles
             </Link>
             {isOpen && (
               <button type="button" className={buttonClass} onClick={() => setPeople({ mode: "add" })}>
+                <UserPlus aria-hidden="true" className="size-4" />
                 Add someone
               </button>
             )}
             {manage && isOpen && (
               <>
                 <button type="button" className={buttonClass} disabled={!!lock} onClick={() => setDialog("dates")}>
+                  <CalendarCog aria-hidden="true" className="size-4" />
                   Change dates
                 </button>
                 <button type="button" className={buttonClass} disabled={!!lock} onClick={() => setDialog("close")}>
+                  <Lock aria-hidden="true" className="size-4" />
                   Close cycle
                 </button>
               </>
             )}
+            {canExport && <ListExportButton api={api} kind="appraisalRatings" pathParams={{ cycleId: c.id }} label="Export ratings" primary openUrl={openUrl} />}
           </>
+        }
+        stats={<StageStrip cells={stageCells({ cycle: c, today, counts })} />}
+        tabs={
+          <div role="tablist" aria-label="Sections" onKeyDown={tabKeys} className={tabStripClass}>
+            {tabs.map(([t, label, n, icon]) => (
+              <button
+                key={t}
+                id={`${tabsId}-${t}`}
+                type="button"
+                role="tab"
+                aria-selected={tab === t}
+                aria-controls={`${tabsId}-pane`}
+                tabIndex={tab === t ? 0 : -1}
+                onClick={() => setTab(t)}
+                className={tabClass(tab === t)}
+              >
+                <TabIcon icon={icon} />
+                {label}
+                {n !== undefined && <TabCount n={n} />}
+              </button>
+            ))}
+          </div>
         }
       />
       {manage && lock && isOpen && <LockNote line={lock} />}
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
-      {problem && <Problem>{problem}</Problem>}
-      <section aria-labelledby="cycle-progress-h" className={cn(cardClass, "grid gap-3 px-5 py-4")}>
-        <h2 id="cycle-progress-h" className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-ac-fg">
-          Cycle progress
-          <StatusPill status={isOpen ? "active" : "closed"} label={isOpen ? "Open" : "Closed"} />
-        </h2>
-        <p className="text-[13px] text-ac-fg-2">
-          {counts.signedOff} of {counts.total} appraisals complete.
-        </p>
-        <Progress counts={counts} selfReview={c.selfReviewEnabled} />
+      <div id={`${tabsId}-pane`} role="tabpanel" aria-labelledby={`${tabsId}-${tab}`} className="flex min-w-0 flex-col gap-5">
+      {tab === "departments" ? (
+        <section aria-labelledby="cycle-depts-h" className={cn(cardClass, "grid min-w-0 overflow-hidden")}>
+          <h2 id="cycle-depts-h" className="px-5 pt-4 pb-3 text-[15px] font-semibold text-ac-fg">
+            Departments
+          </h2>
+          <Departments rows={depts} selfReview={c.selfReviewEnabled} open={isOpen} onRemind={manage && isOpen ? remindDepartment : undefined} />
+        </section>
+      ) : (
+      <>
+      {/* The KPI strip (L1469, hk() L2754). "Days to letters" is pay-linked and out (IMP-074); it
+          gives way to the days left to the ratings' due date. */}
+      <div className={cn(cardClass, "overflow-hidden [&>section]:border-t-0")}>
+        <KpiStrip label="Cycle at a glance">
+          <HkKpi icon={Users} tone="primary" label="Eligible" value={counts.total} sub={c.minServiceDays > 0 ? `${c.minServiceDays} days' service by ${dayLabel(c.periodEnd)}` : "Everyone in the cycle"} />
+          {c.selfReviewEnabled && (
+            <HkKpi
+              icon={PenLine}
+              tone="warning"
+              label="Self-reviews"
+              value={`${percent(done.selfReviews, counts.total)}%`}
+              sub={`${done.selfReviews} submitted${c.selfReviewDue ? ` · due ${dayLabel(c.selfReviewDue)}` : ""}`}
+              subTone="warning"
+            />
+          )}
+          <HkKpi icon={CircleCheck} tone="info" label="Manager reviews" value={`${percent(done.ratings, counts.total)}%`} sub={`${done.ratings} done · due ${dayLabel(c.managerReviewDue)}`} />
+          <HkKpi
+            icon={Clock}
+            tone="neutral"
+            label="Days to ratings due"
+            value={toRatings === null ? "—" : Math.max(0, toRatings)}
+            sub={toRatings !== null && toRatings < 0 ? `Ratings were due ${dayLabel(c.managerReviewDue)}` : `Ratings due ${dayLabel(c.managerReviewDue)}`}
+          />
+        </KpiStrip>
+      </div>
+      <div className="grid items-start gap-5 min-[1001px]:grid-cols-2">
+      <section aria-labelledby="cycle-progress-h" className={cn(cardClass, "grid min-w-0 overflow-hidden")}>
+        <div className="grid gap-1 border-b border-ac-border px-5 py-4">
+          <h2 id="cycle-progress-h" className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-ac-fg">
+            Cycle progress
+            <StatusPill status={isOpen ? "active" : "closed"} label={isOpen ? "Open" : "Closed"} />
+          </h2>
+          <p className="text-[12px] text-ac-muted">
+            {counts.signedOff} of {counts.total} appraisals complete.
+          </p>
+        </div>
+        <Funnel cycle={c} counts={counts} today={today} />
       </section>
       {isOpen && reminded && (
         <Reminders
@@ -610,12 +874,15 @@ export function HrAppraisalCycle({ api, cycleId, manage, today = "" }: { api: Ap
           selfReview={c.selfReviewEnabled}
           today={today}
           onDone={(m, p) => {
-            setMessage(m);
-            setProblem(p);
-            if (m) reload();
+            if (p) toasts.error({ title: "Couldn't send the reminders", description: p });
+            if (m) {
+              toasts.success({ title: "Reminders sent", description: m });
+              reload();
+            }
           }}
         />
       )}
+      </div>
       <section aria-labelledby="cycle-people-h" className={cn(cardClass, "grid min-w-0 gap-3 px-5 py-4")}>
         <h2 id="cycle-people-h" className="text-[15px] font-semibold text-ac-fg">
           Appraisals
@@ -695,6 +962,9 @@ export function HrAppraisalCycle({ api, cycleId, manage, today = "" }: { api: Ap
           </div>
         )}
       </section>
+      </>
+      )}
+      </div>
       {people && (
         <PersonDialog
           api={api}
@@ -702,9 +972,9 @@ export function HrAppraisalCycle({ api, cycleId, manage, today = "" }: { api: Ap
           mode={people.mode}
           row={people.row}
           onClose={() => setPeople(null)}
-          onDone={(m) => {
+          onDone={(t, m) => {
             setPeople(null);
-            setMessage(m);
+            toasts.success({ title: t, description: m });
             reload();
           }}
         />
@@ -715,9 +985,9 @@ export function HrAppraisalCycle({ api, cycleId, manage, today = "" }: { api: Ap
           row={viewing}
           others={appraisals}
           onClose={() => setViewing(null)}
-          onChanged={(m) => {
+          onChanged={(t, m) => {
             setViewing(null);
-            setMessage(m);
+            toasts.success({ title: t, description: m });
             reload();
           }}
         />
@@ -731,7 +1001,7 @@ export function HrAppraisalCycle({ api, cycleId, manage, today = "" }: { api: Ap
           onOpenChange={(o) => !o && setDialog(null)}
           onSaved={() => {
             setDialog(null);
-            setMessage("The dates are saved.");
+            toasts.success({ title: "Dates saved", description: "The dates are saved." });
             reload();
           }}
         />

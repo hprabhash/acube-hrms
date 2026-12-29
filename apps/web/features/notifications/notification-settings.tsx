@@ -14,7 +14,7 @@ import { Busy, buttonClass, cardClass, ErrorState, LoadingRows, primaryClass } f
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
+import { toasts } from "@/components/app/toast";
 import { getSettings, updateSettings, type EmailPreference, type NotificationSettings } from "./notifications-client";
 import { CATEGORIES, notificationRefusal } from "./notifications-logic";
 import { AreaLockNote, useAreaLock } from "@/features/policy-settings/area-lock";
@@ -31,17 +31,18 @@ export function NotificationSettingsForm({ api }: { api: ApiClient }) {
   // Z-40e1 (D-30 (2)): the company's switch for scheduled report attachments.
   const [attach, setAttach] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [flash, setFlash] = useState<Flash>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const descId = useId();
 
-  useEffect(() => {
-    if (state.kind === "ok") {
-      setSaved(state.data);
-      setOn(asMap(state.data));
-      setAttach(state.data.reportAttachments);
-    }
-  }, [state]);
+  // Each answer replaces what is saved and the switches. Copied while rendering (the answer last
+  // copied is kept), so the form is drawn with it at once.
+  const [from, setFrom] = useState<unknown>(null);
+  if (state.kind === "ok" && from !== state) {
+    setFrom(state);
+    setSaved(state.data);
+    setOn(asMap(state.data));
+    setAttach(state.data.reportAttachments);
+  }
 
   const changed = useMemo(() => (saved ? saved.categories.filter((c) => on[c.category] !== c.enabled).map((c) => ({ category: c.category, enabled: on[c.category]! })) : []), [saved, on]);
   const attachChanged = saved != null && attach !== saved.reportAttachments;
@@ -61,7 +62,6 @@ export function NotificationSettingsForm({ api }: { api: ApiClient }) {
 
   async function save() {
     setBusy(true);
-    setFlash(null);
     setProblem(null);
     const r = await updateSettings(api, {
       ...(changed.length > 0 ? { categories: changed as EmailPreference[] } : {}),
@@ -73,7 +73,8 @@ export function NotificationSettingsForm({ api }: { api: ApiClient }) {
     setSaved(r.data);
     setOn(asMap(r.data));
     setAttach(r.data.reportAttachments);
-    setFlash({ title: "Notification settings saved", detail: "They apply to the next emails." });
+    // The outcome is a toast (D-68); a refused save stays beside the form.
+    toasts.success({ title: "Notification settings saved", description: "They apply to the next emails." });
   }
 
   const demo = saved.outgoingEmail.delivery === "console";
@@ -87,12 +88,6 @@ export function NotificationSettingsForm({ api }: { api: ApiClient }) {
       }}
     >
       <AreaLockNote lock={lock} />
-      {flash && <FlashMessage flash={flash} />}
-      {problem && (
-        <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
-          {problem}
-        </p>
-      )}
       <fieldset className={cn(cardClass, "min-w-0")} aria-describedby={descId}>
         <legend className="sr-only">Email by category</legend>
         <div className="grid gap-0.5 border-b border-ac-border px-5 py-4">
@@ -157,6 +152,12 @@ export function NotificationSettingsForm({ api }: { api: ApiClient }) {
         </div>
       </fieldset>
       <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 rounded-xl border border-ac-border bg-ac-card px-4 py-3 shadow-xs">
+        {/* The refusal sits in the sticky footer, by the button just pressed (UX-F-047). */}
+        {problem && (
+          <p role="alert" className="basis-full rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
+            {problem}
+          </p>
+        )}
         <p className="mr-auto text-[12px] text-ac-muted">{dirty ? `${count} unsaved ${count === 1 ? "change" : "changes"}` : "Changes are audited as notification.settings_updated"}</p>
         <button type="button" className={buttonClass} disabled={!dirty || busy} onClick={() => (setOn(asMap(saved)), setAttach(saved.reportAttachments), setProblem(null))}>
           Discard

@@ -322,6 +322,14 @@ MyProfile:
       type: array
       items:
         $ref: "./profile-changes.yaml#/ProfileField"
+    joiningDate:
+      type: [string, "null"]
+      format: date
+      description: UX-B-019 the caller's own joining date (their Tenure and work anniversary); null without an employee record.
+    about:
+      type: [string, "null"]
+      maxLength: 500
+      description: UX-B-019 (00274) the caller's About paragraph, edited with updateMyAbout.
 SessionSummary:
   type: object
   required: [id, createdAt, lastSeenAt, keepSignedIn, current]

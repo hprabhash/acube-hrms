@@ -7,8 +7,9 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { ErrorState, FormDialog, LoadingRows, buttonClass, cardClass } from "@/components/app/kit";
+import { ErrorState, FormDialog, LoadingRows, buttonClass, cardClass, IconTip } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
@@ -50,7 +51,6 @@ export function ProjectHours({
   const [state, reload] = useLoad(() => projectEntries(api, projectId, month.from, month.to), [api, projectId, month.from, month.to]);
   const showDone = state.kind === "ok" && state.data.data.some((r) => r.donePercent != null);
   const [asking, setAsking] = useState<Row | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
 
   return (
     <section aria-labelledby="hours-h" className={cn(cardClass, "grid min-w-0 gap-3 px-5 py-4")}>
@@ -62,15 +62,19 @@ export function ProjectHours({
           <p className="text-[13px] text-ac-muted">Every timesheet entry on this project. Reporting managers approve the weeks; you can query an entry.</p>
         </div>
         <div className="flex items-center gap-1">
-          <button type="button" className={cn(buttonClass, "px-2")} aria-label="Previous month" onClick={() => (setShift((s) => s - 1), setMessage(null))}>
-            <ChevronLeft aria-hidden="true" className="size-4" />
-          </button>
+          <IconTip tip="Previous month">
+            <button type="button" className={cn(buttonClass, "px-2")} aria-label="Previous month" onClick={() => setShift((s) => s - 1)}>
+              <ChevronLeft aria-hidden="true" className="size-4" />
+            </button>
+          </IconTip>
           <span aria-live="polite" className="min-w-[120px] text-center text-[13px] font-semibold text-ac-fg">
             {month.label}
           </span>
-          <button type="button" className={cn(buttonClass, "px-2")} aria-label="Next month" disabled={shift >= 0} onClick={() => (setShift((s) => s + 1), setMessage(null))}>
-            <ChevronRight aria-hidden="true" className="size-4" />
-          </button>
+          <IconTip tip="Next month">
+            <button type="button" className={cn(buttonClass, "px-2")} aria-label="Next month" disabled={shift >= 0} onClick={() => setShift((s) => s + 1)}>
+              <ChevronRight aria-hidden="true" className="size-4" />
+            </button>
+          </IconTip>
           {canExport && (
             <ExportFileButton
               api={api}
@@ -81,11 +85,6 @@ export function ProjectHours({
           )}
         </div>
       </div>
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
       {state.kind === "loading" ? (
         <LoadingRows rows={3} label="Loading hours" />
       ) : state.kind === "signed_out" ? (
@@ -134,7 +133,7 @@ export function ProjectHours({
                     </td>
                     <td className={cn(tdClass, "text-right")}>
                       {r.canQuery && (
-                        <button type="button" className={buttonClass} aria-label={`Query ${r.title}`} onClick={() => (setAsking(r), setMessage(null))}>
+                        <button type="button" className={buttonClass} aria-label={`Query ${r.title}`} onClick={() => setAsking(r)}>
                           Query
                         </button>
                       )}
@@ -152,7 +151,11 @@ export function ProjectHours({
           row={asking}
           onClose={() => setAsking(null)}
           onSent={(sentBack) => {
-            setMessage(`Question sent to ${asking.employee.displayName}.${sentBack ? " Their week went back to them to fix." : ""}`);
+            // The outcome is a toast (D-68). No Undo: the person has been notified.
+            toasts.success({
+              title: "Question sent",
+              description: `Question sent to ${asking.employee.displayName}.${sentBack ? " Their week went back to them to fix." : ""}`,
+            });
             setAsking(null);
             reload();
           }}

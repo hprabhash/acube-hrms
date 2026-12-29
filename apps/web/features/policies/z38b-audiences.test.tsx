@@ -54,7 +54,9 @@ describe("HR", () => {
     const { container } = render(<HrPolicies api={api} timeZone="Asia/Kolkata" today={today} />);
     await user.click(await screen.findByRole("button", { name: /Office rules/ }));
     const detail = await screen.findByRole("region", { name: "Office rules" });
-    expect(within(detail).getAllByText(/For branches: Pune, Chennai head office/).length).toBeGreaterThan(0);
+    // D-66: each version's audience is on the Versions tab.
+    await user.click(within(detail).getByRole("tab", { name: /Versions/ }));
+    expect(within(detail).getAllByText(/for branches: Pune, Chennai head office/).length).toBeGreaterThan(0);
     await user.click(within(detail).getByRole("button", { name: "Publish new version" }));
     const dialog = await screen.findByRole("dialog");
     await user.selectOptions(within(dialog).getByLabelText("Who is asked"), "departments");

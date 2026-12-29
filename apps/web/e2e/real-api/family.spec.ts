@@ -37,7 +37,7 @@ test("Devi adds a family member and nominates them; HR sees the nomination", asy
   await add.getByLabel("Relation").selectOption("sibling");
   await add.getByLabel("Date of birth").fill("1995-03-14");
   await add.getByRole("button", { name: "Add member" }).click();
-  await expect(devi.getByRole("main").getByRole("status")).toContainText(`${name} added`, { timeout: 15_000 });
+  await expect(devi.getByRole("status").filter({ hasText: `${name} added` })).toBeVisible({ timeout: 15_000 });
   await expect(members.getByText(`${name} · Sibling`)).toBeVisible();
 
   const nominations = devi.getByRole("region", { name: "Nominations" });
@@ -48,7 +48,7 @@ test("Devi adds a family member and nominates them; HR sees the nomination", asy
   await nominate.getByLabel("Family member, nominee 1").selectOption({ label: `${name} (sibling)` });
   await nominate.getByLabel("Share %, nominee 1").fill("100");
   await nominate.getByRole("button", { name: "Save nominees" }).click();
-  await expect(devi.getByRole("main").getByRole("status")).toContainText("Group insurance nominee saved", { timeout: 15_000 });
+  await expect(devi.getByRole("status").filter({ hasText: "Group insurance nominee saved" })).toBeVisible({ timeout: 15_000 });
   await expect(nominations).toContainText(`Group insurance · ${name}`);
   await expect(nominations).toContainText("HR to verify by");
 
@@ -56,8 +56,9 @@ test("Devi adds a family member and nominates them; HR sees the nomination", asy
   const hm = hr.getByRole("main");
   await hr.goto("/hr/employees");
   await hm.getByLabel("Search employees").fill("Devi");
-  await hm.getByRole("button", { name: "Search" }).click();
-  await hm.getByRole("table", { name: "Employees" }).getByRole("link", { name: "Devi D" }).click({ timeout: 15_000 });
+  await hm.getByLabel("Search employees").press("Enter");
+  // The table, or the cards under 720px (UX-B-014): both are named Employees. Exact, so "View Devi D" is not matched.
+  await hm.getByLabel("Employees", { exact: true }).getByRole("link", { name: "Devi D", exact: true }).click({ timeout: 15_000 });
   await hm.getByRole("tab", { name: "Family" }).click({ timeout: 15_000 });
   await expect(hm.getByRole("region", { name: "Family members" })).toContainText(`${name} · Sibling`, { timeout: 15_000 });
   await expect(hm.getByRole("region", { name: "Nominations" })).toContainText(`Group insurance · ${name}`);
@@ -70,5 +71,5 @@ test("Devi adds a family member and nominates them; HR sees the nomination", asy
   await expect(nominations.getByRole("button", { name: "Add Group insurance nominees" })).toBeVisible({ timeout: 15_000 });
   await members.getByRole("button", { name: `Remove ${name}` }).click();
   await devi.getByRole("dialog", { name: `Remove ${name}` }).getByRole("button", { name: "Remove" }).click();
-  await expect(devi.getByRole("main").getByRole("status")).toContainText(`${name} removed.`, { timeout: 15_000 });
+  await expect(devi.getByRole("status").filter({ hasText: `${name} removed.` })).toBeVisible({ timeout: 15_000 });
 });

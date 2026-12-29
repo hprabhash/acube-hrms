@@ -5,6 +5,7 @@ package employees
 import "net/http"
 
 func (x problem) VisitUpdateMyContactResponse(w http.ResponseWriter) error       { return x.Write(w) }
+func (x problem) VisitUpdateMyAboutResponse(w http.ResponseWriter) error         { return x.Write(w) }
 func (x problem) VisitCreateMyChangeRequestResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitListMyChangeRequestsResponse(w http.ResponseWriter) error  { return x.Write(w) }
 func (x problem) VisitCancelMyChangeRequestResponse(w http.ResponseWriter) error { return x.Write(w) }
@@ -39,5 +40,12 @@ func (x problem) VisitSetPrimaryBankAccountResponse(w http.ResponseWriter) error
 func (x problem) VisitVerifyBankAccountResponse(w http.ResponseWriter) error     { return x.Write(w) }
 func (x problem) VisitCloseBankAccountResponse(w http.ResponseWriter) error      { return x.Write(w) }
 
-func (x problem) VisitListMyTeamResponse(w http.ResponseWriter) error      { return x.Write(w) }
-func (x problem) VisitGetMyTeamMemberResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitListMyTeamResponse(w http.ResponseWriter) error              { return x.Write(w) }
+func (x problem) VisitGetMyTeamMemberResponse(w http.ResponseWriter) error         { return x.Write(w) }
+func (x problem) VisitExportEmployeeDirectoryResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitBulkAnnounceResponse(w http.ResponseWriter) error            { return x.Write(w) }
+func (x problem) VisitBulkAssignManagerResponse(w http.ResponseWriter) error       { return x.Write(w) }
+func (x problem) VisitBulkMoveBranchResponse(w http.ResponseWriter) error          { return x.Write(w) }
+func (x problem) VisitBulkRequestDocumentResponse(w http.ResponseWriter) error     { return x.Write(w) }
+func (x problem) VisitBulkRevokeAccessResponse(w http.ResponseWriter) error        { return x.Write(w) }
+func (x problem) VisitListMyDocumentRequestsResponse(w http.ResponseWriter) error  { return x.Write(w) }

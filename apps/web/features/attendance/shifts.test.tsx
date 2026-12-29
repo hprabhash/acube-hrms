@@ -9,7 +9,7 @@ import { areas } from "@/features/policy-settings/test-fixtures";
 import { EmployeeAttendance } from "./employee-attendance";
 import { EmployeeShift, ShiftsAndRules } from "./shifts";
 
-const SRC = "Provisional default (BR-ATT-001): research 2026-12-15 items 3 and 17";
+const SRC = "Provisional default (BR-ATT-001): research 2026-12-15 items 3 and 17, KA Shops and Establishments Act";
 const rules = [
   { stateCode: "IN-KA", name: "Karnataka", dailyCapMinutes: 540, nightStart: "19:00", nightEnd: "06:00", source: SRC },
   { stateCode: "IN-TN", name: "Tamil Nadu", dailyCapMinutes: 480, nightStart: "20:00", nightEnd: "06:00", source: SRC },
@@ -96,7 +96,7 @@ describe("ShiftsAndRules", () => {
     expect(within(shifts).getByText("09:00–18:00")).toBeTruthy();
     expect(within(shifts).getByText("18:30–03:30 (next day)")).toBeTruthy();
     expect(within(shifts).getByText(/Chennai head office/)).toBeTruthy();
-    expect(within(shifts).getByText(/Provisional default \(BR-ATT-001\)/)).toBeTruthy();
+    expect(within(shifts).getByText(/Provisional default/)).toBeTruthy();
     const rulesCard = screen.getByRole("region", { name: "Attendance rules" });
     expect(within(rulesCard).getByText("Late mark")).toBeTruthy();
     expect(within(rulesCard).getByText(/After a 15-minute grace · recorded only/)).toBeTruthy();
@@ -105,14 +105,14 @@ describe("ShiftsAndRules", () => {
     expect(within(rulesCard).getByText("Under 4 h 30 m worked · flagged for HR")).toBeTruthy();
     expect(within(rulesCard).getByText("Absent?")).toBeTruthy();
     expect(within(rulesCard).getByText("No check-in and no leave · flagged for HR to confirm as loss of pay")).toBeTruthy();
-    expect(within(rulesCard).getByText(/Source: Owner decision 2026-12-16 \(items 2, 3\)/)).toBeTruthy();
-    expect(within(rulesCard).getByText(/Not used \(BR-DATA-001\)/)).toBeTruthy();
+    expect(within(rulesCard).getByText(/Source: Default set on 16 Dec 2026/)).toBeTruthy();
+    expect(within(rulesCard).getByText(/^Not used$/)).toBeTruthy();
     expect(within(rulesCard).getByText(/Requested and approved like leave · counts as present/)).toBeTruthy();
     expect(within(rulesCard).queryByRole("button", { name: /Change/ })).toBeNull();
     const limits = screen.getByRole("table", { name: /State limits/ });
     expect(within(limits).getByRole("row", { name: /Karnataka 9h 00m 19:00–06:00/ })).toBeTruthy();
     expect(within(limits).getByRole("row", { name: /State not set 8h 00m 19:00–07:00/ })).toBeTruthy();
-    expect(within(limits).getAllByText(SRC).length).toBe(3);
+    expect(within(limits).getAllByText("Provisional default: KA Shops and Establishments Act").length).toBe(3);
     const guards = screen.getByRole("region", { name: "Night-work safeguards" });
     expect(within(guards).getByText(/Not complete/)).toBeTruthy();
     expect(within(guards).getByText(/OSH Code s\.43/)).toBeTruthy();

@@ -49,7 +49,8 @@ test("an administrator creates and retires a custom role", async ({ page }, info
   await dialog.getByLabel("Start from").selectOption({ label: "Project manager" });
   await dialog.getByLabel(/What is it for/).fill("Leads client delivery");
   await dialog.getByRole("button", { name: "Create role" }).click();
-  await expect(main.getByRole("status")).toHaveText(`${name} created. Based on Project manager. Assign people from the list.`);
+  // Outcomes are toasts (D-68), outside the page's main region.
+  await expect(page.getByRole("status", { name: "Role created" })).toContainText(`${name} created. Based on Project manager. Assign people from the list.`);
 
   const role = main.getByRole("region", { name, exact: true });
   await expect(role).toContainText("Custom");
@@ -58,6 +59,6 @@ test("an administrator creates and retires a custom role", async ({ page }, info
 
   await role.getByRole("button", { name: `Retire ${name}` }).click();
   await page.getByRole("dialog", { name: `Retire ${name}?` }).getByRole("button", { name: "Retire role" }).click();
-  await expect(main.getByRole("status")).toHaveText(`${name} retired.`);
+  await expect(page.getByRole("status", { name: "Role retired" })).toContainText(`${name} retired.`);
   await expect(main.getByRole("list", { name: "Roles" }).getByRole("listitem").last()).toContainText("Retired");
 });

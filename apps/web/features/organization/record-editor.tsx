@@ -2,7 +2,8 @@
 // One add/edit dialog for organization records (branches, departments, designations):
 // fields are described, values are kept as text, and the API's refusals land on the field
 // they name or in the dialog's message.
-import { useEffect, useState } from "react";
+import { fullLoad } from "@/lib/full-load";
+import { useState } from "react";
 import { FormDialog, SelectField, TextField } from "@/components/app/kit";
 import { fieldMessage } from "@/components/app/use-load";
 import { failMessage, type Result } from "@/lib/api-result";
@@ -82,16 +83,18 @@ export function RecordEditor<T>({
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
+  // The initial values are read when the dialog opens: `open` is compared while rendering, so the
+  // dialog never shows the values it was closed with.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
     if (open) {
       setValues(initial);
       setFrom("");
       setErrors({});
       setProblem(null);
     }
-    // The initial values are read when the dialog opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }
 
   const shown = fields.filter((f) => !(editing && f.createOnly));
 
@@ -120,7 +123,7 @@ export function RecordEditor<T>({
       return;
     }
     if (r.kind === "signed_out") {
-      window.location.assign("/sign-in");
+      fullLoad("/sign-in");
       return;
     }
     if (r.kind === "conflict") {

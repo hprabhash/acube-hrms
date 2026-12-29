@@ -226,7 +226,7 @@ describe("SettlementPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Approve" }));
     d = screen.getByRole("dialog", { name: "Approve the settlement for Kavya Iyer?" });
     await userEvent.click(within(d).getByRole("button", { name: "Approve and lock" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Approved and locked. Pay it with the next bank advice, then mark it paid.");
+    expect((await screen.findByRole("status", { name: "Settlement approved" })).textContent).toContain("Approved and locked. Pay it with the next bank advice, then mark it paid.");
     expect(calls.filter((c) => c.url.endsWith("/approve")).length).toBe(3);
   });
 
@@ -265,7 +265,7 @@ describe("SettlementPage", () => {
   });
 
   it("computes again with the inputs payroll enters, keeping those last entered", async () => {
-    let reply: Reply | undefined;
+    let reply: Reply | undefined = undefined;
     const { api, calls } = pageApi(detailOf({ separationType: "termination", noticePayInLieuDays: 10, earnedLeaveEntered: "8" }), (c) =>
       c.url.endsWith("/compute") ? reply : undefined,
     );
@@ -278,7 +278,7 @@ describe("SettlementPage", () => {
     await userEvent.clear(leave);
     await userEvent.type(leave, "12.5");
     await userEvent.click(within(d).getByRole("button", { name: "Compute" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Computed again from today's records. Someone else approves it.");
+    expect((await screen.findByRole("status", { name: "Settlement computed" })).textContent).toContain("Computed again from today's records. Someone else approves it.");
     // Z-27c: a termination's compute also says how it is recorded (before Z-27c, the four inputs only).
     expect(calls.find((c) => c.url.endsWith("/compute"))!.body).toEqual({
       noticePayInLieuDays: 10,
@@ -325,7 +325,7 @@ describe("SettlementPage", () => {
     await userEvent.clear(reason);
     await userEvent.type(reason, "Violence at the site");
     await userEvent.click(within(d).getByRole("button", { name: "Compute" }));
-    await screen.findByRole("status");
+    await screen.findByRole("status", { name: "Settlement computed" });
     // Z-27c: a termination's compute also says how it is recorded (both false: a plain termination);
     // before Z-27c the body had only the four inputs.
     expect(calls.find((c) => c.url.endsWith("/compute"))!.body).toEqual({
@@ -349,7 +349,7 @@ describe("SettlementPage", () => {
     expect(record.value).toBe("misconduct");
     await userEvent.selectOptions(record, "retrenchment");
     await userEvent.click(within(d).getByRole("button", { name: "Compute" }));
-    await screen.findByRole("status");
+    await screen.findByRole("status", { name: "Settlement computed" });
     expect(calls.find((c) => c.url.endsWith("/compute"))!.body).toMatchObject({ retrenchment: true, misconduct: false });
   });
 
@@ -360,7 +360,7 @@ describe("SettlementPage", () => {
     const d = screen.getByRole("dialog", { name: "Compute the settlement again" });
     expect(within(d).queryByLabelText("Termination recorded as")).toBeNull();
     await userEvent.click(within(d).getByRole("button", { name: "Compute" }));
-    await screen.findByRole("status");
+    await screen.findByRole("status", { name: "Settlement computed" });
     expect(calls.find((c) => c.url.endsWith("/compute"))!.body).not.toHaveProperty("retrenchment");
   });
 
@@ -427,7 +427,7 @@ describe("SettlementPage", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Mark paid" }));
     await userEvent.click(within(screen.getByRole("dialog", { name: "Mark the settlement for Kavya Iyer paid?" })).getByRole("button", { name: "Mark paid" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Marked paid. The exit is closed.");
+    expect((await screen.findByRole("status", { name: "Settlement marked paid" })).textContent).toContain("Marked paid. The exit is closed.");
     expect(calls.some((c) => c.url === "/payroll/runs/r1/disburse" && c.method === "POST")).toBe(true);
     expect((await screen.findAllByText("Paid")).length).toBe(2); // the run's status and the F&F status
   });

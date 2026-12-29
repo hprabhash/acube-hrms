@@ -29,6 +29,10 @@ type FilingDueRule struct {
 	TDSMarchDepositDay int
 	StatementDates     [4]MonthDay
 	LWFDays            map[string]int
+	// PTDays is the professional tax statement's due date per PT code, days after the statement's
+	// period ends (UX-D-038; owner decision D-80 (10)): empty by default, set by payroll per state.
+	// A code without one keeps Karnataka's s.6A rule when it is KA, and has no due date otherwise.
+	PTDays map[string]int
 }
 
 // MonthDay is a day of a calendar month, without the year.
@@ -80,6 +84,16 @@ func (r FilingDueRule) LWFDue(state string, month time.Time) (time.Time, bool) {
 	return monthEnd(month).AddDate(0, 0, days), true
 }
 
+// PTDue is the due date of a PT code's statement whose period ends in a month; false when the rule
+// names no days for that code.
+func (r FilingDueRule) PTDue(code string, periodEnd time.Time) (time.Time, bool) {
+	days, ok := r.PTDays[code]
+	if !ok {
+		return time.Time{}, false
+	}
+	return monthEnd(periodEnd).AddDate(0, 0, days), true
+}
+
 type filingDueJSON struct {
 	PFDays             *int           `json:"pfDays"`
 	ESIDays            *int           `json:"esiDays"`
@@ -87,11 +101,13 @@ type filingDueJSON struct {
 	TDSMarchDepositDay *int           `json:"tdsMarchDepositDay"`
 	StatementDue       []string       `json:"statementDue"`
 	LWFDays            map[string]int `json:"lwfDays"`
+	PTDays             map[string]int `json:"ptDays,omitempty"`
 }
 
 var (
 	monthDayPattern = regexp.MustCompile(`^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$`)
 	statePattern    = regexp.MustCompile(`^[A-Z]{2}$`)
+	ptCodePattern   = regexp.MustCompile(`^[A-Z][A-Z-]{1,19}$`)
 )
 
 func (j filingDueJSON) rule(v Version) (FilingDueRule, error) {
@@ -122,11 +138,21 @@ func (j filingDueJSON) rule(v Version) (FilingDueRule, error) {
 		}
 		r.LWFDays[state] = days
 	}
+	r.PTDays = map[string]int{}
+	for code, days := range j.PTDays {
+		if !ptCodePattern.MatchString(code) || days < 0 || days > 60 {
+			return r, bad("give each professional tax state's code (MH) and 0 to 60 days")
+		}
+		r.PTDays[code] = days
+	}
 	return r, nil
 }
 
 func (r FilingDueRule) json() filingDueJSON {
 	j := filingDueJSON{PFDays: &r.PFDays, ESIDays: &r.ESIDays, TDSDepositDay: &r.TDSDepositDay, TDSMarchDepositDay: &r.TDSMarchDepositDay, LWFDays: r.LWFDays}
+	if len(r.PTDays) > 0 {
+		j.PTDays = r.PTDays
+	}
 	for _, md := range r.StatementDates {
 		j.StatementDue = append(j.StatementDue, fmt.Sprintf("%02d-%02d", md.Month, md.Day))
 	}

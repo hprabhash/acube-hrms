@@ -6,9 +6,11 @@
 // line, "Submit to payroll" and the window. Not built: the PF contribution card (voluntary PF)
 // and proofs (TAX-002).
 import { createContext, use, useEffect, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Info, Lock } from "lucide-react";
+import { PfContributionCard } from "./vpf";
+import { ChevronLeft, ChevronRight, Info, Lock, Save, Send } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import {
+  Busy,
   buttonClass,
   cardClass,
   EmptyState,
@@ -18,6 +20,7 @@ import {
 } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/features/employees/employees";
@@ -209,7 +212,6 @@ function DeclarationForm({
   const [draft, setDraft] = useState<V>(() => withOther(initial.values));
   const [step, setStep] = useState<Step>("c80");
   const [busy, setBusy] = useState<"" | "regime" | "save" | "submit">("");
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
   const [estimate, setEstimate] = useState<Estimate>({ kind: "loading" });
@@ -246,7 +248,6 @@ function DeclarationForm({
 
   const set = (f: (v: V) => V) => {
     setDraft(f);
-    setMessage("");
     setError("");
   };
 
@@ -278,9 +279,10 @@ function DeclarationForm({
     const saved = await put({ ...decl.values, regime: draft.regime });
     setBusy("");
     if (saved)
-      setMessage(
-        `${draft.regime === "new" ? "New" : "Old"} regime saved. Submit your declaration for payroll to use it.`,
-      );
+      toasts.success({
+        title: "Regime saved",
+        description: `${draft.regime === "new" ? "New" : "Old"} regime saved. Submit your declaration for payroll to use it.`,
+      });
   }
 
   async function save() {
@@ -288,9 +290,10 @@ function DeclarationForm({
     const saved = await put(draft);
     setBusy("");
     if (saved)
-      setMessage(
-        "Declaration saved. Submit it when you're ready for payroll to use it.",
-      );
+      toasts.success({
+        title: "Declaration saved",
+        description: "Declaration saved. Submit it when you're ready for payroll to use it.",
+      });
   }
 
   async function submit() {
@@ -300,9 +303,10 @@ function DeclarationForm({
       const r = await submitMyDeclaration(api, year);
       if (r.kind === "ok") {
         setDecl(r.data);
-        setMessage(
-          "Submitted to payroll. Payroll uses it from the next run they compute; change it later and submit again.",
-        );
+        toasts.success({
+          title: "Declaration submitted",
+          description: "Submitted to payroll. Payroll uses it from the next run they compute; change it later and submit again.",
+        });
       } else if (r.kind === "signed_out") goToSignIn();
       else
         setError(
@@ -343,8 +347,8 @@ function DeclarationForm({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* The design's .pgrid2 (one column below 760px); one column below 1100px until its PF card is built, so the regime card isn't squeezed (IMP-106). */}
-      <div className="grid grid-cols-2 items-start gap-5 max-[1100px]:grid-cols-1">
+      {/* The design's .pgrid2 (one column below 760px): the regime card beside the PF contribution card (UX-D-021). */}
+      <div className="grid grid-cols-2 items-start gap-5 max-[760px]:grid-cols-1">
         <RegimeCard
           estimate={estimate}
           regime={draft.regime}
@@ -354,6 +358,7 @@ function DeclarationForm({
           onPick={(regime) => set((v) => ({ ...v, regime }))}
           onSave={saveRegime}
         />
+        <PfContributionCard api={api} />
       </div>
       {draft.regime === "new" && (
         <div
@@ -478,7 +483,7 @@ function DeclarationForm({
             onClick={() => setStep(STEPS[stepIndex - 1]![0])}
             disabled={stepIndex === 0}
           >
-            <ChevronLeft aria-hidden="true" className="size-3.5" />
+            <ChevronLeft aria-hidden="true" className="size-4" />
             Previous
           </button>
           <button
@@ -488,7 +493,7 @@ function DeclarationForm({
             disabled={stepIndex === STEPS.length - 1}
           >
             Next
-            <ChevronRight aria-hidden="true" className="size-3.5" />
+            <ChevronRight aria-hidden="true" className="size-4" />
           </button>
           {!readOnly && (
             <>
@@ -497,30 +502,26 @@ function DeclarationForm({
                 className={buttonClass}
                 onClick={save}
                 disabled={busy !== ""}
-                aria-busy={busy === "save"}
               >
-                Save declaration
+                <Busy busy={busy === "save"} label="Saving the declaration" icon={Save}>
+                  Save declaration
+                </Busy>
               </button>
               <button
                 type="button"
                 className={primaryClass}
                 onClick={submit}
                 disabled={busy !== ""}
-                aria-busy={busy === "submit"}
               >
-                Submit to payroll
+                <Busy busy={busy === "submit"} label="Submitting to payroll" icon={Send}>
+                  Submit to payroll
+                </Busy>
               </button>
             </>
           )}
-          {(message || error) && (
-            <p
-              role={error ? "alert" : "status"}
-              className={cn(
-                "basis-full text-[13px]",
-                error ? "text-ac-error" : "text-ac-success",
-              )}
-            >
-              {error || message}
+          {error && (
+            <p role="alert" className="basis-full text-[13px] text-ac-error">
+              {error}
             </p>
           )}
         </div>
@@ -1116,9 +1117,10 @@ function RegimeCard({
             className={primaryClass}
             onClick={onSave}
             disabled={busy || regime === savedRegime}
-            aria-busy={busy}
           >
-            Save regime
+            <Busy busy={busy} label="Saving the regime" icon={Save}>
+              Save regime
+            </Busy>
           </button>
         )}
       </div>
@@ -1188,7 +1190,7 @@ function Meter({ raw, limit }: { raw: bigint; limit: bigint }) {
       >
         <span
           className={cn(
-            "block h-full rounded transition-[width] duration-300 motion-reduce:transition-none",
+            "block h-full rounded transition-[width] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none",
             raw > limit ? "bg-ac-warning" : "bg-ac-c2",
           )}
           style={{ width: `${pct}%` }}

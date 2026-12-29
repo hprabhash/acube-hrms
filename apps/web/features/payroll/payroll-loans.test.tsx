@@ -202,3 +202,17 @@ describe("A loan's tax terms (Z-25d)", () => {
     expect(within(active).getByText("Medical: no perquisite")).toBeTruthy();
   });
 });
+
+// D-75 (UX-D-043): Export recovery schedule, for holders of payroll.loans.export only.
+describe("PayrollLoans export", () => {
+  it("shows Export recovery schedule only to a holder of the loan export", async () => {
+    const f = setup();
+    const { unmount } = render(<PayrollLoans api={f.api} canManage selfId={null} />);
+    await screen.findByRole("region", { name: "Loans at a glance" });
+    expect(screen.queryByRole("button", { name: "Export recovery schedule" })).toBeNull();
+    unmount();
+    render(<PayrollLoans api={f.api} canManage selfId={null} canExport />);
+    await screen.findByRole("region", { name: "Loans at a glance" });
+    expect(screen.getByRole("button", { name: "Export recovery schedule" })).toBeTruthy();
+  });
+});

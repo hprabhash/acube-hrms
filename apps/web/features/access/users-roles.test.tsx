@@ -105,6 +105,18 @@ describe("RolesPanel", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it("finds a role by name in the role library (UX-B-034)", async () => {
+    const user = userEvent.setup();
+    const { api } = server();
+    render(<RolesPanel api={api} />);
+    const list = await screen.findByRole("list", { name: "Roles" });
+    await user.type(screen.getByRole("searchbox", { name: "Search roles" }), "hr");
+    expect(within(list).getAllByRole("listitem").map((li) => li.querySelector("button")?.textContent)).toEqual([expect.stringContaining("HRVersion 4")]);
+    await user.clear(screen.getByRole("searchbox", { name: "Search roles" }));
+    await user.type(screen.getByRole("searchbox", { name: "Search roles" }), "zz");
+    expect(screen.getByText("No role matches")).toBeTruthy();
+  });
+
   it("offers no editing without access.roles.assign", async () => {
     const { api } = server();
     render(<RolesPanel api={api} />);
@@ -133,7 +145,7 @@ describe("RolesPanel", () => {
     await user.click(screen.getByRole("button", { name: "Edit permissions for Project manager" }));
     await user.click(within(screen.getByRole("table", { name: "Permissions in the Project manager role" })).getByRole("checkbox", { name: "Use holidays.view" }));
     await user.click(screen.getByRole("button", { name: "Save changes" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Project manager saved. Holders get the new permissions at their next request.");
+    expect((await screen.findByRole("status", { name: "Permissions saved" })).textContent).toContain("Project manager saved. Holders get the new permissions at their next request.");
     expect(calls.find((c) => c.method === "PUT")!.body).toEqual({
       version: 2,
       permissions: [
@@ -155,7 +167,7 @@ describe("RolesPanel", () => {
       await user.click(screen.getByRole("button", { name: "Save changes" }));
     };
     await edit();
-    expect((await screen.findByRole("status")).textContent).toBe(
+    expect((await screen.findByRole("status", { name: "Sent for approval" })).textContent).toContain(
       "This change needs a second approval. A request was created under Security requests; Project manager stays as it is until it is approved.",
     );
     reply = [403, { status: 403, code: "delegation_self" }];
@@ -201,7 +213,7 @@ describe("RolesPanel", () => {
     await user.type(within(dialog).getByLabelText(/What is it for/), "Leads client delivery");
     await user.click(within(dialog).getByLabelText("Require two-step sign-in"));
     await user.click(within(dialog).getByRole("button", { name: "Create role" }));
-    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Delivery lead created. Based on Project manager. Assign people from the list."));
+    await waitFor(() => expect(screen.getByRole("status", { name: "Role created" }).textContent).toContain("Delivery lead created. Based on Project manager. Assign people from the list."));
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Delivery lead", description: "Leads client delivery", baseRoleId: "r-pm", requiresTwoStep: true });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("heading", { name: "Delivery lead" })).toBeTruthy();
@@ -218,7 +230,7 @@ describe("RolesPanel", () => {
     await user.selectOptions(within(dialog).getByLabelText("Start from"), "r-hr");
     await user.click(within(dialog).getByRole("button", { name: "Create role" }));
     await waitFor(() =>
-      expect(screen.getByRole("status").textContent).toBe(
+      expect(screen.getByRole("status", { name: "Role created" }).textContent).toContain(
         "Branch HR created. Its permissions from HR include sensitive ones, so they wait for a second administrator under Security requests.",
       ),
     );
@@ -262,7 +274,7 @@ describe("RolesPanel", () => {
     await user.clear(within(dialog).getByLabelText("Role name"));
     await user.type(within(dialog).getByLabelText("Role name"), "Delivery lead, Chennai");
     await user.click(within(dialog).getByRole("button", { name: "Save details" }));
-    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Delivery lead, Chennai saved."));
+    await waitFor(() => expect(screen.getByRole("status", { name: "Role details saved" }).textContent).toContain("Delivery lead, Chennai saved."));
     expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ name: "Delivery lead, Chennai", description: "Leads client delivery", requiresTwoStep: true });
 
     await user.click(within(screen.getByRole("region", { name: "Delivery lead" })).getByRole("button", { name: "Retire Delivery lead" }));
@@ -301,9 +313,58 @@ describe("RolesPanel", () => {
     expect(screen.queryByRole("button", { name: /Edit permissions for Delivery lead/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Edit details for Delivery lead/ })).toBeNull();
   });
+
+  it("shows the people with the role, their scope, last sign-in, two-step and account, and finds one by name (UX-B-034, D-77)", async () => {
+    const user = userEvent.setup();
+    const holders = [
+      { userRoleId: "g1", user: asha, allBranches: true, branchIds: [], lastSignInAt: "2026-12-20T03:34:00Z" },
+      { userRoleId: "g2", user: chitra, allBranches: false, branchIds: ["b2"], lastSignInAt: null },
+    ];
+    const { api, calls } = server({ on: (c) => (c.url === "/roles/r-emp/holders" ? [200, { data: holders, others: 3 }] : c.url === "/roles/r-hr/holders" ? [200, { data: [], others: 0 }] : undefined) });
+    const { container } = render(<RolesPanel api={api} canSeeHolders timeZone="Asia/Kolkata" />);
+    const table = await screen.findByRole("table", { name: "People with the Employee role" });
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.textContent).toMatch(/Asha A.*ATS-000001.*All branches.*20 Dec 2026, 09:04.*On.*Active/);
+    expect(rows[1]!.textContent).toMatch(/Chitra C.*chitra@acube\.example.*1 branch.*Never.*Off.*Active/);
+    expect(within(rows[0]!).getByRole("link", { name: "View Asha A" }).getAttribute("href")).toBe("/admin/users?tab=people&user=u-asha");
+    // Holders outside the caller's scope are counted, never named.
+    expect(screen.getByText("3 more people hold this role outside the branches you can see.")).toBeTruthy();
+    await user.type(screen.getByRole("searchbox", { name: "Search people with the Employee role" }), "chit");
+    expect(within(table).getAllByRole("row").slice(1).map((r) => r.querySelector("th")?.textContent)).toEqual([expect.stringMatching(/Chitra C/)]);
+    expect(await axeViolations(container)).toEqual([]);
+    // Another role loads its own holders.
+    await user.click(within(screen.getByRole("list", { name: "Roles" })).getByRole("button", { name: /HR/ }));
+    expect(await screen.findByText("Nobody holds this role yet.")).toBeTruthy();
+    expect(calls.filter((c) => c.url.endsWith("/holders")).map((c) => c.url)).toEqual(["/roles/r-emp/holders", "/roles/r-hr/holders"]);
+  });
+
+  it("asks for no holders without users.view, and says so when they can't be loaded", async () => {
+    const { api, calls } = server();
+    const { unmount } = render(<RolesPanel api={api} />);
+    await screen.findByRole("list", { name: "Roles" });
+    expect(screen.queryByRole("heading", { name: "People with this role" })).toBeNull();
+    expect(calls.some((c) => c.url.endsWith("/holders"))).toBe(false);
+    unmount();
+    const failing = server({ on: (c) => (c.url.endsWith("/holders") ? [503, { type: "/problems/unavailable", title: "Unavailable", status: 503 }] : undefined) });
+    render(<RolesPanel api={failing.api} canSeeHolders timeZone="Asia/Kolkata" />);
+    expect(await screen.findByRole("heading", { name: "People with this role" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /Try again/ })).toBeTruthy();
+    // The permissions table is still there.
+    expect(screen.getByRole("table", { name: "Permissions in the Employee role" })).toBeTruthy();
+  });
 });
 
 describe("PeoplePanel", () => {
+  it("a search that finds nobody says so inside the list (UX-B-049)", async () => {
+    const { api } = server({ users: [] });
+    render(<PeoplePanel api={api} selfId="u-asha" />);
+    expect(await screen.findByText("No one matches")).toBeTruthy();
+    // UX-B-049: said where the rows would be, as a status, not as a second card with an icon.
+    expect(screen.getByText("No one matches").closest('[role="status"]')).not.toBeNull();
+    expect(document.querySelector(".lucide-inbox")).toBeNull();
+  });
+
   it("lists people with status and two-step, and searches and filters through the API", async () => {
     const user = userEvent.setup();
     const { api, calls } = server();
@@ -394,7 +455,7 @@ describe("PeoplePanel", () => {
     expect(await within(within(panel).getByRole("table", { name: "Grants" })).findByRole("row", { name: /Project manager/ })).toBeTruthy();
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ roleId: "r-pm", allBranches: true });
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(within(panel).getByRole("status").textContent).toMatch(/Project manager granted/);
+    expect((await screen.findByRole("status", { name: "Role granted" })).textContent).toMatch(/Project manager granted/);
   });
 
   it("offers only the branches in the administrator's own assignment scope (KL-77)", async () => {
@@ -410,7 +471,7 @@ describe("PeoplePanel", () => {
     await user.selectOptions(within(dialog).getByLabelText("Role"), "r-pm");
     await user.click(within(dialog).getByRole("checkbox", { name: "Pune" }));
     await user.click(within(dialog).getByRole("button", { name: "Grant role" }));
-    await screen.findByRole("status");
+    await screen.findByRole("status", { name: "Role granted" });
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ roleId: "r-pm", allBranches: false, branchIds: ["b2"] });
   });
 
@@ -427,7 +488,7 @@ describe("PeoplePanel", () => {
     expect(calls.some((c) => c.method === "POST")).toBe(false);
     await user.click(within(dialog).getByRole("checkbox", { name: "Pune" }));
     await user.click(within(dialog).getByRole("button", { name: "Grant role" }));
-    await screen.findByRole("status");
+    await screen.findByRole("status", { name: "Role granted" });
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ roleId: "r-pm", allBranches: false, branchIds: ["b2"] });
   });
 
@@ -455,7 +516,7 @@ describe("PeoplePanel", () => {
     await user.selectOptions(within(dialog).getByLabelText("Role"), "r-hr");
     expect(within(dialog).getByText("Needs a second approval")).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Request approval" }));
-    expect((await within(panel).findByRole("status")).textContent).toMatch(/Request sent for approval/);
+    expect((await screen.findByRole("status", { name: "Sent for approval" })).textContent).toMatch(/Request sent for approval/);
     expect(within(within(panel).getByRole("table", { name: "Grants" })).queryByRole("row", { name: /HR/ })).toBeNull();
   });
 
@@ -477,7 +538,7 @@ describe("PeoplePanel", () => {
     const { user, panel } = await openPerson("Chitra C");
     await user.click(await within(panel).findByRole("button", { name: "Revoke Project manager" }));
     await user.click(within(screen.getByRole("dialog", { name: "Revoke Project manager?" })).getByRole("button", { name: "Revoke" }));
-    expect((await within(panel).findByRole("status")).textContent).toMatch(/Project manager revoked/);
+    expect((await screen.findByRole("status", { name: "Role revoked" })).textContent).toMatch(/Project manager revoked/);
     expect(calls.find((c) => c.method === "DELETE")?.url).toBe("/users/u-chitra/roles/g-pm");
     expect(within(within(panel).getByRole("table", { name: "Grants" })).queryByRole("row", { name: /Project manager/ })).toBeNull();
   });
@@ -516,7 +577,7 @@ describe("PeoplePanel", () => {
     expect((await within(dialog).findByRole("alert")).textContent).toMatch(/administrator must remain/);
     refuse = false;
     await user.click(within(dialog).getByRole("button", { name: "Disable sign-in" }));
-    expect((await within(panel).findByRole("status")).textContent).toMatch(/sign-in is disabled/);
+    expect((await screen.findByRole("status", { name: "Sign-in disabled" })).textContent).toMatch(/sign-in is disabled/);
     expect(within(panel).getByText("Disabled")).toBeTruthy();
     expect(within(panel).getByRole("button", { name: "Enable sign-in" })).toBeTruthy();
     expect(calls.filter((c) => c.url.endsWith("/disable")).at(-1)?.body).toEqual({ reason: "left_company", note: "Moved abroad." });
@@ -544,11 +605,11 @@ describe("PeoplePanel", () => {
     ]);
     await user.selectOptions(reason, "Returned");
     await user.click(within(dialog).getByRole("button", { name: "Enable sign-in" }));
-    expect((await within(panel).findByRole("status")).textContent).toMatch(/second approval/);
+    expect((await screen.findByRole("status", { name: "Sent for approval" })).textContent).toMatch(/second approval/);
     expect(calls.filter((c) => c.url.endsWith("/enable")).at(-1)?.body).toEqual({ reason: "returned" });
     await user.click(within(panel).getByRole("button", { name: "Sign out everywhere" }));
     await user.click(within(screen.getByRole("dialog", { name: "Sign Chitra C out everywhere?" })).getByRole("button", { name: "Sign out everywhere" }));
-    expect((await within(panel).findByRole("status")).textContent).toMatch(/signed out of every session/);
+    expect((await screen.findByRole("status", { name: "Signed out everywhere" })).textContent).toMatch(/signed out of every session/);
     expect(calls.some((c) => c.method === "DELETE" && c.url === "/users/u-chitra/sessions")).toBe(true);
   });
 
@@ -592,7 +653,7 @@ describe("PeoplePanel", () => {
     expect((await within(dialog).findByRole("alert")).textContent).toMatch(/recovery is open/);
     refuse = false;
     await user.click(within(dialog).getByRole("button", { name: "Forget trusted browsers" }));
-    expect((await within(panel).findByRole("status")).textContent).toMatch(/two-step verification again/);
+    expect((await screen.findByRole("status", { name: "Trusted browsers forgotten" })).textContent).toMatch(/two-step verification again/);
     expect(calls.filter((c) => c.method === "DELETE" && c.url === "/users/u-chitra/trusted-devices")).toHaveLength(2);
     dialog = screen.queryByRole("dialog", { name: "Forget Chitra C's trusted browsers?" }) as HTMLElement;
     expect(dialog).toBeNull();
@@ -629,7 +690,7 @@ describe("PeoplePanel", () => {
     expect((await within(dialog).findByRole("alert")).textContent).toMatch(/can't be used/);
     answer = [200, { ...chitra, email: "chitra.new@acube.example" }];
     await user.click(within(dialog).getByRole("button", { name: "Recover account" }));
-    expect((await within(panel).findByRole("status")).textContent).toMatch(/sign-in email was changed.*old and the new address/);
+    expect((await screen.findByRole("status", { name: "Account recovered" })).textContent).toMatch(/sign-in email was changed.*old and the new address/);
     expect(within(panel).getByText(/chitra\.new@acube\.example/)).toBeTruthy();
     expect(calls.filter((c) => c.url.endsWith("/recovery")).at(-1)?.body).toEqual({ action: "change_email", email: "chitra.new@acube.example" });
   });
@@ -643,7 +704,7 @@ describe("PeoplePanel", () => {
     let dialog = screen.getByRole("dialog", { name: "Recover Chitra C's account" });
     await user.click(within(dialog).getByRole("radio", { name: "Reset authenticator app" }));
     await user.click(within(dialog).getByRole("button", { name: "Recover account" }));
-    expect((await within(panel).findByRole("status")).textContent).toMatch(/needs a second approval/);
+    expect((await screen.findByRole("status", { name: "Sent for approval" })).textContent).toMatch(/needs a second approval/);
     answer = [409, { status: 409, code: "no_change" }];
     await user.click(within(panel).getByRole("button", { name: "Recover account" }));
     dialog = screen.getByRole("dialog", { name: "Recover Chitra C's account" });
@@ -652,7 +713,7 @@ describe("PeoplePanel", () => {
     expect((await within(dialog).findByRole("alert")).textContent).toMatch(/nothing to recover/i);
     answer = [200, chitra];
     await user.click(within(dialog).getByRole("button", { name: "Recover account" }));
-    expect((await within(panel).findByRole("status")).textContent).toMatch(/Google account was unlinked/);
+    expect((await screen.findByRole("status", { name: "Account recovered" })).textContent).toMatch(/Google account was unlinked/);
     expect(calls.filter((c) => c.url.endsWith("/recovery")).map((c) => c.body)).toEqual([
       { action: "reset_authenticator" },
       { action: "unlink_google" },
@@ -713,7 +774,7 @@ describe("PeoplePanel", () => {
     const dialog = screen.getByRole("dialog", { name: "Disable Chitra C's sign-in?" });
     await user.selectOptions(within(dialog).getByRole("combobox", { name: "Reason" }), "Other");
     await user.click(within(dialog).getByRole("button", { name: "Disable sign-in" }));
-    await within(panel).findByRole("status");
+    await screen.findByRole("status", { name: "Sign-in disabled" });
     expect(within(screen.getByRole("table", { name: "People list" }).querySelector("tbody")!).getByRole("row", { name: /Chitra C/ }).textContent).toMatch(/Disabled/);
     await user.click(screen.getByRole("button", { name: "Search" }));
     await vi.waitFor(() =>

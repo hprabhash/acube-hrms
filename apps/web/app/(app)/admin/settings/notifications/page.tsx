@@ -3,11 +3,12 @@
 // API checks again.
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
-import { NoAccess, PageHeader, PageMain, TabLinks } from "@/components/app/kit";
+import { NoAccess, PageMain } from "@/components/app/kit";
 import { NotificationSettingsScreen } from "@/features/notifications/screens";
-import { SETTINGS_TABS } from "@/features/notifications/settings-tabs";
+import { SettingsWrap } from "@/features/notifications/settings-sections";
 import { holdsForAllBranches } from "@/lib/grant-scope";
 import { pageSession } from "@/lib/page-access";
+import { SettingsHeader } from "@/features/policy-settings/settings-header";
 
 export const metadata: Metadata = { title: "Notification settings" };
 
@@ -18,15 +19,23 @@ export default async function NotificationSettingsPage() {
     <>
       <AppHeader title="Notifications" />
       <PageMain>
-        <PageHeader title="Settings" description={`What people at ${session.organization.name} are told, and how.`} />
-        {manages ? (
-          <>
-            <TabLinks label="Settings sections" tabs={SETTINGS_TABS} current="notifications" />
-            <NotificationSettingsScreen csrfToken={session.csrfToken} />
-          </>
-        ) : (
-          <NoAccess what="notification settings" />
-        )}
+        <SettingsHeader
+          description={`What people at ${session.organization.name} are told, and how.`}
+          csrfToken={session.csrfToken}
+          timeZone={session.organization.timezone}
+          glance={manages}
+          auditLog={holdsForAllBranches(session.permissions, "audit.view")}
+        />
+        {/* The Settings section library beside the section (UX-B-035; Settings.dc.html `st-wrap`). */}
+        <SettingsWrap current={manages ? "notifications" : null}>
+          {manages ? (
+            <>
+              <NotificationSettingsScreen csrfToken={session.csrfToken} />
+            </>
+          ) : (
+            <NoAccess what="notification settings" />
+          )}
+        </SettingsWrap>
       </PageMain>
     </>
   );

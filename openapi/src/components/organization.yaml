@@ -142,8 +142,11 @@ OrgCode:
   pattern: "^[A-Z0-9][A-Z0-9_-]{0,19}$"
 Branch:
   type: object
-  required: [id, code, name, city, state, stateCode, defaultShiftId, status, version]
+  required: [id, code, name, city, state, stateCode, defaultShiftId, status, headOffice, version]
   properties:
+    headOffice:
+      type: boolean
+      description: The company's head office, at most one (UX-B-026, D-79); moved with PUT /branches/{branchId}/head-office.
     stateCode:
       type: [string, "null"]
       description: The state's ISO code (IN-TN, IN-KA, IN-MH, IN-TG), derived from state for the four with shift settings (IMP-146); null uses the company values.
@@ -178,8 +181,12 @@ BranchSummary:
   description: >-
     The branch card's figures (Z-51b; Organisation.dc.html), read from the data that holds them;
     on the branch list and a branch's read only.
-  required: [activePeople, holidaysThisYear, geofenceRadiusM, ptRegistered]
+  required: [activePeople, holidaysThisYear, geofenceRadiusM, ptRegistered, openPositions]
   properties:
+    openPositions:
+      type: integer
+      minimum: 0
+      description: The positions of the branch's open job openings (D-80 (5)); a count only.
     activePeople:
       type: integer
       minimum: 0
@@ -261,6 +268,14 @@ Department:
       $ref: "./common.yaml#/schemas/ActiveStatus"
     version:
       $ref: "./common.yaml#/schemas/Version"
+    headcount:
+      type: integer
+      minimum: 0
+      description: >-
+        Only on `GET /departments`, and only for a caller who may read the directory
+        (`employees.directory.view`): the people employed today (joined, not yet left; a new
+        joiner counts once the joining is confirmed, as in the headcount report) whose position
+        today is in this department. Sub-departments are not added in.
 DepartmentCreate:
   type: object
   additionalProperties: false

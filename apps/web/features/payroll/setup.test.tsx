@@ -69,6 +69,36 @@ function settingsApi(over: (c: Call) => [number, unknown?] | undefined = () => u
 }
 
 describe("PayrollSettings", () => {
+  // D-77 (UX-D-028): the registrations payslips and filings print, read from the company's legal details.
+  it("shows the company's statutory registrations read-only, with where to change them", async () => {
+    const legal = {
+      legalName: "Fictional Example Technologies Private Limited", registeredAddress: null, pan: "AAACF1234E", tan: "BLRF12345E", gstin: null,
+      epfEstablishmentCode: "KNBNG0012345000", esiEmployerCode: "53000123450001001", ptRegistration: "PTEC/BLR/000123", lwfRegistration: null,
+      shopsActRegistration: null, signatoryName: null, signatoryDesignation: null, canChange: false,
+    };
+    const { api } = settingsApi((c) => (c.url === "/organization/legal-details" ? [200, legal] : undefined));
+    const { container, unmount } = render(<PayrollSettings api={api} canManage />);
+    const card = await screen.findByRole("region", { name: "Statutory registrations" });
+    const items = Object.fromEntries(within(card).getAllByRole("term").map((t) => [t.textContent, t.nextElementSibling?.textContent]));
+    expect(items).toMatchObject({
+      "EPF establishment code": "KNBNG0012345000",
+      "ESI employer code": "53000123450001001",
+      "Professional tax registration": "PTEC/BLR/000123",
+      "Labour Welfare Fund registration": "Not set",
+      PAN: "AAACF1234E",
+      TAN: "BLRF12345E",
+      GSTIN: "Not set",
+    });
+    expect(within(card).queryByRole("link", { name: /Change in organisation settings/ })).toBeNull();
+    expect(within(card).getByText(/An organisation administrator changes them/)).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+    unmount();
+    const editable = settingsApi((c) => (c.url === "/organization/legal-details" ? [200, { ...legal, canChange: true }] : undefined));
+    render(<PayrollSettings api={editable.api} canManage />);
+    const link = await screen.findByRole("link", { name: "Change in organisation settings" });
+    expect(link.getAttribute("href")).toBe("/admin/settings/organisation");
+  });
+
   // Z-52b (KL-121): a change dated ahead, as the Effective-From header.
   it("dates a payroll settings change ahead", async () => {
     const { api, calls } = settingsApi((c) =>
@@ -83,7 +113,7 @@ describe("PayrollSettings", () => {
     await userEvent.click(await screen.findByRole("radio", { name: "From a later day" }));
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2027-04-01" } });
     await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Payroll settings saved. It applies from 1 Apr 2027");
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toContain("Payroll settings saved. It applies from 1 Apr 2027");
     expect(calls.find((c) => c.method === "PUT")?.headers.get("Effective-From")).toBe("2027-04-01");
   });
 
@@ -115,7 +145,7 @@ describe("PayrollSettings", () => {
       ...cycleDefaults,
       payDateRule: "fixed_day",
     });
-    expect((await screen.findByRole("status")).textContent).toContain("Settings saved");
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toContain("Settings saved");
   });
 
   // IMP-163 (owner decisions 2026-12-16 items 7, 8, F3): the pay date rule, the inputs cutoff, the
@@ -160,7 +190,7 @@ describe("PayrollSettings", () => {
       gratuityPercent: "4.81",
       maternityMedicalBonus: "3500.00",
     });
-    expect((await screen.findByRole("status")).textContent).toMatch(/already approved keeps the values it used/);
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toMatch(/already approved keeps the values it used/);
   });
 
   // Z-22b (KL-103; the gratuity defaults of 2026-12-15, Q5): coverage is never switched off without a
@@ -193,7 +223,7 @@ describe("PayrollSettings", () => {
       gratuityInterestPercent: "9.5",
     });
     expect(calls.find((c) => c.method === "PUT")?.body).not.toHaveProperty("gratuityPeakHeadcount");
-    expect((await screen.findByRole("status")).textContent).toContain("Settings saved");
+    expect((await screen.findByRole("status", { name: "Settings saved" })).textContent).toContain("Settings saved");
   });
 
   it("puts the server's refusal on the field", async () => {
@@ -251,6 +281,26 @@ describe("PayrollSettings", () => {
     expect(screen.getByText(/1 October 2026/)).toBeTruthy();
     await userEvent.selectOptions(pt, "MH");
     expect(screen.queryByText(/municipal corporation|1 October 2026/i)).toBeNull();
+  });
+
+  // UX-D-029: the components table's search and kind segment.
+  it("filters the components by kind and by a search", async () => {
+    render(<PayrollSettings api={settingsApi().api} canManage={false} />);
+    const table = await screen.findByRole("table", { name: "Salary components" });
+    const rows = () => within(table).getAllByRole("row").length - 1;
+    const total = rows();
+    const kind = screen.getByRole("radiogroup", { name: "Kind" });
+    const earnings = within(kind).getByRole("radio", { name: /^Earnings \d+$/ });
+    const n = Number(earnings.getAttribute("aria-label")!.split(" ")[1]);
+    await userEvent.click(earnings);
+    expect(earnings.getAttribute("aria-checked")).toBe("true");
+    expect(rows()).toBe(n);
+    expect(within(table).queryByText("Deduction")).toBeNull();
+    await userEvent.click(within(kind).getByRole("radio", { name: /^All / }));
+    expect(rows()).toBe(total);
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search components" }), "house rent");
+    expect(within(table).getAllByRole("row")).toHaveLength(2);
+    expect(within(table).getByRole("cell", { name: "House rent allowance" })).toBeTruthy();
   });
 
   it("lists components and adds one, refusing a code in use", async () => {
@@ -508,6 +558,31 @@ describe("SalaryStructures", () => {
     expect(screen.queryByLabelText("Annual CTC (₹)")).toBeNull();
   });
 
+  // UX-D-033, UX-D-034 (Salary.dc.html L2456, L2466): the Templates tab with its count, and the
+  // template library with its header, count and a meta line for each structure.
+  it("names the tabs as the design and lists the structures as a template library", async () => {
+    render(<SalaryStructures api={salaryApi().api} canManage={false} />);
+    const tab = await screen.findByRole("tab", { name: /^Templates/ });
+    const lib = await screen.findByRole("navigation", { name: "Templates" });
+    const n = within(lib).getAllByRole("listitem").length;
+    expect(tab.textContent).toBe(`Templates${n}`);
+    expect(within(lib).getByRole("heading", { name: "Templates" })).toBeTruthy();
+    expect(within(lib).getAllByText(/^\d+ components?$/)).toHaveLength(n);
+    expect(within(lib).getAllByRole("button")[0]!.getAttribute("aria-current")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Employees" })).toBeTruthy();
+  });
+
+  it("a search that matches nobody says so inside the list (UX-B-049)", async () => {
+    const { api } = salaryApi(() => undefined);
+    render(<SalaryStructures api={api} canManage />);
+    await userEvent.click(await screen.findByRole("tab", { name: "Employees" }));
+    await screen.findByRole("table", { name: "Employees' salaries" });
+    await userEvent.type(screen.getByLabelText("Find an employee"), "zzz");
+    // UX-B-049: said where the rows would be, as a status, not as a second card with an icon.
+    expect(screen.getByText("No one matches").closest('[role="status"]')).not.toBeNull();
+    expect(document.querySelector(".lucide-inbox")).toBeNull();
+  });
+
   it("lists employees with the salary in force and records a revision", async () => {
     const { api, calls } = salaryApi((c) =>
       c.method === "POST" && c.url === "/employees/e2/salaries"
@@ -515,7 +590,7 @@ describe("SalaryStructures", () => {
         : undefined,
     );
     render(<SalaryStructures api={api} canManage />);
-    await userEvent.click(await screen.findByRole("tab", { name: "Employees' salaries" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Employees" }));
     const table = await screen.findByRole("table", { name: "Employees' salaries" });
     expect(within(table).getByRole("cell", { name: "₹12,00,000" })).toBeTruthy();
     expect(within(table).getByText("No salary recorded")).toBeTruthy();
@@ -536,7 +611,7 @@ describe("SalaryStructures", () => {
       effectiveFrom: "2026-11-02",
       reason: "Joining",
     });
-    expect((await screen.findByRole("status")).textContent).toContain("Salary recorded for Ravi S");
+    expect((await screen.findByRole("status", { name: "Salary recorded" })).textContent).toContain("Salary recorded for Ravi S");
   });
 
   it("explains refusals of a revision", async () => {
@@ -548,7 +623,7 @@ describe("SalaryStructures", () => {
     ];
     const { api } = salaryApi((c) => (c.method === "POST" && c.url === "/employees/e1/salaries" ? replies.shift() : undefined));
     render(<SalaryStructures api={api} canManage />);
-    await userEvent.click(await screen.findByRole("tab", { name: "Employees' salaries" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Employees" }));
     await userEvent.click(await screen.findByRole("button", { name: "Revise the salary of Asha A" }));
     const dialog = screen.getByRole("dialog");
     await userEvent.type(within(dialog).getByLabelText("Annual CTC (₹)"), "1300000");
@@ -580,7 +655,7 @@ describe("SalaryStructures", () => {
         : undefined,
     );
     render(<SalaryStructures api={api} canManage={false} />);
-    await userEvent.click(await screen.findByRole("tab", { name: "Employees' salaries" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Employees" }));
     expect(screen.queryByRole("button", { name: /Revise the salary/ })).toBeNull();
     await userEvent.click(await screen.findByRole("button", { name: "Salary history of Asha A" }));
     const dialog = await screen.findByRole("dialog", { name: "Salary history of Asha A" });

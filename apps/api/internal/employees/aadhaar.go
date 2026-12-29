@@ -158,7 +158,7 @@ func removeAadhaar(ctx context.Context, tx db.Tx, b db.Binding, employee openapi
 // GetEmployeeAadhaar answers the last 4 digits masked to records viewers covering the employee.
 func (h *Handlers) GetEmployeeAadhaar(ctx context.Context, req api.GetEmployeeAadhaarRequestObject) (api.GetEmployeeAadhaarResponseObject, error) {
 	var out api.EmployeeAadhaar
-	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+	err := h.AuditedRead(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
 		view, err := db.HasPermission(ctx, tx, recordsView)
 		if err != nil {
 			return err
@@ -181,8 +181,12 @@ func (h *Handlers) GetEmployeeAadhaar(ctx context.Context, req api.GetEmployeeAa
 		if !seeView && !seeManage {
 			return module.NotFound()
 		}
-		out, err = readAadhaar(ctx, tx, req.EmployeeId, seeManage)
-		return err
+		if out, err = readAadhaar(ctx, tx, req.EmployeeId, seeManage); err != nil {
+			return err
+		}
+		// D-80 (4): each read is audited, a sensitive view when it is someone else's.
+		return db.RecordSensitiveRead(ctx, tx, b, "employee.aadhaar_viewed", "employee", req.EmployeeId.String(), httpx.RequestIDFrom(ctx),
+			"aadhaar", req.EmployeeId.String(), nil)
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err

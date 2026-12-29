@@ -8,23 +8,25 @@
 // note and the joining date (If-Match); the offered CTC for those allowed to read it; and the
 // actions only for onboarding managers. A reminder notifies a joiner who can sign in (IMP-135); nothing
 // goes to the personal address yet (KL-108).
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, ChevronDown, ChevronUp, CircleAlert, Mail, Pause, Pencil, UserX } from "lucide-react";
+import { ArrowRight, Check, CircleAlert, Mail, Pause, Pencil, User, UserX } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { useFocusAfter } from "@/components/app/focus-after";
-import { buttonClass, ErrorState, FormDialog, LoadingRows, primaryClass, TextField } from "@/components/app/kit";
+import { Busy, buttonClass, ErrorState, FormDialog, LoadingRows, primaryClass, TabIcon, tabClass, tabStripClass, TextField } from "@/components/app/kit";
+import type { TabIconName } from "@/components/app/tab-icons";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { FlashMessage, Problem, type Flash } from "@/features/announcements/announcement-parts";
+import { toastFlash, Problem, type Flash } from "@/features/announcements/announcement-parts";
+import { toasts } from "@/components/app/toast";
 import { money } from "@/features/payroll/payroll-logic";
 import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import { fieldInput, fieldLabel, PersonFind, personOption, Req, usePeople } from "./joiner-form";
 import { advanceJoiner, changeItem, getOnboarding, remindJoiner, updateJoiner, withdrawJoiner, type Item, type ItemAction, type Onboarding } from "./onboarding-client";
 import { countdown, dayMonth, fullDay, GROUP_WORDS, OWNER_FOR_HR, REMINDED, roleWords, STAGE, updateErrors, updateServerErrors, type UpdateDraft, type UpdateErrors } from "./onboarding-logic";
-import { PersonAvatar, TonePill } from "./onboarding-parts";
+import { PersonAvatar, SheetBadge, SheetChip, SheetNav, TonePill, type SheetPosition } from "./onboarding-parts";
 
 const open = (s: Onboarding["stage"]) => s !== "joined" && s !== "withdrawn";
 const first = (name: string) => name.trim().split(/\s+/)[0] ?? name;
@@ -87,7 +89,7 @@ function Steps({ stage }: { stage: Onboarding["stage"] }) {
 const ITEM_STATE: Record<Item["state"], [string, "neutral" | "info" | "success"]> = { pending: ["Pending", "neutral"], done: ["Done", "info"], verified: ["Verified", "success"] };
 const small = cn(buttonClass, "h-7 border-ac-border-strong px-2.5 text-[12px] font-semibold");
 
-function ItemRow({ item, busy, onAct }: { item: Item; busy: boolean; onAct: (a: ItemAction) => void }) {
+function ItemRow({ item, busy, acting, onAct }: { item: Item; busy: boolean; /** The action of this row in flight. */ acting?: ItemAction; onAct: (a: ItemAction) => void }) {
   const t = useId();
   const [word, tone] = ITEM_STATE[item.state];
   const who = [item.doneBy && item.state !== "pending" ? `Ticked by ${item.doneBy}` : "", item.verifiedBy ? `Verified by ${item.verifiedBy}` : ""].filter(Boolean);
@@ -115,17 +117,23 @@ function ItemRow({ item, busy, onAct }: { item: Item; busy: boolean; onAct: (a: 
         <span className="flex flex-wrap gap-1.5">
           {item.canVerify && (
             <button type="button" aria-label={`Verify ${item.title}`} data-act="verify" className={small} disabled={busy} onClick={() => onAct("verify")}>
-              Verify
+              <Busy busy={acting === "verify"} label="Verifying…">
+                Verify
+              </Busy>
             </button>
           )}
           {item.canMark && item.state === "pending" && (
             <button type="button" aria-label={`Mark done: ${item.title}`} data-act="done" className={small} disabled={busy} onClick={() => onAct("done")}>
-              Mark done
+              <Busy busy={acting === "done"} label="Marking done…">
+                Mark done
+              </Busy>
             </button>
           )}
           {item.canMark && item.state === "done" && (
             <button type="button" aria-label={`Undo ${item.title}`} data-act="undo" className={small} disabled={busy} onClick={() => onAct("undo")}>
-              Undo
+              <Busy busy={acting === "undo"} label="Undoing…">
+                Undo
+              </Busy>
             </button>
           )}
         </span>
@@ -161,7 +169,7 @@ export function OnboardingSheet({
   api: ApiClient;
   id: string;
   manages: boolean;
-  position: { index: number; total: number };
+  position: SheetPosition;
   /** Opens "Edit details" once the record is read (the attention list's "Assign"). */
   startEditing?: boolean;
   onMove: (by: -1 | 1) => void;
@@ -176,27 +184,28 @@ export function OnboardingSheet({
   const x = fresh && fresh.of === state ? fresh.data : state.kind === "ok" ? state.data : null;
   const [tab, setTab] = useState<Tab>("checklist");
   const [busy, setBusy] = useState<string | null>(null);
-  const [flash, setFlash] = useState<Flash>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [editing, setEditing] = useState(!!startEditing);
   const [withdrawing, setWithdrawing] = useState(false);
 
-  // Moving to another joiner starts on their checklist, with nothing said yet.
-  useEffect(() => {
+  // Moving to another joiner starts on their checklist, with nothing said yet. Reset while
+  // rendering (the id last shown is kept), so the new joiner is never drawn under the old tab.
+  const [shownId, setShownId] = useState(id);
+  if (shownId !== id) {
+    setShownId(id);
     setTab("checklist");
-    setFlash(null);
     setProblem(null);
-  }, [id]);
+  }
 
   function say(f: Flash) {
     setProblem(null);
-    setFlash(f);
+    toastFlash(f);
   }
 
   // The controls are disabled while an action runs and some are replaced by its answer ("Mark
   // done" by "Undo", "Move to next stage" by "Open profile"), so focus is placed again once the
   // answer is drawn: on the same control if it is still there, else on what took its place, else
-  // the heading. The outcome is said by the status message (FlashMessage) or the alert (Problem).
+  // the heading. The outcome is said by a toast or the alert (Problem).
   const focusAfter = useFocusAfter();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const remindRef = useRef<HTMLButtonElement>(null);
@@ -209,7 +218,6 @@ export function OnboardingSheet({
   async function run(what: "remind" | "advance", act: () => Promise<Result<Onboarding>>, words: (d: Onboarding) => Flash) {
     if (!x) return;
     setBusy(what);
-    setFlash(null);
     setProblem(null);
     const r = await act();
     setBusy(null);
@@ -224,8 +232,7 @@ export function OnboardingSheet({
 
   async function act(it: Item, a: ItemAction) {
     if (!x) return;
-    setBusy(`item:${it.key}`);
-    setFlash(null);
+    setBusy(`item:${it.key}:${a}`);
     setProblem(null);
     const r = await changeItem(api, x.id, it.key, a);
     setBusy(null);
@@ -234,7 +241,9 @@ export function OnboardingSheet({
       const row = paneRef.current?.querySelector<HTMLElement>(`[data-item="${CSS.escape(it.key)}"]`);
       return [row?.querySelector<HTMLElement>(`[data-act="${a}"]`), row?.querySelector<HTMLElement>("button"), row, titleRef.current];
     });
-    if (r.kind !== "ok") return setProblem(sheetRefusal(r, x));
+    // A checklist row's refusal is an error toast: an alert at the top of the pane would push the
+    // row just used down (UX-F-047). The header actions' refusals stay at the top, under them.
+    if (r.kind !== "ok") return void toasts.error({ title: `Couldn't change ${it.title}`, description: sheetRefusal(r, x) });
     setFresh({ of: state, data: { ...x, items: x.items.map((i) => (i.key === it.key ? r.data : i)) } });
     say({ title: a === "verify" ? `${it.title} verified` : a === "done" ? `${it.title} done` : `${it.title} marked not done` });
     reload();
@@ -243,8 +252,14 @@ export function OnboardingSheet({
 
   function keys(e: KeyboardEvent) {
     if (!e.altKey) return;
-    if (e.key === "ArrowUp" && position.index > 0) (e.preventDefault(), onMove(-1));
-    if (e.key === "ArrowDown" && position.index < position.total - 1) (e.preventDefault(), onMove(1));
+    if (e.key === "ArrowUp" && position.index > 0) {
+      e.preventDefault();
+      onMove(-1);
+    }
+    if (e.key === "ArrowDown" && position.index < position.total - 1) {
+      e.preventDefault();
+      onMove(1);
+    }
   }
 
   const name = x?.employee.displayName ?? "";
@@ -280,7 +295,7 @@ export function OnboardingSheet({
               </h3>
               <ul className="grid gap-1.5">
                 {list.map((it) => (
-                  <ItemRow key={it.key} item={it} busy={busy !== null} onAct={(a) => void act(it, a)} />
+                  <ItemRow key={it.key} item={it} busy={busy !== null} acting={busy?.startsWith(`item:${it.key}:`) ? (busy.slice(`item:${it.key}:`.length) as ItemAction) : undefined} onAct={(a) => void act(it, a)} />
                 ))}
               </ul>
             </section>
@@ -323,9 +338,9 @@ export function OnboardingSheet({
     );
   }
 
-  const tabs: [Tab, string][] = [
-    ["checklist", "Checklist"],
-    ["details", "Details"],
+  const tabs: [Tab, string, TabIconName][] = [
+    ["checklist", "Checklist", "checksq"],
+    ["details", "Details", "info"],
   ];
   function tabKeys(e: KeyboardEvent) {
     const i = tabs.findIndex(([t]) => t === tab);
@@ -346,31 +361,38 @@ export function OnboardingSheet({
           }}
           className={cn(drawerClass, "sm:max-w-[480px]")}
         >
-          <div className="flex items-start gap-3 border-b border-ac-border px-5 pt-4 pr-12 pb-3">
+          {/* One head block (L1262-1282): the person, the actions and the tabs with no rules between
+              them; the tab strip's bottom border is the only divider. */}
+          <div className="flex-none pt-3.5 pr-3.5 pl-4">
+          <div className="flex items-start gap-2.5 pr-9">
             {x ? <PersonAvatar name={name} size={36} /> : <span aria-hidden="true" className="size-9 shrink-0 rounded-full bg-ac-surface-2" />}
             <div className="grid min-w-0 flex-1 gap-1">
               <div className="flex flex-wrap items-center gap-2">
                 <DialogTitle ref={titleRef} tabIndex={-1} className="pr-0 break-words outline-none">
                   {name || "Joiner"}
                 </DialogTitle>
-                {x && <TonePill tone={stageTone}>{stageWord}</TonePill>}
+                {x && <SheetBadge tone={stageTone}>{stageWord}</SheetBadge>}
               </div>
               <DialogDescription asChild>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <div className="flex flex-wrap items-center gap-[5px] text-[12px] text-ac-muted">
                   {x ? (
                     <>
                       <span>{`${roleWords(x)} • ${x.stage === "joined" ? countdown(x) : `Joins ${dayMonth(x.joiningDate)}`}`}</span>
-                      <span className="inline-flex h-[22px] items-center rounded-full bg-ac-surface-2 px-2 text-[11.5px] font-semibold text-ac-fg-2">{`${x.progress.done} of ${x.progress.total} done`}</span>
+                      <SheetChip>{`${x.progress.done} of ${x.progress.total} done`}</SheetChip>
                     </>
                   ) : (
-                    <span>Loading</span>
+                    // A line of the final shape while the record loads (UX-F-044).
+                    <>
+                      <span className="sr-only">Loading</span>
+                      <span aria-hidden="true" className="ac-shimmer inline-block h-3 w-44 rounded" />
+                    </>
                   )}
                 </div>
               </DialogDescription>
             </div>
           </div>
           {x && manages && x.stage !== "withdrawn" && (
-            <div className="flex flex-wrap gap-2 border-b border-ac-border px-5 py-3">
+            <div className="mt-3 flex flex-wrap gap-1.5">
               {open(x.stage) ? (
                 <>
                   <button
@@ -382,8 +404,9 @@ export function OnboardingSheet({
                       void run("remind", () => remindJoiner(api, x.id), () => ({ title: `Reminder recorded for ${first(name)}`, detail: REMINDED }))
                     }
                   >
-                    <Mail aria-hidden="true" className="size-4" />
-                    Send reminder
+                    <Busy busy={busy === "remind"} label="Sending reminder…" icon={Mail}>
+                      Send reminder
+                    </Busy>
                   </button>
                   <button
                     ref={advanceRef}
@@ -392,8 +415,10 @@ export function OnboardingSheet({
                     disabled={busy !== null}
                     onClick={() => void run("advance", () => advanceJoiner(api, x.id), (d) => ({ title: `${name} moved to ${STAGE[d.stage][0]}` }))}
                   >
-                    Move to next stage
-                    <ArrowRight aria-hidden="true" className="size-4" />
+                    <Busy busy={busy === "advance"} label="Moving to the next stage…">
+                      Move to next stage
+                      <ArrowRight aria-hidden="true" className="size-4" />
+                    </Busy>
                   </button>
                   <button type="button" className={cn(buttonClass, "h-8 text-ac-error")} disabled={busy !== null} onClick={() => setWithdrawing(true)}>
                     <UserX aria-hidden="true" className="size-4" />
@@ -402,19 +427,20 @@ export function OnboardingSheet({
                 </>
               ) : (
                 <Link ref={profileRef} href={`/hr/employees/${x.employee.id}`} className={cn(buttonClass, "h-8")}>
+                  <User aria-hidden="true" className="size-4" />
                   Open profile
                 </Link>
               )}
             </div>
           )}
           {x?.stage === "withdrawn" && (
-            <p className="flex gap-2 border-b border-ac-border bg-ac-surface-2 px-5 py-2.5 text-[13px] text-ac-fg-2">
+            <p className="mt-3 flex gap-2 rounded-lg bg-ac-surface-2 px-3 py-2 text-[13px] text-ac-fg-2">
               <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
               {`Withdrawn${x.withdrawnAt ? ` on ${fullDay(x.withdrawnAt.slice(0, 10))}` : ""}${x.withdrawnReason ? `: ${x.withdrawnReason}` : "."}`}
             </p>
           )}
-          <div role="tablist" aria-label="Record" onKeyDown={tabKeys} className="flex gap-1 border-b border-ac-border px-3">
-            {tabs.map(([t, label]) => (
+          <div role="tablist" aria-label="Record" onKeyDown={tabKeys} className={cn(tabStripClass, "mt-3 -mr-3.5 -ml-4 px-2.5")}>
+            {tabs.map(([t, label, icon]) => (
               <button
                 key={t}
                 id={`${tabsId}-tab-${t}`}
@@ -424,14 +450,13 @@ export function OnboardingSheet({
                 aria-controls={`${tabsId}-pane`}
                 tabIndex={tab === t ? 0 : -1}
                 onClick={() => setTab(t)}
-                className={cn(
-                  "-mb-px border-b-2 px-3 py-2.5 text-[13px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-                  tab === t ? "border-ac-primary text-ac-fg" : "border-transparent text-ac-muted hover:text-ac-fg",
-                )}
+                className={cn(tabClass(tab === t), "h-9")}
               >
+                <TabIcon icon={icon} />
                 {label}
               </button>
             ))}
+          </div>
           </div>
           <div
             ref={paneRef}
@@ -441,21 +466,10 @@ export function OnboardingSheet({
             tabIndex={0}
             className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-5 py-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 focus-visible:ring-inset"
           >
-            {flash && <FlashMessage flash={flash} />}
             {problem && <Problem>{problem}</Problem>}
             {body}
           </div>
-          <div className="flex items-center gap-2 border-t border-ac-border px-5 py-2.5 text-[12px] text-ac-muted">
-            <span className="flex-1 tabular-nums">
-              {position.index + 1} of {position.total}
-            </span>
-            <button type="button" className={cn(buttonClass, "h-7 px-2")} aria-label="Previous joiner" disabled={position.index === 0} onClick={() => onMove(-1)}>
-              <ChevronUp aria-hidden="true" className="size-3.5" />
-            </button>
-            <button type="button" className={cn(buttonClass, "h-7 px-2")} aria-label="Next joiner" disabled={position.index >= position.total - 1} onClick={() => onMove(1)}>
-              <ChevronDown aria-hidden="true" className="size-3.5" />
-            </button>
-          </div>
+          <SheetNav position={position} onMove={onMove} />
         </DialogContent>
       </Dialog>
       {x && editing && open(x.stage) && (

@@ -17,8 +17,9 @@ export default async function MySeparationPage() {
       <PageMain>
         <MyProfileHeader
           current="separation"
-          name={session.user.displayName}
+          name={session.employee?.displayName ?? session.user.displayName}
           company={session.organization.name}
+          csrfToken={session.csrfToken}
         />
         <MySeparationScreen
           csrfToken={session.csrfToken}

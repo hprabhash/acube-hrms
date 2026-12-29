@@ -6,7 +6,8 @@
 // later step.
 import { useState } from "react";
 import type { ApiClient, Schemas } from "@acube/api-client";
-import { ErrorState, FormDialog, LoadingRows, SelectField, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
+import { Plus } from "lucide-react";
+import { Busy, ErrorState, FormDialog, LoadingRows, SelectField, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
 import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -89,6 +90,7 @@ export function AttendanceDevices({
         </div>
         {canManage && (
           <button type="button" className={primaryClass} onClick={() => setRegistering(true)}>
+            <Plus aria-hidden="true" className="size-4" />
             Register a device
           </button>
         )}
@@ -99,7 +101,9 @@ export function AttendanceDevices({
         </span>
         {canManage && (
           <button type="button" className={buttonClass} disabled={switching} onClick={() => void turn(!settings.devicesEnabled)}>
-            {settings.devicesEnabled ? "Turn devices off" : "Turn devices on"}
+            <Busy busy={switching} label={settings.devicesEnabled ? "Turning devices off…" : "Turning devices on…"}>
+              {settings.devicesEnabled ? "Turn devices off" : "Turn devices on"}
+            </Busy>
           </button>
         )}
       </div>
@@ -290,9 +294,12 @@ function DeviceUsers({ api, device, onClose }: { api: ApiClient; device: Attenda
     } else setProblem(refusal(r));
   }
 
+  const [removing, setRemoving] = useState<string | null>(null);
   async function remove(id: string) {
     setProblem(null);
+    setRemoving(id);
     const r = await unmapDeviceUser(api, device.id, id);
+    setRemoving(null);
     if (r.kind === "ok") reload();
     else setProblem(refusal(r));
   }
@@ -319,8 +326,10 @@ function DeviceUsers({ api, device, onClose }: { api: ApiClient; device: Attenda
           {users.data.data.map((u) => (
             <li key={u.deviceUserId} className="flex items-center gap-2">
               <span className="flex-1 text-ac-fg">{`${u.deviceUserId} · ${u.displayName} (${u.employeeCode})`}</span>
-              <button type="button" className={small} aria-label={`Remove user ID ${u.deviceUserId}`} onClick={() => void remove(u.deviceUserId)}>
-                Remove
+              <button type="button" className={small} aria-label={`Remove user ID ${u.deviceUserId}`} disabled={removing !== null} onClick={() => void remove(u.deviceUserId)}>
+                <Busy busy={removing === u.deviceUserId} label="Removing…">
+                  Remove
+                </Busy>
               </button>
             </li>
           ))}

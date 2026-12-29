@@ -116,7 +116,23 @@ func (Unserved) ListAssetRequests(context.Context, ListAssetRequestsRequestObjec
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) AdvanceAssetRequestsInBulk(context.Context, AdvanceAssetRequestsInBulkRequestObject) (AdvanceAssetRequestsInBulkResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ExportAssetRequests(context.Context, ExportAssetRequestsRequestObject) (ExportAssetRequestsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) AdvanceAssetRequest(context.Context, AdvanceAssetRequestRequestObject) (AdvanceAssetRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) HandOverAssetLoaner(context.Context, HandOverAssetLoanerRequestObject) (HandOverAssetLoanerResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetAssetSummary(context.Context, GetAssetSummaryRequestObject) (GetAssetSummaryResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -165,6 +181,10 @@ func (Unserved) UpdateAttendanceSettings(context.Context, UpdateAttendanceSettin
 }
 
 func (Unserved) ConfirmNightSafeguards(context.Context, ConfirmNightSafeguardsRequestObject) (ConfirmNightSafeguardsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SetAttendancePolicyDocument(context.Context, SetAttendancePolicyDocumentRequestObject) (SetAttendancePolicyDocumentResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -220,7 +240,19 @@ func (Unserved) SetGeofence(context.Context, SetGeofenceRequestObject) (SetGeofe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) RelockAttendanceMonth(context.Context, RelockAttendanceMonthRequestObject) (RelockAttendanceMonthResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UnlockAttendanceMonth(context.Context, UnlockAttendanceMonthRequestObject) (UnlockAttendanceMonthResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListAttendanceOvertime(context.Context, ListAttendanceOvertimeRequestObject) (ListAttendanceOvertimeResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetAttendancePolicy(context.Context, GetAttendancePolicyRequestObject) (GetAttendancePolicyResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -236,6 +268,10 @@ func (Unserved) ApproveOvertime(context.Context, ApproveOvertimeRequestObject) (
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) RemindTeamCheckIn(context.Context, RemindTeamCheckInRequestObject) (RemindTeamCheckInResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetAttendanceToday(context.Context, GetAttendanceTodayRequestObject) (GetAttendanceTodayResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -245,6 +281,10 @@ func (Unserved) ListAuditEvents(context.Context, ListAuditEventsRequestObject) (
 }
 
 func (Unserved) StartAuditExport(context.Context, StartAuditExportRequestObject) (StartAuditExportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetAuditSummary(context.Context, GetAuditSummaryRequestObject) (GetAuditSummaryResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -321,6 +361,10 @@ func (Unserved) SetBranchDefaultShift(context.Context, SetBranchDefaultShiftRequ
 }
 
 func (Unserved) SetBranchHead(context.Context, SetBranchHeadRequestObject) (SetBranchHeadResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SetHeadOffice(context.Context, SetHeadOfficeRequestObject) (SetHeadOfficeResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -413,6 +457,30 @@ func (Unserved) ListEmployees(context.Context, ListEmployeesRequestObject) (List
 }
 
 func (Unserved) CreateEmployee(context.Context, CreateEmployeeRequestObject) (CreateEmployeeResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) BulkAnnounce(context.Context, BulkAnnounceRequestObject) (BulkAnnounceResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) BulkMoveBranch(context.Context, BulkMoveBranchRequestObject) (BulkMoveBranchResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) BulkRequestDocument(context.Context, BulkRequestDocumentRequestObject) (BulkRequestDocumentResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) BulkAssignManager(context.Context, BulkAssignManagerRequestObject) (BulkAssignManagerResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) BulkRevokeAccess(context.Context, BulkRevokeAccessRequestObject) (BulkRevokeAccessResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ExportEmployeeDirectory(context.Context, ExportEmployeeDirectoryRequestObject) (ExportEmployeeDirectoryResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -600,6 +668,10 @@ func (Unserved) ChangeEmployeePosition(context.Context, ChangeEmployeePositionRe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetEmployeeProfileStatus(context.Context, GetEmployeeProfileStatusRequestObject) (GetEmployeeProfileStatusResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetEmployeePtExemption(context.Context, GetEmployeePtExemptionRequestObject) (GetEmployeePtExemptionResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -685,6 +757,10 @@ func (Unserved) SetEmployeeStatutoryNumbers(context.Context, SetEmployeeStatutor
 }
 
 func (Unserved) GetEmployeeTravelDocuments(context.Context, GetEmployeeTravelDocumentsRequestObject) (GetEmployeeTravelDocumentsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) VerifyEmployee(context.Context, VerifyEmployeeRequestObject) (VerifyEmployeeResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -820,6 +896,10 @@ func (Unserved) CloseAppraisalCycle(context.Context, CloseAppraisalCycleRequestO
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ExportAppraisalRatings(context.Context, ExportAppraisalRatingsRequestObject) (ExportAppraisalRatingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) AddAppraisalPerson(context.Context, AddAppraisalPersonRequestObject) (AddAppraisalPersonResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -889,6 +969,18 @@ func (Unserved) UpdateExitSettings(context.Context, UpdateExitSettingsRequestObj
 }
 
 func (Unserved) GetExit(context.Context, GetExitRequestObject) (GetExitResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListExitAssetRecoveries(context.Context, ListExitAssetRecoveriesRequestObject) (ListExitAssetRecoveriesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AddExitAssetRecovery(context.Context, AddExitAssetRecoveryRequestObject) (AddExitAssetRecoveryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) WithdrawExitAssetRecovery(context.Context, WithdrawExitAssetRecoveryRequestObject) (WithdrawExitAssetRecoveryResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -984,6 +1076,18 @@ func (Unserved) UpdatePolicyDocument(context.Context, UpdatePolicyDocumentReques
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) DiscardPolicyDraft(context.Context, DiscardPolicyDraftRequestObject) (DiscardPolicyDraftResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetPolicyDraft(context.Context, GetPolicyDraftRequestObject) (GetPolicyDraftResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SavePolicyDraft(context.Context, SavePolicyDraftRequestObject) (SavePolicyDraftResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) RemindPolicyAcknowledgements(context.Context, RemindPolicyAcknowledgementsRequestObject) (RemindPolicyAcknowledgementsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -997,6 +1101,18 @@ func (Unserved) ListPolicyAudienceOptions(context.Context, ListPolicyAudienceOpt
 }
 
 func (Unserved) ListIntegrations(context.Context, ListIntegrationsRequestObject) (ListIntegrationsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListJobOpenings(context.Context, ListJobOpeningsRequestObject) (ListJobOpeningsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CreateJobOpening(context.Context, CreateJobOpeningRequestObject) (CreateJobOpeningResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateJobOpening(context.Context, UpdateJobOpeningRequestObject) (UpdateJobOpeningResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -1220,6 +1336,10 @@ func (Unserved) ListMyAttendanceDays(context.Context, ListMyAttendanceDaysReques
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ExportMyAttendance(context.Context, ExportMyAttendanceRequestObject) (ExportMyAttendanceResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) PunchMyAttendance(context.Context, PunchMyAttendanceRequestObject) (PunchMyAttendanceResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1253,6 +1373,10 @@ func (Unserved) RequestCompOff(context.Context, RequestCompOffRequestObject) (Re
 }
 
 func (Unserved) CancelMyCompOff(context.Context, CancelMyCompOffRequestObject) (CancelMyCompOffResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListMyDocumentRequests(context.Context, ListMyDocumentRequestsRequestObject) (ListMyDocumentRequestsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -1420,6 +1544,18 @@ func (Unserved) MarkMyNotificationRead(context.Context, MarkMyNotificationReadRe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListMyOnDuty(context.Context, ListMyOnDutyRequestObject) (ListMyOnDutyResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RequestOnDuty(context.Context, RequestOnDutyRequestObject) (RequestOnDutyResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CancelMyOnDuty(context.Context, CancelMyOnDutyRequestObject) (CancelMyOnDutyResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetMyOnboarding(context.Context, GetMyOnboardingRequestObject) (GetMyOnboardingResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1448,6 +1584,10 @@ func (Unserved) GetMyPayslip(context.Context, GetMyPayslipRequestObject) (GetMyP
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) EmailMyPayslipLink(context.Context, EmailMyPayslipLinkRequestObject) (EmailMyPayslipLinkResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetMyPayslipPdf(context.Context, GetMyPayslipPdfRequestObject) (GetMyPayslipPdfResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1456,11 +1596,23 @@ func (Unserved) GetMyProfile(context.Context, GetMyProfileRequestObject) (GetMyP
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetMyProfileStatus(context.Context, GetMyProfileStatusRequestObject) (GetMyProfileStatusResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateMyAbout(context.Context, UpdateMyAboutRequestObject) (UpdateMyAboutResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) UpdateMyContact(context.Context, UpdateMyContactRequestObject) (UpdateMyContactResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
 func (Unserved) GetMyProjectHours(context.Context, GetMyProjectHoursRequestObject) (GetMyProjectHoursResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ExportMyProjectHours(context.Context, ExportMyProjectHoursRequestObject) (ExportMyProjectHoursResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -1521,6 +1673,10 @@ func (Unserved) RemoveMySkill(context.Context, RemoveMySkillRequestObject) (Remo
 }
 
 func (Unserved) UpdateMySkill(context.Context, UpdateMySkillRequestObject) (UpdateMySkillResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetMyTaxCertificates(context.Context, GetMyTaxCertificatesRequestObject) (GetMyTaxCertificatesResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -1640,6 +1796,18 @@ func (Unserved) UpdateMyVisa(context.Context, UpdateMyVisaRequestObject) (Update
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetMyVpf(context.Context, GetMyVpfRequestObject) (GetMyVpfResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RequestMyVpf(context.Context, RequestMyVpfRequestObject) (RequestMyVpfResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CancelMyVpf(context.Context, CancelMyVpfRequestObject) (CancelMyVpfResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListMyWorkFromHome(context.Context, ListMyWorkFromHomeRequestObject) (ListMyWorkFromHomeResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1661,6 +1829,10 @@ func (Unserved) UpdateNotificationSettings(context.Context, UpdateNotificationSe
 }
 
 func (Unserved) SendNotificationTemplateTest(context.Context, SendNotificationTemplateTestRequestObject) (SendNotificationTemplateTestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetOnDuty(context.Context, GetOnDutyRequestObject) (GetOnDutyResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -1796,6 +1968,10 @@ func (Unserved) ListPayrollLoans(context.Context, ListPayrollLoansRequestObject)
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ExportLoanRecoverySchedule(context.Context, ExportLoanRecoveryScheduleRequestObject) (ExportLoanRecoveryScheduleResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ApprovePayrollLoan(context.Context, ApprovePayrollLoanRequestObject) (ApprovePayrollLoanResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1816,6 +1992,10 @@ func (Unserved) ListPayrollReimbursements(context.Context, ListPayrollReimbursem
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ExportPayrollReimbursements(context.Context, ExportPayrollReimbursementsRequestObject) (ExportPayrollReimbursementsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) RejectPayrollReimbursement(context.Context, RejectPayrollReimbursementRequestObject) (RejectPayrollReimbursementResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1825,6 +2005,18 @@ func (Unserved) SendBackPayrollReimbursement(context.Context, SendBackPayrollRei
 }
 
 func (Unserved) VerifyPayrollReimbursement(context.Context, VerifyPayrollReimbursementRequestObject) (VerifyPayrollReimbursementResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListMyPayrollReportSchedules(context.Context, ListMyPayrollReportSchedulesRequestObject) (ListMyPayrollReportSchedulesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RemovePayrollReportSchedule(context.Context, RemovePayrollReportScheduleRequestObject) (RemovePayrollReportScheduleResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SetPayrollReportSchedule(context.Context, SetPayrollReportScheduleRequestObject) (SetPayrollReportScheduleResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -2000,6 +2192,18 @@ func (Unserved) ReplacePayrollSettings(context.Context, ReplacePayrollSettingsRe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetPayslipTemplate(context.Context, GetPayslipTemplateRequestObject) (GetPayslipTemplateResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdatePayslipTemplate(context.Context, UpdatePayslipTemplateRequestObject) (UpdatePayslipTemplateResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetPayslipTemplateSample(context.Context, GetPayslipTemplateSampleRequestObject) (GetPayslipTemplateSampleResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListSettlements(context.Context, ListSettlementsRequestObject) (ListSettlementsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -2048,11 +2252,27 @@ func (Unserved) AddStatutoryRuleVersion(context.Context, AddStatutoryRuleVersion
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListPayrollTaxCertificates(context.Context, ListPayrollTaxCertificatesRequestObject) (ListPayrollTaxCertificatesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) IssuePayrollTaxCertificate(context.Context, IssuePayrollTaxCertificateRequestObject) (IssuePayrollTaxCertificateResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) SetTaxDeclarationWindow(context.Context, SetTaxDeclarationWindowRequestObject) (SetTaxDeclarationWindowResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
 func (Unserved) ListTaxDeclarations(context.Context, ListTaxDeclarationsRequestObject) (ListTaxDeclarationsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ExportTaxDeclarations(context.Context, ExportTaxDeclarationsRequestObject) (ExportTaxDeclarationsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RemindTaxDeclarations(context.Context, RemindTaxDeclarationsRequestObject) (RemindTaxDeclarationsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -2093,6 +2313,18 @@ func (Unserved) UndoTaxProofDecision(context.Context, UndoTaxProofDecisionReques
 }
 
 func (Unserved) VerifyTaxProof(context.Context, VerifyTaxProofRequestObject) (VerifyTaxProofResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListPayrollVpf(context.Context, ListPayrollVpfRequestObject) (ListPayrollVpfResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ApprovePayrollVpf(context.Context, ApprovePayrollVpfRequestObject) (ApprovePayrollVpfResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RejectPayrollVpf(context.Context, RejectPayrollVpfRequestObject) (RejectPayrollVpfResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -2168,6 +2400,14 @@ func (Unserved) GetTenant(context.Context, GetTenantRequestObject) (GetTenantRes
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetTenantDemoData(context.Context, GetTenantDemoDataRequestObject) (GetTenantDemoDataResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) LoadTenantDemoData(context.Context, LoadTenantDemoDataRequestObject) (LoadTenantDemoDataResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ReissueFirstAdminInvitation(context.Context, ReissueFirstAdminInvitationRequestObject) (ReissueFirstAdminInvitationResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -2209,6 +2449,22 @@ func (Unserved) ListMyPolicies(context.Context, ListMyPoliciesRequestObject) (Li
 }
 
 func (Unserved) AcknowledgePolicy(context.Context, AcknowledgePolicyRequestObject) (AcknowledgePolicyResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListPolicyVersions(context.Context, ListPolicyVersionsRequestObject) (ListPolicyVersionsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetPolicyVersionText(context.Context, GetPolicyVersionTextRequestObject) (GetPolicyVersionTextResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RecordPolicyChapterRead(context.Context, RecordPolicyChapterReadRequestObject) (RecordPolicyChapterReadResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) DownloadPolicyVersionPdf(context.Context, DownloadPolicyVersionPdfRequestObject) (DownloadPolicyVersionPdfResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -2329,6 +2585,18 @@ func (Unserved) GetClaimsAdvancesReport(context.Context, GetClaimsAdvancesReport
 }
 
 func (Unserved) ExportReport(context.Context, ExportReportRequestObject) (ExportReportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListReportFavourites(context.Context, ListReportFavouritesRequestObject) (ListReportFavouritesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RemoveReportFavourite(context.Context, RemoveReportFavouriteRequestObject) (RemoveReportFavouriteResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AddReportFavourite(context.Context, AddReportFavouriteRequestObject) (AddReportFavouriteResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -2476,6 +2744,10 @@ func (Unserved) UpdateRole(context.Context, UpdateRoleRequestObject) (UpdateRole
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListRoleHolders(context.Context, ListRoleHoldersRequestObject) (ListRoleHoldersResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ChangeRolePermissions(context.Context, ChangeRolePermissionsRequestObject) (ChangeRolePermissionsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -2525,6 +2797,10 @@ func (Unserved) CancelCompanySuspensionRequest(context.Context, CancelCompanySus
 }
 
 func (Unserved) ListTeamAppraisals(context.Context, ListTeamAppraisalsRequestObject) (ListTeamAppraisalsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RemindTeamSelfReviews(context.Context, RemindTeamSelfReviewsRequestObject) (RemindTeamSelfReviewsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -2621,6 +2897,10 @@ func (Unserved) QueryTimesheetEntry(context.Context, QueryTimesheetEntryRequestO
 }
 
 func (Unserved) ExportTimesheetHours(context.Context, ExportTimesheetHoursRequestObject) (ExportTimesheetHoursResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetTimesheetReviewSummary(context.Context, GetTimesheetReviewSummaryRequestObject) (GetTimesheetReviewSummaryResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

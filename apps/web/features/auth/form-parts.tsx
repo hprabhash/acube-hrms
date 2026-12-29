@@ -5,8 +5,9 @@
 // (`.ac-so`, signed-out.css) the same markup takes the 2026-12-12 design's look;
 // the leading icon and the Caps Lock note are opt-in, so in-app use is unchanged.
 import { useEffect, useId, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode, type RefObject } from "react";
-import { ChevronRight, CircleAlert, CircleCheck, Eye, EyeOff, Loader2, Mail, TriangleAlert } from "lucide-react";
-import { primaryHover } from "@/components/app/kit";
+import { ChevronRight, CircleAlert, CircleCheck, Eye, EyeOff, Mail, TriangleAlert } from "lucide-react";
+import { primaryHover, IconTip } from "@/components/app/kit";
+import { Busy } from "@/components/app/busy";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -122,23 +123,25 @@ export function PasswordField({ capsWarning, animatedEye, onKeyUp, onKeyDown, on
       }}
       note={capsWarning ? (caps ? "Caps Lock is on" : null) : undefined}
       trailing={
-        <button
-          type="button"
-          onClick={() => setShown((s) => !s)}
-          aria-label={shown ? "Hide password" : "Show password"}
-          aria-pressed={shown}
-          disabled={props.disabled}
-          data-eye=""
-          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-ac-muted outline-none hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:opacity-50"
-        >
-          {animatedEye ? (
-            <AnimatedEye />
-          ) : shown ? (
-            <EyeOff aria-hidden="true" size={16} strokeWidth={1.75} />
-          ) : (
-            <Eye aria-hidden="true" size={16} strokeWidth={1.75} />
-          )}
-        </button>
+        <IconTip tip={shown ? "Hide password" : "Show password"}>
+          <button
+            type="button"
+            onClick={() => setShown((s) => !s)}
+            aria-label={shown ? "Hide password" : "Show password"}
+            aria-pressed={shown}
+            disabled={props.disabled}
+            data-eye=""
+            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-ac-muted outline-none hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:opacity-50"
+          >
+            {animatedEye ? (
+              <AnimatedEye />
+            ) : shown ? (
+              <EyeOff aria-hidden="true" size={16} strokeWidth={1.75} />
+            ) : (
+              <Eye aria-hidden="true" size={16} strokeWidth={1.75} />
+            )}
+          </button>
+        </IconTip>
       }
     />
   );
@@ -201,11 +204,12 @@ export function SubmitButton({ busy, busyLabel, children }: { busy: boolean; bus
       type="submit"
       disabled={busy}
       data-submit=""
-      className={`h-11 w-full rounded-lg bg-ac-primary text-[14px] font-semibold text-ac-primary-fg ${primaryHover}`}
+      className={`h-11 w-full rounded-lg bg-ac-primary text-[14px] font-semibold text-ac-primary-fg [--busy-c:var(--ac-primary-fg)] ${primaryHover}`}
     >
-      {busy && <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}
-      {busy ? busyLabel : children}
-      {!busy && <ChevronRight aria-hidden="true" data-submit-chevron="" className="hidden" />}
+      <Busy busy={busy} label={busyLabel}>
+        {children}
+        <ChevronRight aria-hidden="true" data-submit-chevron="" className="hidden" />
+      </Busy>
     </Button>
   );
 }

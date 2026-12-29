@@ -2,7 +2,7 @@
 // L1169-1189, L2126-2129): the welcome band and ring, the groups of items the joiner ticks, "Your
 // people" and "Day one". Project additions: IT's and HR's items and verified ones cannot be
 // ticked by the joiner, as the API decides (canMark). Against the fake API.
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi, type Call, type Reply } from "@/lib/fake-api";
@@ -116,6 +116,26 @@ describe("MyOnboarding", () => {
     expect(box("Release letter from previous employer").getAttribute("aria-checked")).toBe("false");
   });
 
+  it("puts a just-done item back from the toast (Undo)", async () => {
+    let mine = MINE;
+    const { api, calls } = fake((c) => {
+      if (c.url === "/me/onboarding/items/rel" && c.method === "POST") {
+        const action = (c.body as { action: string }).action;
+        const item = { ...ITEMS[2]!, state: action === "done" ? "done" : "pending" } as Item;
+        mine = { ...MINE, items: MINE.items.map((i) => (i.key === "rel" ? item : i)) };
+        return [200, item];
+      }
+      if (c.url === "/me/onboarding" && c.method === "GET") return [200, mine];
+      return undefined;
+    });
+    show(api);
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Release letter from previous employer" }));
+    const toast = await screen.findByRole("status", { name: "Release letter from previous employer done" });
+    await userEvent.click(within(toast).getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(box("Release letter from previous employer").getAttribute("aria-checked")).toBe("false"));
+    expect(calls.filter((c) => c.method === "POST").map((c) => (c.body as { action: string }).action)).toEqual(["done", "undo"]);
+  });
+
   it("leaves IT's items and checked items to others (canMark)", async () => {
     const { api, calls } = fake();
     show(api);
@@ -131,7 +151,8 @@ describe("MyOnboarding", () => {
     const { api } = fake((c) => (c.url === "/me/onboarding/items/rel" ? [409, { status: 409, code: "not_allowed" }] : undefined));
     show(api);
     await userEvent.click(await screen.findByRole("checkbox", { name: "Release letter from previous employer" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("This item has changed since. Refresh to see it.");
+    // A refusal is an error toast (D-68).
+    expect((await screen.findByRole("alert", { name: "Couldn't change Release letter from previous employer" })).textContent).toContain("This item has changed since. Refresh to see it.");
     expect(box("Release letter from previous employer").getAttribute("aria-checked")).toBe("false");
   });
 

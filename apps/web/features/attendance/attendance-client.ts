@@ -59,6 +59,9 @@ export const cancelCorrection = (api: ApiClient, id: string) =>
 export type CorrectionQuery = { team?: boolean; status?: CorrectionStatus; cursor?: string };
 export const listCorrections = async (api: ApiClient, q: CorrectionQuery = {}) =>
   page<Correction>(await call(() => api.GET("/attendance/corrections", { params: { query: { limit: 25, ...q } } })));
+/** D-70 (UX-C-031): how many corrections are pending in the caller's scope, from the first page's total. */
+export const pendingCorrectionsCount = (api: ApiClient) =>
+  call<Schemas["CorrectionPage"]>(() => api.GET("/attendance/corrections", { params: { query: { status: "pending", limit: 1 } } }));
 export const getCorrection = (api: ApiClient, id: string) =>
   call<Correction>(() => api.GET("/attendance/corrections/{correctionId}", { params: { path: { correctionId: id } } }));
 
@@ -179,6 +182,9 @@ export const decideFlag = (api: ApiClient, id: string, body: Schemas["Attendance
 // Z-32c (D-01, D-22b (8)): a manager's direct reports' month in counts.
 export type TeamAttendanceMonth = Schemas["TeamAttendance"];
 export const teamMonth = (api: ApiClient, month: string) => call<TeamAttendanceMonth>(() => api.GET("/attendance/team", { params: { query: { month } } }));
+// UX-C-030 (D-80 (7)): remind reports not checked in today, in the app and by email, once a day.
+export const remindCheckIn = (api: ApiClient, employeeIds: string[]) =>
+  call<Schemas["ReminderResult"]>(() => api.POST("/attendance/team/reminders", { body: { employeeIds } }));
 
 // Z-32d (D-08): a month's attendance as a private CSV export file of the caller's.
 export const exportAttendance = (api: ApiClient, body: Schemas["AttendanceExportRequest"]) =>
@@ -230,3 +236,20 @@ export const mapDeviceUser = (api: ApiClient, deviceId: string, deviceUser: stri
   call<DeviceUser>(() => api.PUT("/attendance/devices/{deviceId}/users/{deviceUser}", { params: { path: { deviceId, deviceUser } }, body: { employeeId } }));
 export const unmapDeviceUser = (api: ApiClient, deviceId: string, deviceUser: string) =>
   call<null>(() => api.DELETE("/attendance/devices/{deviceId}/users/{deviceUser}", { params: { path: { deviceId, deviceUser } } }));
+
+// "What needs fixing?" (Attendance script L2330; UX-C-029, UX-C-033). The API has no field for it, so
+// the request's reason leads with it: "Missed check-out: Phone battery died".
+export const CORRECTION_FIXES = ["Missed check-in", "Missed check-out", "Wrong time", "Location"] as const;
+export type CorrectionFix = (typeof CORRECTION_FIXES)[number];
+
+/** The fix a reason leads with, and the rest; no fix for reasons written before the choice existed. */
+export function correctionFix(reason: string): { fix: CorrectionFix | null; rest: string } {
+  const fix = CORRECTION_FIXES.find((f) => reason.startsWith(`${f}: `)) ?? null;
+  return { fix, rest: fix ? reason.slice(fix.length + 2) : reason };
+}
+
+// UX-C-032 (D-82; IMP-401): the attendance policy the attendance pages link, and HR's choice of it.
+export type AttendancePolicyLink = Schemas["AttendancePolicyLink"];
+export const getAttendancePolicy = (api: ApiClient) => call<AttendancePolicyLink>(() => api.GET("/attendance/policy"));
+export const setAttendancePolicy = (api: ApiClient, documentId: string | null) =>
+  call<AttendanceSettings>(() => api.PUT("/attendance-settings/policy-document", { body: { documentId } }));

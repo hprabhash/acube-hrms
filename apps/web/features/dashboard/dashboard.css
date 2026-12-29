@@ -7,6 +7,11 @@
 .ac-dash .enter-3 { animation-delay: .12s; }
 @keyframes acd-up { from { opacity: 0; transform: translateY(8px); } }
 
+/* Each row of the dashboard is as wide as the page, never as wide as its longest one-line text: a
+   row is a grid item, and without this its narrowest width is that of its widest truncated line (a
+   long client or leave type name made the phone dashboard 820px wide; found by the browser suite). */
+.ac-dash > * { min-width: 0; }
+
 .ac-dash .dhero {
   position: relative; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 22px;
   padding: 24px; border: 1px solid var(--ac-border); border-radius: 12px; overflow: hidden;
@@ -14,6 +19,8 @@
     radial-gradient(360px 200px at 0% 120%, rgba(236,170,96,.12), transparent 70%), var(--ac-card);
   box-shadow: var(--ac-shadow);
 }
+/* UX-A-030: in dark the amber corner glow goes and the blue one is the export's rgba (L825). */
+.dark .ac-dash .dhero { background: radial-gradient(520px 220px at 100% 0%, rgba(58,110,177,.18), transparent 70%), var(--ac-card); }
 .ac-dash .dhero-art { position: absolute; right: 0; top: 0; opacity: .55; pointer-events: none; }
 .ac-dash .dhero-av {
   position: relative; flex: none; width: 60px; height: 60px; border-radius: 18px; display: grid; place-items: center;
@@ -65,8 +72,31 @@
 
 .ac-dash .dpill { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 10px; border-radius: 13px; font-size: 12px; font-weight: 600; }
 .ac-dash .dpill-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.ac-dash .dpill-dot.live { animation: acd-pulse 2s ease-in-out infinite; }
-@keyframes acd-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+/* UX-A-031: the export's live ring (acpulse2), a box-shadow that grows from the dot. */
+.ac-dash .dpill-dot.live { animation: acd-pulse2 1.8s ease-in-out infinite; }
+@keyframes acd-pulse2 { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 45%, transparent); } 50% { box-shadow: 0 0 0 5px transparent; } }
+
+/* UX-A-018: the Today card (.datt): the ring beside one column of facts, stacked below 520px. */
+.ac-dash .datt {
+  min-width: 0; display: flex; flex-direction: column; gap: 18px; padding: 20px; border: 1px solid var(--ac-border);
+  border-radius: 12px; background: var(--ac-card); box-shadow: var(--ac-shadow);
+}
+.ac-dash .datt-row { flex: 1 0 auto; display: flex; align-items: center; gap: 18px; }
+.ac-dash .datt-dl { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; margin: 0; }
+@media (max-width: 520px) { .ac-dash .datt-row { flex-direction: column; align-items: flex-start; } }
+/* IMP-418: a day with no shift has no ring: the facts are rows across the card, label and value at
+   its two sides, sharing the height the hero beside it gives the card. */
+.ac-dash .datt-plain { align-items: stretch; }
+.ac-dash .datt-plain .datt-dl { gap: 0; }
+.ac-dash .datt-plain .datt-dl > div {
+  flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 9px 0;
+  border-top: 1px solid var(--ac-border);
+}
+.ac-dash .datt-plain .datt-dl dt { flex: none; font-size: 13px; }
+.ac-dash .datt-plain .datt-dl dd { text-align: right; }
+/* Below the desktop layout the card is only as tall as its content: before the first check-in these
+   rows would only push the page down. */
+@media (max-width: 1023.98px) { .ac-dash .datt-wait { display: none; } }
 
 @media (max-width: 760px) {
   .ac-dash .dhero-tiles { grid-template-columns: 1fr; }

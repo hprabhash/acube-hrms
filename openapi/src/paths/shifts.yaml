@@ -294,6 +294,7 @@ branch-default-shift:
               stateCode: IN-TN
               defaultShiftId: 00000000-0000-7000-8000-00000000e921
               status: active
+              headOffice: true
               version: '"1796962900529432"'
       "404": *r404
       "422": *r422
@@ -457,6 +458,77 @@ attendance-night-safeguards:
               $ref: "../components/shifts.yaml#/AttendanceSettings"
             example: *settings
       "422": *r422
+
+attendance-policy-document:
+  put:
+    operationId: setAttendancePolicyDocument
+    tags: [Attendance]
+    summary: Choose the attendance policy
+    description: >-
+      UX-C-032 (owner decision D-82; IMP-401): links one of the company's policy documents, not
+      archived and with a published version, as the attendance policy, or none (null). Versioned and
+      locked with the attendance area.
+    security: *unsafe
+    x-acube-authorization: *manageAll
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: attendance.settings_updated
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/shifts.yaml#/AttendancePolicyDocumentPut"
+          example:
+            documentId: 00000000-0000-7000-8000-00000000f611
+    responses:
+      <<: *guarded
+      "409": *r409
+      "200":
+        description: The settings.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/shifts.yaml#/AttendanceSettings"
+            example: *settings
+      "422": *r422
+
+attendance-policy:
+  get:
+    operationId: getAttendancePolicy
+    tags: [Attendance]
+    summary: The attendance policy to read
+    description: >-
+      UX-C-032 (owner decision D-82; IMP-401): the attendance policy's version in force, for the
+      attendance pages, when HR chose one and the caller may read it in Policies; null otherwise.
+    x-acube-authorization:
+      permission: self
+      scopes: [own]
+      resourceCheck: Every signed-in user of the company; the policy only when Policies shows it to the caller (published, not archived, in the version's audience).
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      "401": *r401
+      "429": *r429
+      default: *rDefault
+      "200":
+        description: The attendance policy, or null.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/shifts.yaml#/AttendancePolicyLink"
+            example:
+              policy:
+                documentId: 00000000-0000-7000-8000-00000000f611
+                title: Attendance and working hours
+                versionId: 00000000-0000-7000-8000-00000000f612
+                versionNumber: 2
+                label: "2.0"
+                chapterCount: 6
+                fileId: null
 
 attendance-geofences:
   get:

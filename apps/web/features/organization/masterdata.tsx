@@ -4,7 +4,7 @@
 // hide and show; never deleted), its suggested values, a fixed list's values read-only with the
 // reason, or the help desk routing read-only (handlers are changed in Roles). Writes need
 // organization.structure.manage for all branches; the API refuses anyone else.
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronRight, Info, Lock, Pencil, Plus, Search, Sparkles } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
@@ -14,6 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ROUTING, groupLists, usedByText, validateLabel } from "./masterdata-logic";
+import { HeaderAction } from "./header-slot";
 import {
   addMasterValue,
   addSuggestedValues,
@@ -26,6 +27,7 @@ import {
   type MasterValue,
   type MasterValues,
 } from "./org-client";
+import { plainSource } from "@/lib/plain-source";
 
 export function MasterDataPanel({ api, canManage }: { api: ApiClient; canManage: boolean }) {
   const [lists, reloadLists] = useLoad(() => listMasterLists(api), [api]);
@@ -40,7 +42,7 @@ export function MasterDataPanel({ api, canManage }: { api: ApiClient; canManage:
   const groups = groupLists(data.data, query, data.routing.length);
   const list = data.data.find((l) => l.key === current);
   return (
-    <div className="flex flex-wrap items-start gap-5">
+    <div className="flex min-w-0 flex-wrap items-start gap-5">
       <nav aria-label="Master data" className={cn(cardClass, "flex min-w-0 flex-[1_1_300px] flex-col overflow-hidden md:max-w-[340px]")}>
         <div className="flex items-center gap-2.5 border-b border-ac-border px-5 py-4">
           <div className="min-w-0 flex-1">
@@ -173,6 +175,7 @@ function ListCard({
   const [draftError, setDraftError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [renaming, setRenaming] = useState<MasterValue | null>(null);
+  const addForm = useRef<HTMLFormElement>(null);
   const shown = values ?? (state.kind === "ok" ? state.data : null);
   const labels = useMemo(() => (shown ? shown.data.map((v) => v.label) : []), [shown]);
   if (!shown) {
@@ -241,8 +244,19 @@ function ListCard({
         </p>
       )}
       {l.editable && canManage && (
+        // The page header's action for this tab (Organisation.dc.html L2510; UX-B-025): it moves to the
+        // open list's new value field, as the design's does. Only on the Organisation page.
+        <HeaderAction>
+          <button type="button" className={primaryClass} onClick={() => addForm.current?.querySelector("input")?.focus()}>
+            <Plus aria-hidden="true" className="size-4" />
+            Add value
+          </button>
+        </HeaderAction>
+      )}
+      {l.editable && canManage && (
         <div className="grid gap-1.5 border-b border-ac-border px-5 py-3">
           <form
+            ref={addForm}
             className="flex flex-wrap items-end gap-2"
             onSubmit={(e) => {
               e.preventDefault();
@@ -272,7 +286,7 @@ function ListCard({
         <div className="flex flex-wrap items-center gap-3 border-b border-ac-border px-5 py-3 text-[12.5px] text-ac-muted">
           <Sparkles aria-hidden="true" className="size-4 shrink-0 text-ac-primary" />
           <span className="min-w-0 flex-[1_1_240px]">
-            Suggested: {v.suggested.values.join(", ")}. {v.suggested.source}.
+            Suggested: {v.suggested.values.join(", ")}. {plainSource(v.suggested.source)}.
           </span>
           <button type="button" className={buttonClass} disabled={busy} onClick={() => void suggest()}>
             Add {v.suggested.missing} suggested {v.suggested.missing === 1 ? "value" : "values"}

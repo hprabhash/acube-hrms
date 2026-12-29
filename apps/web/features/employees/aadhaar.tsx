@@ -10,6 +10,7 @@ import { createApiClient, type ApiClient } from "@acube/api-client";
 import { CircleAlert, Lock } from "lucide-react";
 import { Busy, ErrorState, FormDialog, LoadingRows, TextField, buttonClass, cardClass, inputClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
@@ -26,9 +27,7 @@ import {
   type AadhaarScope,
   type EmployeeAadhaar,
 } from "./aadhaar-client";
-
-const linkButton =
-  "h-[22px] rounded-[4px] bg-ac-surface-2 px-2 text-[11px] font-semibold text-ac-link hover:bg-ac-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ac-focus";
+import { plainSource } from "@/lib/plain-source";
 
 function consentLine(a: EmployeeAadhaar, scope: AadhaarScope, timeZone: string): string {
   const c = a.consent;
@@ -48,12 +47,11 @@ export function AadhaarCard({ api, scope, timeZone }: { api: ApiClient; scope: A
   const key = scope.kind === "me" ? "me" : scope.employeeId;
   const [state, reload] = useLoad(() => getAadhaar(api, scope), [api, key]);
   const [dialog, setDialog] = useState<"set" | "remove" | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const a = state.kind === "ok" ? state.data : null;
   return (
     <section aria-labelledby={`aadhaar-h-${key}`} className={cn(cardClass, "min-w-0")}>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ac-border px-5 py-4">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-ac-border px-5 py-4">
+        <div className="min-w-0 flex-1 basis-[220px]">
           <h3 id={`aadhaar-h-${key}`} className="text-[15px] font-semibold text-ac-fg">
             Aadhaar
           </h3>
@@ -64,10 +62,7 @@ export function AadhaarCard({ api, scope, timeZone }: { api: ApiClient; scope: A
             <button
               type="button"
               className={buttonClass}
-              onClick={() => {
-                setMessage(null);
-                setDialog("set");
-              }}
+              onClick={() => setDialog("set")}
             >
               {a.status === "none" ? "Add last 4 digits" : "Change"}
             </button>
@@ -75,10 +70,7 @@ export function AadhaarCard({ api, scope, timeZone }: { api: ApiClient; scope: A
               <button
                 type="button"
                 className={buttonClass}
-                onClick={() => {
-                  setMessage(null);
-                  setDialog("remove");
-                }}
+                onClick={() => setDialog("remove")}
               >
                 Remove
               </button>
@@ -86,11 +78,6 @@ export function AadhaarCard({ api, scope, timeZone }: { api: ApiClient; scope: A
           </div>
         )}
       </div>
-      {message && (
-        <p role="status" className="mx-5 mt-4 rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
       {state.kind === "loading" ? (
         <div className="p-5">
           <LoadingRows rows={1} label="Loading the Aadhaar digits" />
@@ -130,7 +117,7 @@ export function AadhaarCard({ api, scope, timeZone }: { api: ApiClient; scope: A
           onNoticeChanged={reload}
           onDone={() => {
             setDialog(null);
-            setMessage("Aadhaar last 4 digits saved with the consent.");
+            toasts.success({ title: "Aadhaar saved", description: "Aadhaar last 4 digits saved with the consent." });
             reload();
           }}
         />
@@ -142,7 +129,7 @@ export function AadhaarCard({ api, scope, timeZone }: { api: ApiClient; scope: A
           onClose={() => setDialog(null)}
           onDone={() => {
             setDialog(null);
-            setMessage("Aadhaar digits and consent removed.");
+            toasts.success({ title: "Aadhaar removed", description: "Aadhaar digits and consent removed." });
             reload();
           }}
         />
@@ -284,7 +271,6 @@ export function AadhaarNoticeForm({ api, canManage }: { api: ApiClient; canManag
   const [draft, setDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
-  const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const id = useId();
   if (state.kind === "loading") return <LoadingRows rows={3} label="Loading the Aadhaar notice" />;
@@ -297,7 +283,6 @@ export function AadhaarNoticeForm({ api, canManage }: { api: ApiClient; canManag
   const text = draft ?? s.noticeText;
 
   async function save() {
-    setMessage(null);
     setProblem(null);
     const e = noticeError(text);
     setError(e);
@@ -308,7 +293,7 @@ export function AadhaarNoticeForm({ api, canManage }: { api: ApiClient; canManag
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") {
       setDraft(null);
-      setMessage(`Notice saved as version ${r.data.noticeVersion}. New consents follow it; consents already given keep their version.`);
+      toasts.success({ title: "Notice saved", description: `Notice saved as version ${r.data.noticeVersion}. New consents follow it; consents already given keep their version.` });
       return reload();
     }
     if (r.kind === "invalid" && r.fields.noticeText) return setError("Write the notice in 40 to 4000 characters.");
@@ -326,7 +311,7 @@ export function AadhaarNoticeForm({ api, canManage }: { api: ApiClient; canManag
           Aadhaar notice
           <span className="rounded-full bg-ac-warning-soft px-2 py-0.5 text-[11px] font-medium text-ac-fg">Provisional</span>
         </h2>
-        <p className="text-[12px] text-ac-muted">Source: {s.source}.</p>
+        <p className="text-[12px] text-ac-muted">Source: {plainSource(s.source)}.</p>
         <p className="text-[12px] text-ac-muted">
           Shown before anyone records the last 4 digits, and consented to by version. Version {s.noticeVersion} is in force
           {s.effectiveFrom ? ` from ${dayLabel(s.effectiveFrom)}` : " from the start"}. Your legal adviser should confirm the wording.
@@ -336,17 +321,6 @@ export function AadhaarNoticeForm({ api, canManage }: { api: ApiClient; canManag
         <p role="note" className="flex items-start gap-2 rounded-lg border border-ac-border bg-ac-surface-2 px-4 py-3 text-[13px] text-ac-fg">
           <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           {lockLine(setting.lock)}. An org admin unlocks it in Admin › Policy settings.
-        </p>
-      )}
-      {message && (
-        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
-          {message}
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
-          {problem}
         </p>
       )}
       <form
@@ -381,6 +355,12 @@ export function AadhaarNoticeForm({ api, canManage }: { api: ApiClient; canManag
             </p>
           )}
         </div>
+        {problem && (
+          <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+            <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+            {problem}
+          </p>
+        )}
         {editable && (
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryClass} disabled={busy}>

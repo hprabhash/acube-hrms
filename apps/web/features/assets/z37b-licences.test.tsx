@@ -126,13 +126,13 @@ describe("Software licences (D-27 (6))", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Give seat" }));
     expect(await within(dialog).findByText("Every seat is in use. Release one, or add seats to the licence.")).toBeTruthy();
     await userEvent.click(within(dialog).getByRole("button", { name: "Give seat" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Gave Arjun S a seat of Figma Professional.");
+    expect((await screen.findByRole("status", { name: "Seat given" })).textContent).toContain("Gave Arjun S a seat of Figma Professional.");
     expect(calls.filter((c) => c.url === "/licences/l1/seats").at(-1)?.body).toEqual({ employeeId: "e2", assignedOn: "2026-12-12" });
 
     await userEvent.click(screen.getByRole("button", { name: "Release Asha A's seat" }));
     const release = await screen.findByRole("dialog", { name: "Release Asha A's seat" });
     await userEvent.click(within(release).getByRole("button", { name: "Release seat" }));
-    expect((await screen.findByRole("status")).textContent).toContain("Released Asha A's seat. It is free for someone else.");
+    expect((await screen.findByRole("status", { name: "Seat released" })).textContent).toContain("Released Asha A's seat. It is free for someone else.");
     expect(calls.find((c) => c.url === "/licences/l1/seats/s1/release")?.body).toEqual({ releasedOn: "2026-12-12" });
   });
 
@@ -155,8 +155,8 @@ describe("Software licences (D-27 (6))", () => {
 
 describe("The licence warning setting", () => {
   it("is edited with the assets settings, 1 to 365 days", () => {
-    const d = { lowStockLevel: "2", licenceWarningDays: "0", categories: [] };
+    const d = { lowStockLevel: "2", licenceWarningDays: "0", repairSlaDays: "3", replacementSlaDays: "5", categories: [] };
     expect(settingsErrors(d).licenceWarningDays).toBe("Give 1 to 365 days.");
-    expect(settingsPutOf({ ...d, licenceWarningDays: "45" })).toEqual({ lowStockLevel: 2, licenceWarningDays: 45, categories: [] });
+    expect(settingsPutOf({ ...d, licenceWarningDays: "45" })).toEqual({ lowStockLevel: 2, licenceWarningDays: 45, repairSlaDays: 3, replacementSlaDays: 5, categories: [] });
   });
 });

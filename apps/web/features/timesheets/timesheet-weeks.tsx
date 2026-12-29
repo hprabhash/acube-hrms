@@ -23,6 +23,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import {
@@ -69,7 +70,6 @@ export function TimesheetWeeks({
     [api, status, team],
   );
   const [open, setOpen] = useState<TimesheetSummary | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const [more, setMore] = useState<{
     status: string;
     data: TimesheetSummary[];
@@ -141,28 +141,18 @@ export function TimesheetWeeks({
           ))}
         </div>
       </div>
-      {message && (
-        <p
-          role="status"
-          className="mx-5 mb-3 rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg"
-        >
-          {message}
-        </p>
-      )}
       {state.kind === "loading" ? (
         <LoadingRows rows={4} label="Loading weeks" />
       ) : state.kind !== "ok" ? (
         <ErrorState message={failMessage(state)} onRetry={reload} />
       ) : rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No weeks">
+        <EmptyState inCard title="No weeks">
             {status
               ? "No weeks have this status."
               : team
                 ? "No timesheet weeks from your direct reports or for you to approve yet."
                 : "Nobody has saved a timesheet yet."}
           </EmptyState>
-        </div>
       ) : (
         <ScrollRegion label="Weeks, scrollable">
           <table
@@ -232,10 +222,7 @@ export function TimesheetWeeks({
                       type="button"
                       className={buttonClass}
                       aria-label={`View ${c.employee.displayName}'s week of ${weekLabel(c.weekStart)}`}
-                      onClick={() => {
-                        setMessage(null);
-                        setOpen(c);
-                      }}
+                      onClick={() => setOpen(c)}
                     >
                       View
                     </button>
@@ -269,9 +256,11 @@ export function TimesheetWeeks({
             const who = open.employee.displayName;
             setOpen(null);
             setMore(null);
-            setMessage(
-              `Reopened ${who}'s week of ${weekLabel(open.weekStart)}. ${who} can correct it and submit it again.`,
-            );
+            // The outcome is a toast (D-68). No Undo: the employee is told the week is reopened.
+            toasts.success({
+              title: "Week reopened",
+              description: `Reopened ${who}'s week of ${weekLabel(open.weekStart)}. ${who} can correct it and submit it again.`,
+            });
             reload();
           }}
         />
@@ -433,18 +422,6 @@ function WeekDialog({
                     if (!busy) void reopen(w);
                   }}
                 >
-                  {problem && (
-                    <p
-                      role="alert"
-                      className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg"
-                    >
-                      <CircleAlert
-                        aria-hidden="true"
-                        className="mt-0.5 size-4 shrink-0 text-ac-error"
-                      />
-                      {problem}
-                    </p>
-                  )}
                   <label
                     htmlFor="reopen-reason"
                     className="text-[13px] text-ac-fg"
@@ -470,6 +447,18 @@ function WeekDialog({
                   {error && (
                     <p id="reopen-reason-e" className="text-[12px] text-ac-error">
                       {error}
+                    </p>
+                  )}
+                  {problem && (
+                    <p
+                      role="alert"
+                      className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg"
+                    >
+                      <CircleAlert
+                        aria-hidden="true"
+                        className="mt-0.5 size-4 shrink-0 text-ac-error"
+                      />
+                      {problem}
                     </p>
                   )}
                   <div className="flex flex-wrap justify-end gap-2">

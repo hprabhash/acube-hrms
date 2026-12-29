@@ -7,9 +7,9 @@
 // their source is shown (X-32).
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, CircleCheck, ClipboardList, Clock, Info, TriangleAlert, Users, Wallet } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleCheck, Clock, Info, PanelsTopLeft, TriangleAlert, Users, Wallet, X } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { ErrorState, LoadingRows, buttonClass, primaryClass } from "@/components/app/kit";
+import { ErrorState, LoadingRows, buttonClass, primaryClass, IconTip } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { cn } from "@/lib/utils";
 import { ScrollRegion } from "@/features/employees/employees";
@@ -34,10 +34,10 @@ import {
 } from "./pm-logic";
 import { getPmDashboard } from "./projects-client";
 import { RequestPerson } from "./staffing";
+import { plainSource } from "@/lib/plain-source";
 
 const APPROVALS = "/team/approvals";
 const SPLIT = ["bg-ac-c2", "bg-ac-c4", "bg-ac-c6", "bg-ac-c1", "bg-ac-c3", "bg-ac-c5"];
-const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 export function PmDashboard({ api, today, initialWeek }: { api: ApiClient; today: string; initialWeek?: string }) {
   const [week, setWeek] = useState<string | undefined>(initialWeek);
@@ -63,12 +63,16 @@ export function PmDashboard({ api, today, initialWeek }: { api: ApiClient; today
           <>
             {/* D-61 (d): "Request a person", for the projects the caller manages. */}
             <RequestPerson api={api} today={today} projects={d.projects.filter((p) => p.managedByMe).map((p) => ({ id: p.id, code: p.code, name: p.name }))} />
-            <button type="button" aria-label="Previous week" className={cn(buttonClass, "w-9 px-0")} disabled={shown <= oldest} onClick={() => setWeek(shiftWeek(shown, -1))}>
-              <ChevronLeft aria-hidden="true" className="size-4" />
-            </button>
-            <button type="button" aria-label="Next week" className={cn(buttonClass, "w-9 px-0")} disabled={shown >= thisWeek} onClick={() => setWeek(shiftWeek(shown, 1))}>
-              <ChevronRight aria-hidden="true" className="size-4" />
-            </button>
+            <IconTip tip="Previous week">
+              <button type="button" aria-label="Previous week" className={cn(buttonClass, "w-9 px-0")} disabled={shown <= oldest} onClick={() => setWeek(shiftWeek(shown, -1))}>
+                <ChevronLeft aria-hidden="true" className="size-4" />
+              </button>
+            </IconTip>
+            <IconTip tip="Next week">
+              <button type="button" aria-label="Next week" className={cn(buttonClass, "w-9 px-0")} disabled={shown >= thisWeek} onClick={() => setWeek(shiftWeek(shown, 1))}>
+                <ChevronRight aria-hidden="true" className="size-4" />
+              </button>
+            </IconTip>
           </>
         }
       />
@@ -100,7 +104,7 @@ function Header({ d, today, nav }: { d: PmDashboardData; today: string; nav: Rea
         <div className="flex flex-wrap items-center gap-2">
           {nav}
           <Link href={APPROVALS} className={cn(primaryClass, "h-8 rounded-lg px-3.5")}>
-            <CircleCheck aria-hidden="true" className="size-[15px]" />
+            <CircleCheck aria-hidden="true" className="size-4" />
             {reviewLabel(k.pendingApprovals)}
           </Link>
         </div>
@@ -108,9 +112,17 @@ function Header({ d, today, nav }: { d: PmDashboardData; today: string; nav: Rea
       <KpiStrip label={`Figures for ${weekRange(d.week.start, d.week.end)}`}>
         <HkKpi icon={Users} tone="primary" label="Assigned employees" value={k.teamSize} sub={`On ${k.projectCount} ${k.projectCount === 1 ? "project" : "projects"}`} />
         <HkKpi icon={Clock} tone="warning" label="Timesheets pending" value={k.pendingApprovals} sub="Waiting for you" subTone={k.pendingApprovals > 0 ? "warning" : undefined} />
-        <HkKpi icon={ClipboardList} tone="info" label="Submitted hours" value={`${hoursText(k.loggedHours)} h`} sub={`In ${k.submittedCount} ${k.submittedCount === 1 ? "timesheet" : "timesheets"}`} />
+        {/* UX-A-040: the export's table icon, and its fifth KPI, "Rejected · <month>" with the X in
+            the error tone: the timesheet weeks the caller rejected in the company's current month
+            (myActions, whatever week is shown). A dashboard that does not count them keeps the
+            budget warning in its place. */}
+        <HkKpi icon={PanelsTopLeft} tone="info" label="Submitted hours" value={`${hoursText(k.loggedHours)} h`} sub={`In ${k.submittedCount} ${k.submittedCount === 1 ? "timesheet" : "timesheets"}`} />
         <HkKpi icon={CircleCheck} tone="success" label={`Approved · ${monthShort(d.month.start)}`} value={`${hoursText(d.month.approvedHours)} h`} sub={`${hoursText(d.month.billableHours)} h on billable work`} />
-        <HkKpi icon={Wallet} tone="error" label="At budget warning" value={k.projectsAtWarn} sub={`Of ${k.projectCount} open ${k.projectCount === 1 ? "project" : "projects"}`} />
+        {d.myActions ? (
+          <HkKpi icon={X} tone="error" label={`Rejected · ${monthShort(d.myActions.monthStart)}`} value={d.myActions.rejectedWeeks} sub="Returned for fixes" />
+        ) : (
+          <HkKpi icon={Wallet} tone="error" label="At budget warning" value={k.projectsAtWarn} sub={`Of ${k.projectCount} open ${k.projectCount === 1 ? "project" : "projects"}`} />
+        )}
       </KpiStrip>
     </section>
   );
@@ -167,7 +179,7 @@ function Utilisation({ d }: { d: PmDashboardData }) {
                   <span className="truncate text-[13px] text-ac-fg">{p.employee.displayName}</span>
                 </span>
                 <span aria-hidden="true" className="relative h-2.5 rounded-[3px] bg-ac-surface-2">
-                  <span className={cn("absolute inset-y-0 left-0 rounded-[3px]", over ? "bg-ac-warning" : "bg-ac-c2")} style={{ width: `${barWidth(pct)}%` }} />
+                  <span className={cn("transition-[width] duration-(--duration-slow) ease-(--ease-out) absolute inset-y-0 left-0 rounded-[3px]", over ? "bg-ac-warning" : "bg-ac-c2")} style={{ width: `${barWidth(pct)}%` }} />
                   <span className="absolute -inset-y-1 left-[83.3%] w-px bg-ac-fg-2 opacity-50" />
                 </span>
                 <span className="text-right text-[12px] whitespace-nowrap text-ac-muted tabular-nums">
@@ -188,7 +200,7 @@ function Utilisation({ d }: { d: PmDashboardData }) {
         </ul>
       )}
       <p className="border-t border-ac-border px-5 py-3 text-[12px] text-ac-muted">
-        {`Hours, bands and waits: ${s.source}. A leave day counts ${hoursText(s.leaveDayHours)} h; under ${s.underUtilisationPercent}% or over ${s.overUtilisationPercent}% is flagged.`}
+        {`Hours, bands and waits: ${plainSource(s.source)}. A leave day counts ${hoursText(s.leaveDayHours)} h; under ${s.underUtilisationPercent}% or over ${s.overUtilisationPercent}% is flagged.`}
       </p>
     </Card>
   );
@@ -308,7 +320,7 @@ function Budget({ d }: { d: PmDashboardData }) {
               </div>
               {p.estimatedHours !== null && (
                 <div aria-hidden="true" className="h-2 overflow-hidden rounded bg-ac-surface-2">
-                  <div className={cn("h-full rounded", p.atWarn ? "bg-ac-warning" : "bg-ac-c2")} style={{ width: `${Math.min(100, p.usedPercent ?? 0)}%` }} />
+                  <div className={cn("transition-[width] duration-(--duration-slow) ease-(--ease-out) h-full rounded", p.atWarn ? "bg-ac-warning" : "bg-ac-c2")} style={{ width: `${Math.min(100, p.usedPercent ?? 0)}%` }} />
                 </div>
               )}
               <div className="flex flex-wrap justify-between gap-x-2 text-[12px] text-ac-muted tabular-nums">

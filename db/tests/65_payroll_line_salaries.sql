@@ -46,10 +46,10 @@ INSERT INTO employee_salaries (id, tenant_id, employee_id, effective_from, annua
 
 -- August is approved with a line; an off-cycle run has a line (fixtures written with triggers off).
 SET session_replication_role = replica;
-INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, approved_at, approved_by) VALUES
-  (:aug, :A, '2026-08-01', '2026-08-31', 'approved', now(), :uMgr, now(), :uChk);
-INSERT INTO payroll_runs (id, tenant_id, period, pay_date, kind, label) VALUES
-  (:oc, :A, '2026-09-01', '2026-09-20', 'off_cycle', 'Bonus');
+INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, approved_at, approved_by, reference) VALUES
+  (:aug, :A, '2026-08-01', '2026-08-31', 'approved', now(), :uMgr, now(), :uChk, 'PR-2026-08-01');
+INSERT INTO payroll_runs (id, tenant_id, period, pay_date, kind, label, reference) VALUES
+  (:oc, :A, '2026-09-01', '2026-09-20', 'off_cycle', 'Bonus', 'PR-2026-09-01');
 INSERT INTO payroll_run_lines (id, tenant_id, run_id, employee_id, salary_id, period_days, paid_days, gross, taxable, deductions, net) VALUES
   (:augLine, :A, :aug, :asha, :salOld, 31, 31, 100000, 100000, 0, 100000),
   (:ocLine, :A, :oc, :asha, NULL, 30, 0, 1000, 1000, 0, 1000);

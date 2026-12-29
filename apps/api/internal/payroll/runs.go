@@ -54,7 +54,7 @@ const personName = `concat_ws(' ', coalesce(nullif(e.preferred_name, ''), e.firs
 
 // ---- Reading ----
 
-const runSelect = `SELECT r.id, to_char(r.period, 'YYYY-MM'), r.pay_date, r.status, r.kind, r.label,
+const runSelect = `SELECT r.id, r.reference, to_char(r.period, 'YYYY-MM'), r.pay_date, r.status, r.kind, r.label,
 	r.computed_at, cu.display_name, coalesce(r.computed_by = app.current_user_id(), false),
 	r.approved_at, au.display_name, r.disbursed_at, du.display_name,
 	coalesce(t.employees, 0), coalesce(t.gross, 0.00)::text, coalesce(t.deductions, 0.00)::text,
@@ -86,7 +86,7 @@ func scanRun(row pgx.Row) (api.PayrollRun, error) {
 	var reason, requester *string
 	var requestedAt *time.Time
 	var mine bool
-	err := row.Scan(&r.Id, &r.Period, &pay, &status, &kind, &r.Label, &r.ComputedAt, &r.ComputedBy, &r.YouComputed,
+	err := row.Scan(&r.Id, &r.Reference, &r.Period, &pay, &status, &kind, &r.Label, &r.ComputedAt, &r.ComputedBy, &r.YouComputed,
 		&r.ApprovedAt, &r.ApprovedBy, &r.DisbursedAt, &r.DisbursedBy,
 		&r.Totals.Employees, &r.Totals.Gross, &r.Totals.Deductions, &r.Totals.Net, &r.Totals.EmployerContributions,
 		&r.Totals.Held, &r.Totals.HeldNet, &r.Totals.Released, &r.Totals.ReleasedNet,
@@ -111,11 +111,27 @@ func readRun(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.PayrollR
 // detail adds the review: problems blocking approval, counts and statutory dues.
 func detail(ctx context.Context, tx db.Tx, r api.PayrollRun) (api.PayrollRunDetail, error) {
 	d := api.PayrollRunDetail{
-		Id: r.Id, Kind: r.Kind, Label: r.Label, Period: r.Period, PayDate: r.PayDate, Status: r.Status,
+		Id: r.Id, Reference: r.Reference, Kind: r.Kind, Label: r.Label, Period: r.Period, PayDate: r.PayDate, Status: r.Status,
 		ComputedAt: r.ComputedAt, ComputedBy: r.ComputedBy, YouComputed: r.YouComputed,
 		ApprovedAt: r.ApprovedAt, ApprovedBy: r.ApprovedBy, DisbursedAt: r.DisbursedAt, DisbursedBy: r.DisbursedBy,
 		Totals: r.Totals, Unlock: r.Unlock, Problems: []api.RunProblem{}, Statutory: []api.StatutoryDue{},
 		InputsChanged: []api.PayrollInputCategory{}, AfterCutoff: []api.RunAfterCutoff{},
+	}
+	// UX-D-023 (D-80 (11); 00277): an approved or paid monthly run's month is locked for attendance
+	// corrections from its approval, unless HR has unlocked it.
+	if r.Kind == api.PayrollRunKindRegular && r.ApprovedAt != nil && (r.Status == api.PayrollRunStatusApproved || r.Status == api.PayrollRunStatusDisbursed) {
+		lock := api.AttendanceLock{LockedAt: *r.ApprovedAt}
+		var u api.AttendanceUnlock
+		err := tx.QueryRow(ctx, `SELECT u.reason, x.display_name, u.unlocked_at FROM attendance_unlocks u
+			LEFT JOIN users x ON x.tenant_id = u.tenant_id AND x.id = u.unlocked_by
+			WHERE u.period = to_date($1, 'YYYY-MM') AND u.relocked_at IS NULL`, r.Period).Scan(&u.Reason, &u.UnlockedBy, &u.UnlockedAt)
+		switch {
+		case err == nil:
+			lock.Unlock = &u
+		case !errors.Is(err, pgx.ErrNoRows):
+			return d, err
+		}
+		d.AttendanceLock = &lock
 	}
 	// Inputs recorded after the month's cutoff (IMP-162): flagged here, not moved.
 	cutoff, late, err := afterCutoff(ctx, tx, r.Id)
@@ -152,6 +168,7 @@ func detail(ctx context.Context, tx db.Tx, r api.PayrollRun) (api.PayrollRunDeta
 	}
 	var s [12]int64
 	var t [8]string
+	var branches int
 	if err := tx.QueryRow(ctx, `SELECT
 		count(*) FILTER (WHERE 'lop' = ANY (flags)), count(*) FILTER (WHERE 'joiner' = ANY (flags)),
 		count(*) FILTER (WHERE 'leaver' = ANY (flags)), count(*) FILTER (WHERE held),
@@ -164,11 +181,20 @@ func detail(ctx context.Context, tx db.Tx, r api.PayrollRun) (api.PayrollRunDeta
 		coalesce(sum(pf_employee), 0.00)::text, coalesce(sum(pf_employer_epf + pf_eps + pf_edli + pf_admin), 0.00)::text,
 		coalesce(sum(esi_employee), 0.00)::text, coalesce(sum(esi_employer), 0.00)::text,
 		coalesce(sum(pt), 0.00)::text, coalesce(sum(lwf_employee), 0.00)::text, coalesce(sum(lwf_employer), 0.00)::text,
-		coalesce(sum(tds), 0.00)::text
-		FROM payroll_run_lines WHERE run_id = $1`, r.Id).Scan(&s[0], &s[1], &s[2], &s[3], &s[4], &s[5], &s[6], &s[7], &s[8], &s[9], &s[10], &s[11],
-		&t[0], &t[1], &t[2], &t[3], &t[4], &t[5], &t[6], &t[7]); err != nil {
+		coalesce(sum(tds), 0.00)::text,
+		-- The different branches on the run's lines, each person placed as readLines places them
+		-- (at most one position a line, so the other figures count the same lines as before).
+		count(DISTINCT pb.branch_id)
+		FROM payroll_run_lines
+		LEFT JOIN LATERAL (SELECT p.branch_id FROM employee_positions p JOIN branches b ON b.tenant_id = p.tenant_id AND b.id = p.branch_id
+		       WHERE p.tenant_id = payroll_run_lines.tenant_id AND p.employee_id = payroll_run_lines.employee_id
+		         AND p.effective_from <= (to_date($2, 'YYYY-MM') + interval '1 month - 1 day')::date
+		       ORDER BY p.effective_from DESC LIMIT 1) pb ON true
+		WHERE run_id = $1`, r.Id, r.Period).Scan(&s[0], &s[1], &s[2], &s[3], &s[4], &s[5], &s[6], &s[7], &s[8], &s[9], &s[10], &s[11],
+		&t[0], &t[1], &t[2], &t[3], &t[4], &t[5], &t[6], &t[7], &branches); err != nil {
 		return d, err
 	}
+	d.Counts.Branches = &branches
 	d.Counts.Lop, d.Counts.Joiners, d.Counts.Leavers, d.Counts.Held = int(s[0]), int(s[1]), int(s[2]), int(s[3])
 	d.Counts.NoSalary, d.Counts.Variable, d.Counts.NoPan = int(s[4]), int(s[5]), int(s[11])
 
@@ -352,7 +378,8 @@ func (h *Handlers) ListPayrollRunLines(ctx context.Context, req api.ListPayrollR
 		for _, l := range lines {
 			out.Data = append(out.Data, l.line)
 		}
-		return audit(ctx, tx, b, "payroll_run.viewed", "payroll_run", req.RunId.String())
+		// D-80 (4): everyone's pay in the run, a sensitive view of others' payslips.
+		return db.RecordSensitiveRead(ctx, tx, b, "payroll_run.viewed", "payroll_run", req.RunId.String(), httpx.RequestIDFrom(ctx), "payslip", "", nil)
 	})
 	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
 		return pr, err
@@ -399,7 +426,9 @@ func (h *Handlers) GetPayrollRunLine(ctx context.Context, req api.GetPayrollRunL
 			return err
 		}
 		out.SalaryParts = &parts
-		return audit(ctx, tx, b, "payroll_run.viewed", "payroll_run", req.RunId.String())
+		// D-80 (4): one person's pay line (their payslip), a sensitive view unless it is the reader's own.
+		return db.RecordSensitiveRead(ctx, tx, b, "payroll_run.viewed", "payroll_run", req.RunId.String(), httpx.RequestIDFrom(ctx),
+			"payslip", l.Employee.Id.String(), map[string]string{"employee": l.Employee.Id.String()})
 	})
 	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
 		return pr, err
@@ -1287,6 +1316,10 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 	if err := addLoans(ctx, tx, run, period, people, rules); err != nil {
 		return err
 	}
+	// UX-D-021: the voluntary PF in force (regular runs only).
+	if err := addVPF(ctx, tx, period, people, order); err != nil {
+		return err
+	}
 	if err := addClaims(ctx, tx, run, period, people); err != nil {
 		return err
 	}
@@ -1295,7 +1328,7 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 	// this month (IMP-092); IMP-193 (M1): and the PF wages those off-cycle runs charged, so the month
 	// charges only the ceiling's headroom left.
 	rows, err = tx.Query(ctx, `SELECT l.employee_id, sum(l.taxable)::text, sum(l.tds)::text,
-		coalesce(sum(l.gross - l.reimbursed) FILTER (WHERE p.period >= $3), 0.00)::text, sum(l.pf_employee)::text,
+		coalesce(sum(l.gross - l.reimbursed) FILTER (WHERE p.period >= $3), 0.00)::text, sum(l.pf_employee + l.pf_voluntary)::text,
 		count(DISTINCT p.period) FILTER (WHERE p.kind = 'regular' AND p.period < $2), sum(l.pt)::text,
 		coalesce(sum(coalesce(l.pf_edli_wages, l.pf_wages)) FILTER (WHERE p.period = $2), 0)::text,
 		coalesce(sum(l.pf_wages) FILTER (WHERE p.period = $2), 0)::text
@@ -1473,20 +1506,20 @@ func storeLines(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.U
 			lop_days, gross, taxable, deductions, net, pf_wages, pf_employee, pf_employer_epf, pf_eps, pf_edli, pf_admin, esi_employee,
 			esi_employer, pt, lwf_employee, lwf_employer, tds, projected_taxable, held, flags, error, monthly_earnings, variable_earnings, arrears_earnings,
 			lop_leave_days, pan_last5, reimbursed, pf_eps_wages, pf_edli_wages, pf_eps_govt_wages, pf_ceiling_parts, leave_adjustment, decrease_recovered, loan_perquisite,
-			pf_arrears)
+			pf_arrears, pf_voluntary, projected_tax)
 			SELECT u.id, $1, $2, u.emp, u.sal, u.pd, u.paid, u.lop, u.gross, u.taxable, u.ded, u.net, u.pfw, u.pfe, u.epf, u.eps,
 			  u.edli, u.adm, u.esie, u.esir, u.pt, u.lwfe, u.lwfr, u.tds, u.proj, u.held, string_to_array(u.flags, ','), u.err, u.mon, u.var, u.arr, u.lv, u.pan, u.rb,
-			  u.epsw, u.edliw, u.govw, u.parts::jsonb, u.ladj, u.rec, u.perq, u.pfarr::jsonb
+			  u.epsw, u.edliw, u.govw, u.parts::jsonb, u.ladj, u.rec, u.perq, u.pfarr::jsonb, u.vpf, NULLIF(u.ptax, '')::numeric
 			FROM unnest($3::uuid[], $4::uuid[], $5::uuid[], $6::int[], $7::numeric[], $8::numeric[], $9::numeric[], $10::numeric[],
 			  $11::numeric[], $12::numeric[], $13::numeric[], $14::numeric[], $15::numeric[], $16::numeric[], $17::numeric[],
 			  $18::numeric[], $19::numeric[], $20::numeric[], $21::numeric[], $22::numeric[], $23::numeric[], $24::numeric[],
 			  $25::numeric[], $26::bool[], $27::text[], $28::text[], $29::numeric[], $30::numeric[], $31::numeric[], $32::numeric[], $33::text[], $34::numeric[],
-			  $35::numeric[], $36::numeric[], $37::numeric[], $38::text[], $39::numeric[], $40::numeric[], $41::numeric[], $42::text[])
+			  $35::numeric[], $36::numeric[], $37::numeric[], $38::text[], $39::numeric[], $40::numeric[], $41::numeric[], $42::text[], $43::numeric[], $44::text[])
 			  AS u(id, emp, sal, pd, paid, lop, gross, taxable, ded, net, pfw, pfe, epf, eps, edli, adm, esie, esir, pt, lwfe, lwfr,
-			       tds, proj, held, flags, err, mon, var, arr, lv, pan, rb, epsw, edliw, govw, parts, ladj, rec, perq, pfarr)`,
+			       tds, proj, held, flags, err, mon, var, arr, lv, pan, rb, epsw, edliw, govw, parts, ladj, rec, perq, pfarr, vpf, ptax)`,
 			b.TenantID, run, l.id, l.emp, l.sal, l.pd, l.paid, l.lop, l.gross, l.taxable, l.ded, l.net, l.pfw, l.pfe, l.epf, l.eps,
 			l.edli, l.adm, l.esie, l.esir, l.pt, l.lwfe, l.lwfr, l.tds, l.proj, l.held, l.flags, l.err, l.mon, l.vari, l.arr, l.lopLeave, l.pan, l.rb,
-			l.epsw, l.edliw, l.govw, l.parts, l.ladj, l.rec, l.perq, l.pfArrears); err != nil {
+			l.epsw, l.edliw, l.govw, l.parts, l.ladj, l.rec, l.perq, l.pfArrears, l.vpf, l.ptax); err != nil {
 			return err
 		}
 	}
@@ -1531,6 +1564,8 @@ type lineArrays struct {
 	govw                                                          []string // the government EPS base (IMP-187)
 	ladj                                                          []string // late unpaid leave in gross (Z-23b)
 	perq                                                          []string // the loans' perquisite (Z-25c)
+	vpf                                                           []string // voluntary PF (UX-D-021)
+	ptax                                                          []string // the projected annual tax, "" when not worked out (UX-D-027)
 	rec                                                           []string // back-dated decreases recovered (Z-23c)
 	adj                                                           leaveArrays
 	enc                                                           encashArrays // year-end leave encashment paid (Z-27g)
@@ -1576,9 +1611,14 @@ func (a *lineArrays) add(id, salary string, l payrun.Line, pan string) {
 		{&a.pt, l.PT}, {&a.lwfe, l.LWFEmployee}, {&a.lwfr, l.LWFEmployer}, {&a.tds, l.TDS}, {&a.proj, l.ProjectedTaxable},
 		{&a.mon, l.MonthlyEarnings}, {&a.vari, l.VariableEarnings}, {&a.arr, l.ArrearsEarnings}, {&a.rb, l.Reimbursed},
 		{&a.epsw, l.PF.EPSWages}, {&a.edliw, l.PF.EDLIWages}, {&a.govw, l.PF.EPSGovtWages}, {&a.ladj, l.LeaveAdjustment}, {&a.rec, l.Recovered},
-		{&a.perq, l.LoanPerquisite},
+		{&a.perq, l.LoanPerquisite}, {&a.vpf, l.VPF},
 	} {
 		*x.to = append(*x.to, x.v.String())
+	}
+	if l.TaxProjected {
+		a.ptax = append(a.ptax, l.ProjectedTax.String())
+	} else {
+		a.ptax = append(a.ptax, "")
 	}
 	// IMP-187: a split month's parts, built from figures only (marshalling them cannot fail).
 	parts, _ := ceilingParts(l.PFParts)

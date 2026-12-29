@@ -6,9 +6,11 @@
 // Consumables are not tracked. Assets › Accessories › Settings holds the categories and the
 // low-stock mark (area assets: versioned, audited, lockable by an org admin). The employee sees
 // what they hold on My assets.
+import Link from "next/link";
+import { fullLoad } from "@/lib/full-load";
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { ArrowLeft, CircleAlert, Lock, PencilLine, Plus, Settings } from "lucide-react";
+import { ArrowLeft, CircleAlert, Lock, Pencil, Plus, Settings, UserRoundPlus } from "lucide-react";
 import {
   Busy,
   EmptyState,
@@ -25,6 +27,7 @@ import {
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
+import { toasts } from "@/components/app/toast";
 import {
   Avatar,
   ScrollRegion,
@@ -59,20 +62,10 @@ import {
   type AccessoryOutcome,
   type SettingsDraft,
 } from "./accessories-client";
+import { plainSource } from "@/lib/plain-source";
 
 const NO_LOSS_RECOVERY =
   "Loss or damage is recorded with a note and handled by HR case by case. Nothing is deducted from pay.";
-
-function Notice({ text }: { text: string }) {
-  return (
-    <p
-      role="status"
-      className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg"
-    >
-      {text}
-    </p>
-  );
-}
 
 function Problem({ text }: { text: string }) {
   return (
@@ -123,10 +116,10 @@ export function AccessoryStock({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <a href="/assets/accessories/settings" className={buttonClass}>
+          <Link href="/assets/accessories/settings" className={buttonClass}>
             <Settings aria-hidden="true" className="size-4" />
             Settings
-          </a>
+          </Link>
           {canManage && (
             <button
               type="button"
@@ -144,13 +137,11 @@ export function AccessoryStock({
       ) : state.kind !== "ok" ? (
         <ErrorState message={failMessage(state)} onRetry={reload} />
       ) : rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No accessories yet">
+        <EmptyState inCard title="No accessories yet">
             {canManage
               ? "Add the first accessory with how many you have in stock."
               : "IT has not added any accessories yet."}
           </EmptyState>
-        </div>
       ) : (
         <ScrollRegion label="Accessories, scrollable">
           <table
@@ -210,7 +201,7 @@ export function AccessoryStock({
         <AccessoryDialog
           api={api}
           onClose={() => setAdding(false)}
-          onDone={(a) => window.location.assign(`/assets/accessories/${a.id}`)}
+          onDone={(a) => fullLoad(`/assets/accessories/${a.id}`)}
         />
       )}
     </section>
@@ -365,7 +356,6 @@ export function AccessoryPage({
   const [dialog, setDialog] = useState<
     "edit" | "issue" | { back: AccessoryAssignment } | null
   >(null);
-  const [message, setMessage] = useState<string | null>(null);
   if (state.kind === "loading")
     return <LoadingRows rows={4} label="Loading the accessory" />;
   if (state.kind !== "ok")
@@ -380,21 +370,21 @@ export function AccessoryPage({
       />
     );
   const a = state.data;
-  const done = (text: string) => {
+  // Outcomes are toasts (D-68).
+  const done = (title: string, text: string) => {
     setDialog(null);
-    setMessage(text);
+    toasts.success({ title, description: text });
     reload();
   };
   return (
     <div className="grid gap-6">
-      <a
+      <Link
         href="/assets/accessories"
         className="flex w-fit items-center gap-1 text-[13px] text-ac-link hover:underline"
       >
         <ArrowLeft aria-hidden="true" className="size-4" />
         All accessories
-      </a>
-      {message && <Notice text={message} />}
+      </Link>
       <section
         aria-labelledby="accessory-h"
         className={cn(cardClass, "grid gap-4 p-5")}
@@ -419,7 +409,7 @@ export function AccessoryPage({
                 className={buttonClass}
                 onClick={() => setDialog("edit")}
               >
-                <PencilLine aria-hidden="true" className="size-4" />
+                <Pencil aria-hidden="true" className="size-4" />
                 Edit or correct stock
               </button>
               <button
@@ -428,6 +418,7 @@ export function AccessoryPage({
                 disabled={a.inStock === 0}
                 onClick={() => setDialog("issue")}
               >
+                <UserRoundPlus aria-hidden="true" className="size-4" />
                 Issue
               </button>
             </div>
@@ -470,12 +461,10 @@ export function AccessoryPage({
           <p className="text-[12px] text-ac-muted">{NO_LOSS_RECOVERY}</p>
         </div>
         {a.assignments.length === 0 ? (
-          <div className="border-t border-ac-border">
-            <EmptyState title="Never issued">
+          <EmptyState inCard title="Never issued">
               When IT issues this accessory, who holds it and its return are
               kept here.
             </EmptyState>
-          </div>
         ) : (
           <ScrollRegion label="Issued to, scrollable">
             <table
@@ -599,7 +588,7 @@ export function AccessoryPage({
           api={api}
           item={a}
           onClose={() => setDialog(null)}
-          onDone={() => done(`Saved ${a.name}.`)}
+          onDone={() => done("Accessory saved", `Saved ${a.name}.`)}
         />
       )}
       {dialog === "issue" && (
@@ -608,7 +597,7 @@ export function AccessoryPage({
           item={a}
           today={today}
           onClose={() => setDialog(null)}
-          onDone={(n, who) => done(`Issued ${n} ${a.name} to ${who}.`)}
+          onDone={(n, who) => done("Accessory issued", `Issued ${n} ${a.name} to ${who}.`)}
         />
       )}
       {dialog && typeof dialog === "object" && (
@@ -623,11 +612,13 @@ export function AccessoryPage({
             const left = dialog.back.held - n;
             if (left > 0)
               return done(
+                o === "returned" ? "Return recorded" : "Outcome recorded",
                 o === "returned"
                   ? `Recorded ${n} back from ${who}: back in stock. They still hold ${left}.`
                   : `Recorded ${n} as ${OUTCOME_WORDS[o].toLowerCase()} for ${who}, with your note. They still hold ${left}.`,
               );
             done(
+              o === "returned" ? "Return recorded" : "Outcome recorded",
               o === "returned"
                 ? `Recorded the return from ${who}: back in stock.`
                 : `Recorded as ${OUTCOME_WORDS[o].toLowerCase()} for ${who}, with your note.`,
@@ -889,7 +880,6 @@ export function AccessorySettingsForm({
   const [area] = useLoad(() => listPolicySettings(api), [api]);
   const [draft, setDraft] = useState<SettingsDraft | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   if (state.kind === "loading")
@@ -913,7 +903,6 @@ export function AccessorySettingsForm({
     });
 
   async function save() {
-    setMessage(null);
     setProblem(null);
     const e = settingsErrors(d);
     setErrors(e);
@@ -925,7 +914,7 @@ export function AccessorySettingsForm({
     if (r.kind === "ok") {
       setDraft(null);
       setErrors({});
-      setMessage("Accessory settings saved. They apply from today.");
+      toasts.success({ title: "Settings saved", description: "Accessory settings saved. They apply from today." });
       return reload();
     }
     setProblem(
@@ -954,7 +943,7 @@ export function AccessorySettingsForm({
             Provisional
           </span>
         </h2>
-        <p className="text-[12px] text-ac-muted">Source: {s.source}.</p>
+        <p className="text-[12px] text-ac-muted">Source: {plainSource(s.source)}.</p>
         <p className="text-[12px] text-ac-muted">
           The categories IT files accessories under, and when stock is marked
           low. A category is hidden rather than deleted, so its accessories keep
@@ -971,8 +960,6 @@ export function AccessorySettingsForm({
           settings.
         </p>
       )}
-      {message && <Notice text={message} />}
-      {problem && <Problem text={problem} />}
       <form
         noValidate
         className="grid gap-5"
@@ -993,7 +980,7 @@ export function AccessorySettingsForm({
           />
           <TextField
             label="Warn before a licence expires (days)"
-            hint="IT managing the licence's branch is told once, this many days before it expires (Z-37b)."
+            hint="IT managing the licence's branch is told once, this many days before it expires."
             inputMode="numeric"
             value={d.licenceWarningDays}
             disabled={off}
@@ -1001,6 +988,25 @@ export function AccessorySettingsForm({
             onChange={(e) =>
               setDraft({ ...d, licenceWarningDays: e.target.value })
             }
+          />
+          {/* D-78 (9): measured from raised to closed, in working days. */}
+          <TextField
+            label="Close a repair within (working days)"
+            hint="IT's target for a repair request, from raised to closed."
+            inputMode="numeric"
+            value={d.repairSlaDays}
+            disabled={off}
+            error={errors.repairSlaDays}
+            onChange={(e) => setDraft({ ...d, repairSlaDays: e.target.value })}
+          />
+          <TextField
+            label="Close a replacement or new item within (working days)"
+            hint="IT's target for a replacement or a new item."
+            inputMode="numeric"
+            value={d.replacementSlaDays}
+            disabled={off}
+            error={errors.replacementSlaDays}
+            onChange={(e) => setDraft({ ...d, replacementSlaDays: e.target.value })}
           />
         </div>
         <fieldset className="grid gap-3">
@@ -1059,6 +1065,7 @@ export function AccessorySettingsForm({
             </button>
           )}
         </fieldset>
+        {problem && <Problem text={problem} />}
         {editable && (
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryClass} disabled={busy}>
@@ -1107,12 +1114,10 @@ export function MyAccessories({ api }: { api: ApiClient }) {
       ) : state.kind !== "ok" ? (
         <ErrorState message={failMessage(state)} onRetry={reload} />
       ) : state.data.data.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No accessories">
+        <EmptyState inCard title="No accessories">
             When IT issues you a mouse, headset, charger or the like, it
             appears here.
           </EmptyState>
-        </div>
       ) : (
         <ul
           aria-label="Your accessories"

@@ -1,0 +1,162 @@
+# On duty (UX-A-034; owner decision D-82, 2026-12-27; IMP-400): the employee asks; the leave approver
+# decides it through approvals (request type on_duty.request), as work from home. Provisional.
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  onDutyId: &onDutyId
+    name: onDutyId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+_own: &own
+  permission: self
+  scopes: [own]
+  resourceCheck: Only the caller's own requests; another person's IDs return 404.
+_onDutyA: &onDutyA
+  id: 00000000-0000-7000-8000-00000000f601
+  startDate: "2026-12-29"
+  endDate: "2026-12-29"
+  fromTime: "14:00"
+  toTime: "17:30"
+  days: null
+  place: Client office, Guindy
+  reason: Quarterly review with the client
+  status: approved
+  approvalRequestId: 00000000-0000-7000-8000-00000000f602
+  decisionComment: null
+  createdAt: "2026-12-27T09:00:00Z"
+
+me-on-duty:
+  get:
+    operationId: listMyOnDuty
+    tags: [Attendance]
+    summary: My on-duty requests
+    description: The caller's on-duty requests, newest first by start date (at most 100).
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The requests.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/on-duty.yaml#/OnDutyList"
+            example: { data: [*onDutyA] }
+  post:
+    operationId: requestOnDuty
+    tags: [Attendance]
+    summary: Ask to be on duty
+    description: >-
+      UX-A-034 (D-82). Whole days (startDate to endDate, within one month, at least one working day:
+      422 /startDate no_working_days) or part of one day (fromTime and toTime, the end after the start:
+      422 /toTime invalid), with the place and the reason. Not over leave, work from home or another
+      on-duty request asked for or approved (409 overlapping_request). Goes to the leave approver
+      (approval request type `on_duty.request`; 409 no_approver without one). An approved day counts
+      as present; a part day counts its hours as worked.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: on_duty.requested
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/on-duty.yaml#/OnDutyCreate"
+          example: { startDate: "2026-12-29", endDate: "2026-12-29", fromTime: "14:00", toTime: "17:30", place: "Client office, Guindy", reason: Quarterly review with the client }
+    responses:
+      <<: *self
+      "201":
+        description: Asked.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/on-duty.yaml#/OnDutyRequest"
+            example: { <<: *onDutyA, status: pending }
+      "409": *r409
+      "422": *r422
+
+me-on-duty-cancel:
+  parameters:
+    - *onDutyId
+  post:
+    operationId: cancelMyOnDuty
+    tags: [Attendance]
+    summary: Withdraw my on-duty request
+    description: A pending request, or an approved one that has not started; anything else is a 409 not_cancellable.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: on_duty.cancelled
+    responses:
+      <<: *self
+      "200":
+        description: The request after withdrawing.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/on-duty.yaml#/OnDutyRequest"
+            example: { <<: *onDutyA, status: cancelled }
+      "404": *r404
+      "409": *r409
+
+on-duty:
+  parameters:
+    - *onDutyId
+  get:
+    operationId: getOnDuty
+    tags: [Attendance]
+    summary: An on-duty request
+    description: >-
+      UX-A-034. Visible to the employee, the approvers of its request, their manager and
+      attendance.view holders in scope, so an approver never decides it unseen.
+    x-acube-authorization:
+      permission: self
+      scopes: [own, team, branch, all]
+      resourceCheck: The caller's own request, one they approve, a report's, or one within their attendance.view grant; otherwise 404.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The request.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/on-duty.yaml#/OnDutyRequest"
+            example: *onDutyA
+      "404": *r404
