@@ -151,11 +151,11 @@ export function MyProfileScreen({
 export function MyBankScreen({ csrfToken, timeZone }: { csrfToken: string; timeZone: string }) {
   const api = useApi(csrfToken);
   return (
-    <div className="grid min-w-0 gap-4">
-      <MyBankAccounts api={api} />
-      <AadhaarCard api={api} scope={{ kind: "me" }} timeZone={timeZone} />
-      <TravelPanel api={api} scope={{ kind: "me" }} />
-    </div>
+    <MyBankAccounts
+      api={api}
+      aadhaar={<AadhaarCard api={api} scope={{ kind: "me" }} timeZone={timeZone} />}
+      travel={<TravelPanel api={api} scope={{ kind: "me" }} />}
+    />
   );
 }
 

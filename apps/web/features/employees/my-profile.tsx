@@ -4,7 +4,7 @@
 // Employment show their record. They edit their own contact details at once, ask HR to change what
 // HR holds, and send bank account and PAN changes for approval (IMP-143; profile-changes.tsx).
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import type { ApiClient } from "@acube/api-client";
 import {
   EmptyState,
@@ -331,7 +331,7 @@ function MyEmploymentPanel({ api, profile, today }: { api: ApiClient; profile: M
   const [month] = useLoad(() => myMonth(api, today.slice(0, 7)), [api, today]);
   const shift = month.kind === "loading" ? <Skeleton className="my-0.5 h-4 w-28 rounded" /> : month.kind === "ok" ? (shiftToday(month.data, today) ?? "—") : "—";
   return (
-    <>
+    <div className="grid min-w-0 gap-5 xl:grid-cols-[3fr_2fr]">
       <KeyValues
         id="my-role-h"
         title="Role"
@@ -349,11 +349,12 @@ function MyEmploymentPanel({ api, profile, today }: { api: ApiClient; profile: M
           ["Shift", shift],
         ]}
       />
-    </>
+    </div>
   );
 }
 
-export function MyBankAccounts({ api }: { api: ApiClient }) {
+/** Bank & IDs: the accounts, then the identity cards two by two (IMP-425), then the change requests. */
+export function MyBankAccounts({ api, aadhaar, travel }: { api: ApiClient; aadhaar?: ReactNode; travel?: ReactNode }) {
   const [state, reload] = useLoad(() => listMyBankAccounts(api), [api]);
   const [requests, reloadRequests] = useLoad(
     () => listMyChangeRequests(api),
@@ -377,13 +378,13 @@ export function MyBankAccounts({ api }: { api: ApiClient }) {
     setOpen(which);
   };
   return (
-    <div className="grid min-w-0 gap-6">
+    <div className="grid min-w-0 gap-5">
       {pending.length > 0 && (
         <PendingRequests api={api} requests={pending} onCancelled={(text, ok) => done(ok ? "Request cancelled" : "Couldn't cancel the request", text, ok)} />
       )}
       <section aria-labelledby="my-bank-h" className={cn(cardClass, "min-w-0")}>
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-ac-border px-5 py-4">
-          <div className="grid min-w-0 gap-0.5">
+          <div className="grid min-w-0 flex-1 basis-[220px] gap-0.5">
             <h2 id="my-bank-h" className="text-[15px] font-semibold text-ac-fg">
               Bank accounts
             </h2>
@@ -460,27 +461,31 @@ export function MyBankAccounts({ api }: { api: ApiClient }) {
           </ScrollRegion>
         )}
       </section>
-      <section aria-labelledby="my-pan-h" className={cn(cardClass, "min-w-0")}>
-        <div className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
-          <div className="grid min-w-0 gap-0.5">
-            <h2 id="my-pan-h" className="text-[15px] font-semibold text-ac-fg">
-              PAN
-            </h2>
-            <p className="text-[13px] text-ac-muted">
-              If the PAN on your record is wrong, request a correction. An
-              approver checks it before it is saved.
-            </p>
+      <div className={cn("grid min-w-0 gap-5", aadhaar && "xl:grid-cols-2")}>
+        <section aria-labelledby="my-pan-h" className={cn(cardClass, "min-w-0")}>
+          <div className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
+            <div className="grid min-w-0 flex-1 basis-[220px] gap-0.5">
+              <h2 id="my-pan-h" className="text-[15px] font-semibold text-ac-fg">
+                PAN
+              </h2>
+              <p className="text-[13px] text-ac-muted">
+                If the PAN on your record is wrong, request a correction. An
+                approver checks it before it is saved.
+              </p>
+            </div>
+            <button
+              type="button"
+              className={buttonClass}
+              disabled={panPending}
+              onClick={() => start("pan")}
+            >
+              Request a correction
+            </button>
           </div>
-          <button
-            type="button"
-            className={buttonClass}
-            disabled={panPending}
-            onClick={() => start("pan")}
-          >
-            Request a correction
-          </button>
-        </div>
-      </section>
+        </section>
+        {aadhaar}
+      </div>
+      {travel}
       <RequestHistory state={requests} retry={reloadRequests} />
       {open === "bank" && (
         <BankChangeDrawer

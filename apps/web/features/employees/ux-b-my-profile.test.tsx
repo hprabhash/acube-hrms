@@ -257,6 +257,14 @@ describe("the My profile Overview (UX-B-019)", () => {
 });
 
 describe("the Personal and Employment views (UX-B-021)", () => {
+  it("says what the person has not added yet, not a dash (IMP-425)", async () => {
+    const { api } = server({ ...profile, contact: { ...contact, mobilePhone: null } });
+    render(<MyProfileView api={api} section="personal" today="2026-12-16" {...view} />);
+    const card = await screen.findByRole("region", { name: "Contact details" });
+    expect(card.textContent).not.toContain("—");
+    expect(within(card).getByText("Mobile").nextSibling?.textContent).toBe("Not added yet");
+  });
+
   it("shows the contact details and what HR holds on Personal", async () => {
     const { api } = server();
     const { container } = render(<MyProfileView api={api} section="personal" today="2026-12-16" {...view} />);

@@ -9344,3 +9344,14 @@ The owner approved these three changes on 2026-12-29. They depart from the 2026-
 - Long details wrap: with a long email, a long role and a cleared verification it is 245px, and the browser check allows 250 (a first limit of 230 had not counted that case and failed in CI).
 - The card keeps its height while loading (measured: 189px before and after on My profile).
 - **Checked:** profile and employees unit tests, types and lint pass; seen on desktop in light and dark, and on a phone in light. The band test was written with the change, not before it. Browser specs, with a new height limit, are left to CI.
+
+## IMP-425: The other My profile tabs (design session, 2026-12-29)
+
+- **Separation:** the terms said "Source: … BR-EXT-001 … not owner-approved" to every employee. They now say, in plain words, that the terms are provisional until the company confirms them. The rule's code and source stay on the exit settings, for HR. The test that required the code on the employee's page now requires the plain note and no code.
+- **Bank & IDs:** PAN beside Aadhaar and Passport beside Visas on a wide screen, then the change requests; no requests is one line instead of a large empty box. HR's Passport & visas tab shares the two columns.
+- **Personal:** three columns on a wide screen; a missing detail says "Not added yet" ("Not on record" for what HR holds) instead of a dash; "Ask HR to change" sits at the right, as the other cards' actions do.
+- **Employment:** the role and the work location side by side.
+- **Education:** "Only HR changes these" is not shown to someone who can edit their own entries there.
+- **Security:** the page uses the same frame as the other tabs, so the card no longer moves 4px; an ordinary session is two lines, not three.
+- Skills, Family, Documents and Notifications are unchanged.
+- **Checked:** the tests of each changed card, types and lint pass. Seen in light: Personal, Employment, Bank & IDs, Separation and Security on desktop; Bank & IDs on a phone. Not seen: dark mode, Education after the change, HR's Passport & visas tab. Browser specs are left to CI.

@@ -84,7 +84,7 @@ export function EducationPanel({ api, scope }: { api: ApiClient; scope: Educatio
   const employeeId = v.employeeId;
   return (
     <div className="grid min-w-0 gap-4">
-      {scope.kind === "me" && (
+      {scope.kind === "me" && !v.canEdit && (
         <div className={cn(cardClass, "flex min-w-0 flex-wrap items-start justify-between gap-3 px-5 py-4")}>
           <p className="inline-flex min-w-0 items-start gap-1.5 text-[13px] text-ac-muted">
             <Lock aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />

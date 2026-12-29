@@ -48,6 +48,14 @@ describe("Education and previous employment (HR-016)", () => {
     expect(experienceLabel(137)).toBe("11 years 5 months");
   });
 
+  it("doesn't say only HR changes these to someone who can change their own (IMP-425)", async () => {
+    const { api } = educationApi({ canEdit: true });
+    render(<EducationPanel api={api} scope={{ kind: "me" }} />);
+    expect(await screen.findByRole("button", { name: "Add qualification" })).toBeTruthy();
+    expect(screen.queryByText(/Only HR changes these/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ask HR to change" })).toBeNull();
+  });
+
   it("shows one's own, read-only, and asks HR to change it", async () => {
     const { api, calls } = educationApi({ canEdit: false }, (c) => (c.method === "POST" && c.url === "/me/tickets" ? [201, { id: "t1", number: "HD-0042" }] : undefined));
     const { container } = render(<EducationPanel api={api} scope={{ kind: "me" }} />);

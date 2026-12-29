@@ -3,6 +3,7 @@
 // session; the screen loads its lists from the API in the browser.
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
+import { PageMain } from "@/components/app/kit";
 import { signedInSession } from "@/features/session/session";
 import { SecurityPageClient } from "@/features/security/security-page-client";
 import { doneNotice } from "@/features/security/done-notice";
@@ -20,7 +21,7 @@ export default async function SecurityPage({
   return (
     <>
       <AppHeader title="Security" />
-      <main className="mx-auto grid w-full max-w-[1280px] gap-6 p-6 max-md:p-4">
+      <PageMain>
         <MyProfileHeader current="security" name={session.employee?.displayName ?? session.user.displayName} company={session.organization.name} csrfToken={session.csrfToken} />
         <SecurityPageClient
           csrfToken={session.csrfToken}
@@ -29,7 +30,7 @@ export default async function SecurityPage({
           notice={doneNotice(typeof done === "string" ? done : undefined)}
           googleReturned={google === "linked" || google === "error" ? google : undefined}
         />
-      </main>
+      </PageMain>
     </>
   );
 }

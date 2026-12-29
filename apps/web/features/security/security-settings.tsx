@@ -157,7 +157,7 @@ function SessionsSection({
             const label = deviceLabel(s.userAgent);
             const Icon = /iPhone|Android/.test(label) ? Smartphone : Monitor;
             return (
-              <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
+              <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
                 <span
                   aria-hidden="true"
                   className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ac-primary-soft text-ac-primary"
@@ -166,9 +166,8 @@ function SessionsSection({
                 </span>
                 <div className="grid min-w-0 flex-1 gap-0.5">
                   <p className="text-[14px] leading-5 font-semibold break-words text-ac-fg">{label}</p>
-                  <p className="text-[12px] leading-[18px] text-ac-muted">
-                    {s.current ? "This browser" : s.keepSignedIn ? "Kept signed in" : "Signed in"}
-                  </p>
+                  {/* An ordinary session needs no line: the next one says when it signed in (IMP-425). */}
+                  {(s.current || s.keepSignedIn) && <p className="text-[12px] leading-[18px] text-ac-muted">{s.current ? "This browser" : "Kept signed in"}</p>}
                   <p className="text-[12px] leading-[18px] text-ac-fg-2">
                     <span className="whitespace-nowrap">Signed in {formatDateTime(s.createdAt, timeZone)}</span>
                     <span aria-hidden="true"> · </span>
@@ -265,7 +264,7 @@ function DevicesSection({
         ) : (
           <ul className={cn(cardClass, "divide-y divide-ac-border")}>
             {list.items.map((d, i) => (
-              <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
+              <li key={d.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
                 <span
                   aria-hidden="true"
                   className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ac-primary-soft text-ac-primary"

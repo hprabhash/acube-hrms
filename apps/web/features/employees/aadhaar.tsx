@@ -49,8 +49,8 @@ export function AadhaarCard({ api, scope, timeZone }: { api: ApiClient; scope: A
   const a = state.kind === "ok" ? state.data : null;
   return (
     <section aria-labelledby={`aadhaar-h-${key}`} className={cn(cardClass, "min-w-0")}>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ac-border px-5 py-4">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-ac-border px-5 py-4">
+        <div className="min-w-0 flex-1 basis-[220px]">
           <h3 id={`aadhaar-h-${key}`} className="text-[15px] font-semibold text-ac-fg">
             Aadhaar
           </h3>

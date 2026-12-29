@@ -337,7 +337,10 @@ export function MySeparation({
                 </div>
               ))}
             </dl>
-            <p className="text-[12px] text-ac-muted">{`Source: ${terms.source}. Provisional until the owner approves it.`}</p>
+            <p className="text-[12px] text-ac-muted">
+              {/* The rule's code and source are HR's, on the exit settings (IMP-425). */}
+              Provisional terms, until your company confirms them. Ask HR if you have a question.
+            </p>
           </section>
           <section
             aria-labelledby={`${ids}-clear`}
