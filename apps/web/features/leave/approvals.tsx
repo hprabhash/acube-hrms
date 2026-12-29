@@ -242,6 +242,20 @@ async function loadInbox(api: ApiClient): Promise<Result<Item[]>> {
   return { kind: "ok", data: items };
 }
 
+/** The tab's name with only its short part drawn; the rest is still read out, as one name (IMP-427). */
+function TabName({ label, short }: { label: string; short?: string }) {
+  const at = short ? label.toLowerCase().indexOf(short.toLowerCase()) : -1;
+  if (!short || at < 0) return label;
+  const end = at + short.length;
+  return (
+    <span className="whitespace-nowrap">
+      {at > 0 && <span className="sr-only">{label.slice(0, at).trim()}</span>}{" "}
+      <span className="inline-block first-letter:uppercase">{label.slice(at, end)}</span>{" "}
+      {end < label.length && <span className="sr-only">{label.slice(end).trim()}</span>}
+    </span>
+  );
+}
+
 export function ApprovalsInbox({
   api,
   timeZone,
@@ -338,7 +352,6 @@ export function ApprovalsInbox({
               key={k.id}
               type="button"
               ref={kind === k.id ? bringIntoStrip : undefined}
-              aria-label={`${k.label} ${count(k.id)}`}
               aria-pressed={kind === k.id}
               onClick={() => {
                 setKind(k.id);
@@ -346,7 +359,7 @@ export function ApprovalsInbox({
               }}
               className={tabClass(kind === k.id)}
             >
-              {k.tab ?? k.label} {count(k.id) > 0 ? <TabCount n={count(k.id)} /> : <span className="sr-only">0</span>}
+              <TabName label={k.label} short={k.tab} /> {count(k.id) > 0 ? <TabCount n={count(k.id)} /> : <span className="sr-only">0</span>}
             </button>
           ))}
         </div>,

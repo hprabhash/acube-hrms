@@ -34,6 +34,10 @@ describe("the approvals inbox", () => {
     expect(within(waiting).getByText("2").className).not.toContain("sr-only");
     const none = screen.getByRole("button", { name: "Attendance corrections 0" });
     expect(within(none).getByText("0").className).toContain("sr-only");
+    // The short name on a tab is part of its own words, never beside a separate label that says something
+    // else: voice control must find what is drawn (axe: label-content-name-mismatch).
+    for (const name of ["Attendance corrections 0", "Bank changes 0", "PAN corrections 0", "Details changes 0"])
+      expect(screen.getByRole("button", { name }).hasAttribute("aria-label")).toBe(false);
     expect(screen.getByRole("checkbox", { name: "Select all" })).toBeTruthy();
   });
 
