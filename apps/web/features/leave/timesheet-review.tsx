@@ -32,7 +32,7 @@ export function turnaroundWords(hours: number): string {
 function TrendTile({ trend }: { trend: ReviewTrend | "loading" }) {
   if (trend === "loading")
     return (
-      <div aria-hidden="true" className="grid content-start gap-1.5 px-5 py-4">
+      <div aria-hidden="true" className="grid content-start gap-1.5 bg-ac-card px-5 py-4 max-lg:col-span-2">
         <span className="h-4 w-44 animate-pulse rounded bg-ac-surface-2" />
         <span className="h-11 animate-pulse rounded bg-ac-surface-2" />
         <span className="h-4 w-40 animate-pulse rounded bg-ac-surface-2" />
@@ -44,7 +44,7 @@ function TrendTile({ trend }: { trend: ReviewTrend | "loading" }) {
   const end = last ? new Date(isoDay(last.weekStart).getTime() + 6 * 86_400_000) : null;
   const period = first && end ? `${shortDay.format(isoDay(first.weekStart))} – ${shortDay.format(end)}` : "";
   return (
-    <div className="grid content-start gap-1.5 px-5 py-4">
+    <div className="grid content-start gap-1.5 bg-ac-card px-5 py-4 max-lg:col-span-2">
       <span className="text-[12px] font-medium text-ac-muted">Approved hours · last 6 weeks</span>
       <div role="img" aria-label={`Approved hours per week: ${trend.weeks.map((w) => w.approvedHours).join(", ")}`} className="flex h-11 items-end gap-1.5">
         {trend.weeks.map((w, i) => (
@@ -125,6 +125,7 @@ export function TimesheetReview<T extends ReviewItem>({
   const open = items.find((i) => i.approval.id === openId) ?? items[0];
   const eligible = items.filter(bulkable);
   const chosen = eligible.filter((i) => selected.includes(i.approval.id));
+  const many = all.length > 1; // one week is decided in its pane, with nothing to select
   const weeks = all.flatMap((i) => (i.week ? [i.week] : []));
   const metrics = [
     { label: "Weeks waiting", value: String(all.length), note: "Submitted and waiting for you" },
@@ -135,9 +136,9 @@ export function TimesheetReview<T extends ReviewItem>({
 
   return (
     <>
-      <section aria-label="Timesheet metrics" className={cn(cardClass, "grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] overflow-hidden rounded-[14px]")}>
+      <section aria-label="Timesheet metrics" className={cn(cardClass, "grid grid-cols-2 gap-px overflow-hidden rounded-[14px] bg-ac-border", trend ? "lg:grid-cols-5" : "lg:grid-cols-4")}>
         {metrics.map((m) => (
-          <div key={m.label} className={cn("grid content-start gap-1 border-ac-border px-5 py-4 max-sm:border-b", trend ? "border-r" : "not-last:border-r")}>
+          <div key={m.label} className="grid content-start gap-1 bg-ac-card px-5 py-4 max-sm:px-4 max-sm:py-3">
             <span className="text-[12px] font-medium text-ac-muted">{m.label}</span>
             <span className="num text-[24px] leading-[30px] font-semibold text-ac-fg">{m.value}</span>
             <span className="text-[11px] leading-4 text-ac-muted">{m.note}</span>
@@ -148,15 +149,17 @@ export function TimesheetReview<T extends ReviewItem>({
       <div className="flex flex-wrap items-start gap-5">
         <section aria-labelledby="queue-h" className={cn(cardClass, "min-w-0 flex-[1_1_320px] overflow-hidden rounded-[14px]")}>
           <div className="flex items-center gap-2.5 border-b border-ac-border px-4 py-3">
-            <input
-              id="queue-all"
-              type="checkbox"
-              className="size-4 accent-ac-primary"
-              aria-label="Select all"
-              disabled={eligible.length === 0}
-              checked={eligible.length > 0 && chosen.length === eligible.length}
-              onChange={(e) => onToggleAll(e.target.checked)}
-            />
+            {many && (
+              <input
+                id="queue-all"
+                type="checkbox"
+                className="size-4 accent-ac-primary"
+                aria-label="Select all"
+                disabled={eligible.length === 0}
+                checked={eligible.length > 0 && chosen.length === eligible.length}
+                onChange={(e) => onToggleAll(e.target.checked)}
+              />
+            )}
             <h2 id="queue-h" className="flex-1 text-[13px] font-semibold text-ac-fg">
               Submitted weeks <span className="font-normal text-ac-muted">· {all.length} pending</span>
             </h2>
@@ -185,7 +188,7 @@ export function TimesheetReview<T extends ReviewItem>({
                   key={item.approval.id}
                   className={cn("flex items-center gap-2.5 border-b border-ac-border pl-4 last:border-b-0", on && "bg-ac-primary-soft/60 shadow-[inset_3px_0_0_var(--ac-primary)]")}
                 >
-                  {bulkable(item) ? (
+                  {!many ? null : bulkable(item) ? (
                     <input
                       type="checkbox"
                       className="size-4 shrink-0 accent-ac-primary"
@@ -226,13 +229,15 @@ export function TimesheetReview<T extends ReviewItem>({
               );
             })}
           </ul>
-          <div className="grid gap-1.5 border-t border-ac-border px-4 py-3">
-            <button type="button" className={primaryClass} disabled={chosen.length === 0} onClick={onBulkApprove}>
-              <Check aria-hidden="true" className="size-4" />
-              {chosen.length > 0 ? `Approve ${chosen.length} selected` : "Select requests to approve"}
-            </button>
-            <p className="text-[12px] text-ac-muted">Weeks over their estimate are worth a look before approving in bulk.</p>
-          </div>
+          {many && (
+            <div className="grid gap-1.5 border-t border-ac-border px-4 py-3">
+              <button type="button" className={primaryClass} disabled={chosen.length === 0} onClick={onBulkApprove}>
+                <Check aria-hidden="true" className="size-4" />
+                {chosen.length > 0 ? `Approve ${chosen.length} selected` : "Select requests to approve"}
+              </button>
+              <p className="text-[12px] text-ac-muted">Weeks over their estimate are worth a look before approving in bulk.</p>
+            </div>
+          )}
         </section>
         {open && (
           <WeekPane
@@ -285,7 +290,14 @@ function WeekPane({
         <div className="grid min-w-0 flex-1">
           <h2 className="truncate text-[15px] font-semibold text-ac-fg">{who}</h2>
           <p className="text-[12px] text-ac-muted">
-            {week ? `Timesheet for ${weekLabel(week.weekStart)}` : "Timesheet week"} · submitted {submittedAt}
+            {week ? (
+              <>
+                Timesheet for {weekLabel(week.weekStart)} · <strong className="font-semibold text-ac-fg">{hrs(total(week, "actualHours"))}</strong> · {week.entries.length}{" "}
+                {week.entries.length === 1 ? "entry" : "entries"}
+              </>
+            ) : (
+              <>Timesheet week · submitted {submittedAt}</>
+            )}
           </p>
         </div>
       </div>
@@ -293,9 +305,6 @@ function WeekPane({
         <p className="px-5 py-4 text-[13px] text-ac-muted">The week&apos;s entries could not be loaded. Refresh the page to decide it.</p>
       ) : (
         <div className="grid gap-4 px-5 py-4">
-          <p className="text-[13px] text-ac-fg">
-            Timesheet for {weekLabel(week.weekStart)} · <strong>{hrs(total(week, "actualHours"))}</strong> · {week.entries.length} {week.entries.length === 1 ? "entry" : "entries"}
-          </p>
           <dl className="grid grid-cols-3 gap-3">
             {(
               [
@@ -317,26 +326,27 @@ function WeekPane({
               </li>
             ))}
           </ul>
-          <ul aria-label={`Hours by day, ${weekLabel(week.weekStart)}`} className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-ac-muted">
-            {weekDays(week.weekStart).map((d) => (
-              <li key={d}>
-                {dayLabel(d).slice(0, 3)}{" "}
-                <span className="font-medium text-ac-fg">{hrs(week.entries.filter((e) => e.workDate === d).reduce((n, e) => n + e.actualHours, 0))}</span>
-              </li>
-            ))}
+          <ul aria-label={`Hours by day, ${weekLabel(week.weekStart)}`} className="grid grid-cols-7 overflow-hidden rounded-md border border-ac-border text-center text-[12px] text-ac-muted">
+            {weekDays(week.weekStart).map((d) => {
+              const h = week.entries.filter((e) => e.workDate === d).reduce((n, e) => n + e.actualHours, 0);
+              return (
+                <li key={d} className="min-w-0 py-1.5 not-last:border-r not-last:border-ac-border">
+                  <span className="block">{dayLabel(d).slice(0, 3)}</span>{" "}
+                  <span className={cn("num block", h > 0 ? "font-semibold text-ac-fg" : "text-ac-muted")}>{hrs(h)}</span>
+                </li>
+              );
+            })}
           </ul>
-          {/* A phone scrolls this table sideways, so the keyboard must reach it too (axe:
-              scrollable-region-focusable). */}
-          <div role="region" aria-label={`Entries, ${weekLabel(week.weekStart)}, scrolls sideways`} tabIndex={0} className="overflow-x-auto rounded-md border border-ac-border outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
-            <table aria-label={`Entries, ${weekLabel(week.weekStart)}`} className="w-full min-w-[640px] text-[13px]">
+          {/* Four columns, so every hour is in view on a phone too: the export's Client · project and Jira
+              columns are the line under the work (IMP-427). */}
+          <div className="overflow-hidden rounded-md border border-ac-border">
+            <table aria-label={`Entries, ${weekLabel(week.weekStart)}`} className="w-full text-[13px]">
               <thead>
                 <tr className="border-b border-ac-border bg-ac-surface-2 text-left text-[11px] font-semibold tracking-[.06em] text-ac-muted uppercase">
-                  <th scope="col" className="px-3 py-2">Date</th>
-                  <th scope="col" className="px-3 py-2">Client · project</th>
-                  <th scope="col" className="px-3 py-2">Jira</th>
-                  <th scope="col" className="px-3 py-2">Description</th>
-                  <th scope="col" className="px-3 py-2 text-right">Est.</th>
-                  <th scope="col" className="px-3 py-2 text-right">Actual</th>
+                  <th scope="col" className="px-3 py-2 max-sm:px-2">Date</th>
+                  <th scope="col" className="px-3 py-2 max-sm:px-2">Work</th>
+                  <th scope="col" className="px-3 py-2 max-sm:px-2 text-right">Est.</th>
+                  <th scope="col" className="px-3 py-2 max-sm:px-2 text-right">Actual</th>
                 </tr>
               </thead>
               <tbody>
@@ -344,14 +354,24 @@ function WeekPane({
                   const over = e.actualHours > e.estimatedHours;
                   return (
                     <tr key={e.id} className="border-b border-ac-border">
-                      <td className="px-3 py-2 whitespace-nowrap text-ac-fg">{dayLabel(e.workDate)}</td>
-                      <td className="px-3 py-2 text-ac-fg">
-                        {e.client.name} · {e.project.name}
+                      <td className="px-3 py-2 max-sm:px-2 align-top whitespace-nowrap text-ac-fg">
+                        {/* Two lines on a phone, which leaves the work its width. */}
+                        <span className="max-sm:block">{dayLabel(e.workDate).slice(0, 3)}</span> {dayLabel(e.workDate).slice(4)}
                       </td>
-                      <td className="px-3 py-2 font-mono text-[12px] text-ac-fg-2">{e.jiraRef ?? "–"}</td>
-                      <td className="px-3 py-2 break-words text-ac-fg-2">{e.title}</td>
-                      <td className="num px-3 py-2 text-right text-ac-muted">{hrs(e.estimatedHours)}</td>
-                      <td className={cn("num px-3 py-2 text-right font-semibold", over ? "text-ac-error" : "text-ac-fg")}>
+                      <td className="w-full px-3 py-2 max-sm:px-2 [overflow-wrap:anywhere]">
+                        <span className="block text-ac-fg">{e.title}</span>
+                        <span className="block text-[12px] text-ac-muted">
+                          {e.client.name} · {e.project.name}
+                          {e.jiraRef && (
+                            <>
+                              {" · "}
+                              <span className="font-mono">{e.jiraRef}</span>
+                            </>
+                          )}
+                        </span>
+                      </td>
+                      <td className="num px-3 py-2 max-sm:px-2 text-right align-top whitespace-nowrap text-ac-muted">{hrs(e.estimatedHours)}</td>
+                      <td className={cn("num px-3 py-2 max-sm:px-2 text-right align-top whitespace-nowrap font-semibold", over ? "text-ac-error" : "text-ac-fg")}>
                         {hrs(e.actualHours)}
                         {over && <span className="sr-only"> (over the estimate)</span>}
                       </td>
@@ -361,11 +381,11 @@ function WeekPane({
               </tbody>
               <tfoot>
                 <tr className="border-t border-ac-border-strong font-semibold">
-                  <th scope="row" colSpan={4} className="px-3 py-2 text-left text-ac-fg">
+                  <th scope="row" colSpan={2} className="px-3 py-2 max-sm:px-2 text-left text-ac-fg">
                     Total
                   </th>
-                  <td className="num px-3 py-2 text-right text-ac-muted">{hrs(total(week, "estimatedHours"))}</td>
-                  <td className="num px-3 py-2 text-right text-ac-fg">{hrs(total(week, "actualHours"))}</td>
+                  <td className="num px-3 py-2 max-sm:px-2 text-right align-top whitespace-nowrap text-ac-muted">{hrs(total(week, "estimatedHours"))}</td>
+                  <td className="num px-3 py-2 max-sm:px-2 text-right align-top whitespace-nowrap text-ac-fg">{hrs(total(week, "actualHours"))}</td>
                 </tr>
               </tfoot>
             </table>

@@ -9367,3 +9367,16 @@ The owner approved these three changes on 2026-12-29. They depart from the 2026-
 - Salary, Declaration, Form 16 and Advance are unchanged. No figure is computed differently.
 - **Seen, not changed:** loading pages very fast reaches the API's request limit (429), which the page shows as "That didn't work on our side".
 - **Checked:** the seven new tests failed first; the payroll tests around the change, types and lint pass. Seen on desktop and phone in light, and Overview, Payslips and Proofs on desktop in dark. Not seen: the printed page, and payroll's run dialog. Browser specs, with a new check that the current tab is in view, are left to CI.
+
+## IMP-427: Approvals and the team pages (design session, 2026-12-29)
+
+- **Approvals tabs:** all ten request types fit a 1440px desktop. No icons; four long names are short on the tab (Corrections, Bank, PAN, Details) and full in the button's name; a count is drawn only above zero, and zero is still read out. On a phone the current tab scrolls into view.
+- **One request waiting:** no checkbox, "Select all" or bulk bar; it is decided on its own row (or in the week's pane). Two or more keep them, with the same rules on what may go in bulk.
+- **A week's entries, a departure from Approvals.dc.html:** four columns (Date, Work, Est., Actual) instead of six. Client, project and Jira reference are the line under the work, so the hours are in view on a phone without sideways scrolling. The sentence "Timesheet for ..." is said once, in the header. The days are a seven-cell row.
+- **Figures:** two to a row on a phone, the six-week trend across the full width.
+- **Resource planner:** the note says the target and limits are provisional until the company sets them; it named a design file. This amends X-32 for this page: the setting's source stays on the project settings page. The number of people moved to the allocation heading, where it is not cut off.
+- **Reports:** an empty report is part of its card, not a card inside it (company reports share this).
+- **Team attendance and My team:** names, codes and emails no longer break on a phone; no hours reads "0 h".
+- **Test expectations changed:** the planner's note (component and real-API spec), and the on-duty inbox test now has two requests waiting, since one has no checkbox; its checks are the same.
+- **Not changed:** the planner's figures are still one to a row on a phone; ten pages share that strip.
+- **Checked:** the new approvals tests failed first; the tests around the change, types and lint pass. Seen on desktop and phone in light; Approvals on desktop in dark. Not seen: a queue of several requests in the live demo. Browser specs are left to CI.

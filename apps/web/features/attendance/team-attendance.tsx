@@ -252,11 +252,11 @@ export function TeamAttendance({ api, today, timeZone = "Asia/Kolkata" }: { api:
                   <td className={tdClass}>
                     <div className="flex items-center gap-3">
                       <Avatar name={r.employee.displayName} />
-                      <div className="grid min-w-0">
+                      <div className="grid min-w-[120px]">
                         <a href={`/team/members/${r.employee.id}`} className="truncate font-medium text-ac-link hover:underline">
                           {r.employee.displayName}
                         </a>
-                        <span className="text-[12px] text-ac-muted">{r.employee.employeeCode}</span>
+                        <span className="text-[12px] whitespace-nowrap text-ac-muted">{r.employee.employeeCode}</span>
                       </div>
                     </div>
                   </td>
@@ -273,7 +273,7 @@ export function TeamAttendance({ api, today, timeZone = "Asia/Kolkata" }: { api:
                       <span className="text-ac-muted">None</span>
                     )}
                   </td>
-                  <td className={cn(tdClass, "text-right tabular-nums")}>{hm(r.workedMinutes)}</td>
+                  <td className={cn(tdClass, "text-right tabular-nums")}>{r.workedMinutes === 0 ? <span className="text-ac-muted">0 h</span> : hm(r.workedMinutes)}</td>
                 </tr>
               ))}
             </tbody>

@@ -19,15 +19,14 @@ import {
   LoadingRows,
   PageHeader,
   TabCount,
-  TabIcon,
   TextField,
+  bringIntoStrip,
   buttonClass,
   cardClass,
   primaryClass,
   tabClass,
   tabStripClass,
 } from "@/components/app/kit";
-import type { TabIconName } from "@/components/app/tab-icons";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
 import { failMessage, type Result } from "@/lib/api-result";
@@ -113,75 +112,66 @@ function bulkable(item: Item): boolean {
   return !!item.correction;
 }
 // Approvals.dc.html L1012, script L1630 (UX-C-018): Timesheets, Leave and Work from home first, each
-// with its icon and count chip; the types the export does not draw follow with icons of their own.
-const KINDS: { id: Kind; label: string; icon: TabIconName; empty: string }[] = [
+// with its count; the types the export does not draw follow. No icons, and the long names have a short
+// one on the tab, so that ten types fit a desktop (IMP-427); the full name is the button's name.
+const KINDS: { id: Kind; label: string; tab?: string; empty: string }[] = [
   {
     id: "timesheet.week",
     label: "Timesheets",
-    icon: "sheet",
     empty:
       "When someone you approve for submits a timesheet week, it appears here.",
   },
   {
     id: "leave.request",
     label: "Leave",
-    icon: "cal",
     empty:
       "When someone you approve for applies for leave, the request appears here.",
   },
   {
     id: "wfh.request",
     label: "Work from home",
-    icon: "home",
     empty:
       "When someone you approve for asks to work from home, the request appears here.",
   },
   {
     id: "on_duty.request",
     label: "On duty",
-    icon: "plane",
     empty:
       "When someone you approve for asks to be on duty away from the office, the request appears here.",
   },
   {
     id: "comp_off.request",
     label: "Compensatory off",
-    icon: "refresh",
     empty:
       "When someone you approve for asks for compensatory off for a day they worked, it appears here.",
   },
   {
     id: "attendance.correction",
-    label: "Attendance corrections",
-    icon: "clock",
+    label: "Attendance corrections", tab: "Corrections",
     empty:
       "When someone you approve for asks to correct a day, it appears here.",
   },
   {
     id: "exit.resignation",
     label: "Resignations",
-    icon: "logout",
     empty:
       "When someone who reports to you resigns, it appears here for you to accept.",
   },
   {
     id: "employee.bank_change",
-    label: "Bank changes",
-    icon: "wallet",
+    label: "Bank changes", tab: "Bank",
     empty:
       "When someone you approve for asks to change their bank account, it appears here.",
   },
   {
     id: "employee.pan_change",
-    label: "PAN corrections",
-    icon: "file",
+    label: "PAN corrections", tab: "PAN",
     empty:
       "When someone you approve for asks to correct their PAN, it appears here.",
   },
   {
     id: "employee.detail_change",
-    label: "Details changes",
-    icon: "user",
+    label: "Details changes", tab: "Details",
     empty:
       "When someone asks HR to change their legal name, date of birth, gender or permanent address, it appears here.",
   },
@@ -335,18 +325,20 @@ export function ApprovalsInbox({
   const current = KINDS.find((k) => k.id === kind) ?? KINDS[0];
   const eligible = items.filter(bulkable);
   const chosen = eligible.filter((i) => selected.includes(i.approval.id));
-  const showBulk = BULK_KINDS.includes(kind) && items.length > 0;
+  const showBulk = BULK_KINDS.includes(kind) && items.length > 1; // one request is decided on its row
   const toggle = (id: string) => setSelected((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]));
 
   return (
     <div className="grid gap-5">
       {header(
         // In-page tabs: they switch the list without a navigation (aria-pressed buttons in a group).
-        <div role="group" aria-label="Request types" className={cn(tabStripClass, "mx-0 border-b-0 px-0")}>
+        <div role="group" aria-label="Request types" data-strip className={cn(tabStripClass, "mx-0 border-b-0 px-0")}>
           {KINDS.map((k) => (
             <button
               key={k.id}
               type="button"
+              ref={kind === k.id ? bringIntoStrip : undefined}
+              aria-label={`${k.label} ${count(k.id)}`}
               aria-pressed={kind === k.id}
               onClick={() => {
                 setKind(k.id);
@@ -354,8 +346,7 @@ export function ApprovalsInbox({
               }}
               className={tabClass(kind === k.id)}
             >
-              <TabIcon icon={k.icon} />
-              {k.label} <TabCount n={count(k.id)} />
+              {k.tab ?? k.label} {count(k.id) > 0 ? <TabCount n={count(k.id)} /> : <span className="sr-only">0</span>}
             </button>
           ))}
         </div>,
@@ -458,24 +449,17 @@ export function ApprovalsInbox({
                   ))}
                 <Avatar name={who(item)} />
                 <div className="grid min-w-0 gap-1">
-                  <p className="font-semibold break-words text-ac-fg">
-                    {who(item)}
-                  </p>
-                  {inboxBadges(item.approval).length > 0 && (
-                    <p className="flex flex-wrap gap-1.5">
-                      {inboxBadges(item.approval).map((b) => (
-                        <span
-                          key={b}
-                          className={cn(
-                            "rounded-full px-2 py-0.5 text-[11px] font-medium text-ac-fg",
-                            b === "Overdue" ? "bg-ac-warning-soft" : "bg-ac-surface-2",
-                          )}
-                        >
-                          {b}
-                        </span>
-                      ))}
-                    </p>
-                  )}
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <p className="font-semibold break-words text-ac-fg">{who(item)}</p>
+                    {inboxBadges(item.approval).map((b) => (
+                      <span
+                        key={b}
+                        className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium text-ac-fg", b === "Overdue" ? "bg-ac-warning-soft" : "bg-ac-surface-2")}
+                      >
+                        {b}
+                      </span>
+                    ))}
+                  </div>
                   {item.change ? (
                     <>
                       <p className="text-[13px] break-words text-ac-fg">

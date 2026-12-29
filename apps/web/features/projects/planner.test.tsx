@@ -109,7 +109,7 @@ describe("ResourcePlanner", () => {
     expect(within(rows[1]!).getByText("30% · Bench")).toBeTruthy();
     expect(within(rows[2]!).getByText("Associate Engineer · Joins 7 Dec")).toBeTruthy();
     expect(within(rows[0]!).getByRole("button", { name: "Adjust Arjun Mehta" })).toBeTruthy();
-    expect(screen.getByText(/Provisional default \(design Resources\.dc\.html, illustrative\)/)).toBeTruthy();
+    expect(screen.getByText(/The target and limits are provisional until your company sets them/)).toBeTruthy();
     expect(calls[0]!.search).toBe("");
     expect(await axeViolations(container)).toEqual([]);
   });
@@ -271,5 +271,18 @@ describe("ResourcePlanner", () => {
     await userEvent.click(within(sheet).getByRole("button", { name: "Try again" }));
     expect(await within(sheet).findByRole("option", { name: "POS Modernisation" })).toBeTruthy();
     expect((within(sheet).getByRole("button", { name: "Add assignment" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+// IMP-427: everyone who plans sees the thresholds are provisional in plain words; the setting's source stays
+// on the project settings page.
+describe("ResourcePlanner's note", () => {
+  it("says the thresholds are provisional without naming a design file", async () => {
+    const first = render(<ResourcePlanner api={fake().api} today={TODAY} canEdit={false} />);
+    expect(await screen.findByText(/^The target and limits are provisional until your company sets them/)).toBeTruthy();
+    expect(screen.queryByText(/dc\.html/)).toBeNull();
+    first.unmount();
+    render(<ResourcePlanner api={fake({ ...PLANNER, settings: { ...SETTINGS, isDefault: false, source: "Company setting" } }).api} today={TODAY} canEdit={false} />);
+    expect(await screen.findByText(/^Planned from assignments/)).toBeTruthy();
   });
 });

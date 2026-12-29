@@ -505,7 +505,8 @@ function ReportCard({
 }) {
   const extra = useContext(ReportCardExtras);
   return (
-    <section aria-label={title} className={cn(cardClass, "min-w-0 overflow-hidden")}>
+    // An empty report is part of this card, not a card inside it.
+    <section aria-label={title} className={cn(cardClass, "min-w-0 overflow-hidden [&_[data-empty-state]]:rounded-none [&_[data-empty-state]]:border-0 [&_[data-empty-state]]:shadow-none")}>
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
         <div className="grid min-w-0 flex-[1_1_240px] gap-0.5">
           <h2 className="text-[15px] leading-[22px] font-semibold text-ac-fg">{title}</h2>

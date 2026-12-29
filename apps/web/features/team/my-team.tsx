@@ -62,7 +62,15 @@ export function MyTeamList({ api }: { api: ApiClient }) {
                       <a href={`/team/members/${x.id}`} className="font-medium break-words text-ac-link hover:underline">
                         {x.displayName}
                       </a>
-                      <span className="text-[12px] break-all text-ac-muted">{[x.employeeCode, x.workEmail].filter(Boolean).join(" · ")}</span>
+                      <span className="text-[12px] text-ac-muted md:whitespace-nowrap">
+                        {x.employeeCode}
+                        {x.workEmail && (
+                          <>
+                            <span className="max-md:hidden"> · </span>
+                            <span className="max-md:block">{x.workEmail}</span>
+                          </>
+                        )}
+                      </span>
                     </span>
                   </span>
                 </th>

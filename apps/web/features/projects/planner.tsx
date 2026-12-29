@@ -6,7 +6,7 @@
 // managers) opens a 520px drawer that edits through the assignment API only: change an
 // allocation, end an assignment, or add one; a change from a date is two steps, end then add.
 // Readers get "View" and a read-only drawer. Never a rate. Thresholds are provisional defaults
-// until saved, and their source is shown (X-32).
+// until saved, which the note says; their source is on the project settings page (X-32, IMP-427).
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChartLine, ChevronLeft, ChevronRight, CircleCheck, Clock, TriangleAlert, Users, UserPlus } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
@@ -164,7 +164,7 @@ function Header({ d, children, action, openDemand }: { d: PlannerData; children:
         <HkKpi icon={TriangleAlert} tone="error" label="Over-allocated" value={k.overAllocatedCount} sub={`Above ${s.overAllocatedAbovePercent}%`} subTone={k.overAllocatedCount > 0 ? "error" : undefined} />
         <HkKpi icon={ChartLine} tone="primary" label="On the bench" value={k.benchCount} sub={`Below ${s.benchBelowPercent}% allocated`} />
         {openDemand !== null ? (
-          <HkKpi icon={UserPlus} tone="info" label="Open demand" value={openDemand} sub={`Staffing requests open · ${k.people} people in the month`} />
+          <HkKpi icon={UserPlus} tone="info" label="Open demand" value={openDemand} sub="Staffing requests open" />
         ) : (
           <HkKpi icon={Users} tone="info" label="People" value={k.people} sub={d.scope === "all" ? "Active in the month" : "On your projects"} />
         )}
@@ -180,9 +180,10 @@ function Allocation({ d, canEdit, onOpen }: { d: PlannerData; canEdit: boolean; 
   return (
     <section aria-labelledby="rp-alloc" className="min-w-0 overflow-hidden rounded-[10px] border border-ac-border bg-ac-card shadow-xs">
       <div className="flex flex-wrap items-center gap-2.5 border-b border-ac-border px-4 py-3.5">
-        <h2 id="rp-alloc" className="flex-1 text-[15px] leading-[22px] font-semibold text-ac-fg">
+        <h2 id="rp-alloc" className="text-[15px] leading-[22px] font-semibold text-ac-fg">
           {`Allocation · ${label}`}
         </h2>
+        <p className="flex-1 text-[12px] whitespace-nowrap text-ac-muted">{`${d.kpis.people} ${d.kpis.people === 1 ? "person" : "people"}`}</p>
         <ul aria-label="Legend" className="flex flex-wrap gap-x-3.5 gap-y-1.5 text-[12px] text-ac-fg-2">
           {[...legend, { label: "Unallocated", tone: null }].map((l) => (
             <li key={l.label} className="inline-flex items-center gap-1.5">
@@ -250,7 +251,7 @@ function Allocation({ d, canEdit, onOpen }: { d: PlannerData; canEdit: boolean; 
         </div>
       )}
       <p className="border-t border-ac-border px-4 py-3 text-[12px] text-ac-muted">
-        {`Thresholds: ${d.settings.source}. Planned from assignments: each share is weighted by the person's working days of the month it covers, weekly offs and their branch's holidays left out (${d.month.workingDays} for the company). Timesheets are not used, and rates never appear here.`}
+        {`${d.settings.isDefault ? "The target and limits are provisional until your company sets them. " : ""}Planned from assignments: each share is weighted by the person's working days of the month it covers, weekly offs and their branch's holidays left out (${d.month.workingDays} for the company). Timesheets are not used, and rates never appear here.`}
       </p>
     </section>
   );

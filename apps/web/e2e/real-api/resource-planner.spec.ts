@@ -33,7 +33,7 @@ test("a project manager ends an assignment and the over-allocation goes", async 
   test.setTimeout(120_000);
   await signIn(page, `pm@${tenant(info.project.name)}.example`);
   const main = await openPlanner(page);
-  await expect(main.getByText(/Provisional default \(design Resources\.dc\.html, illustrative\)/)).toBeVisible();
+  await expect(main.getByText(/The target and limits are provisional until your company sets them/)).toBeVisible();
   await expect(arjun(page)).toContainText("120% · Over-allocated");
   await expect(arjun(page).getByRole("img")).toHaveAttribute("aria-label", "POS Modernisation 80%, Other projects 40%. Total 120%, over-allocated");
 

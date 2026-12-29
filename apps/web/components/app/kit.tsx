@@ -159,7 +159,7 @@ export function LoadingRows({ rows = 3, label = "Loading" }: { rows?: number; la
 
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className={cn(cardClass, "grid justify-items-center gap-2 px-6 py-10 text-center")}>
+    <div data-empty-state className={cn(cardClass, "grid justify-items-center gap-2 px-6 py-10 text-center")}>
       <Inbox aria-hidden="true" className="size-8 text-ac-muted" />
       <p className="text-[15px] font-semibold text-ac-fg">{title}</p>
       {children && <p className="max-w-[420px] text-[13px] text-ac-muted">{children}</p>}

@@ -118,14 +118,15 @@ describe("the approver", () => {
       steps: [{ id: `s-${id}`, stepNumber: 1, approver: { id: "u2", displayName: "Priya" }, status: "pending", decidedAt: null, decidedBy: null, comment: null }],
     });
     const f = routedApi((c) => {
-      if (c.url === "/approvals/inbox") return [200, { data: [approval("a1", "o1")], page: { limit: 25, nextCursor: null } }];
+      if (c.url === "/approvals/inbox") return [200, { data: [approval("a1", "o1"), approval("a2", "o2")], page: { limit: 25, nextCursor: null } }];
       if (c.url === "/on-duty/o1") return [200, od("o1")];
+      if (c.url === "/on-duty/o2") return [200, od("o2", { startDate: "2027-01-05", endDate: "2027-01-05", days: 1 })];
       if (c.url === "/approvals/requests/a1/steps/s-a1/decision") return [200, { ...approval("a1", "o1"), status: "approved" }];
       return [500];
     });
     const user = userEvent.setup();
     const { container } = render(<ApprovalsInbox api={f.api} timeZone="Asia/Kolkata" />);
-    await user.click(await screen.findByRole("button", { name: /^On duty 1$/ }));
+    await user.click(await screen.findByRole("button", { name: /^On duty 2$/ }));
     const list = await screen.findByRole("list", { name: "Waiting for your decision" });
     expect(await within(list).findByText(/On duty · 29 Dec 2026 – 31 Dec 2026/)).toBeTruthy();
     expect(list.textContent).toContain("Client office, Guindy · Go-live support");
