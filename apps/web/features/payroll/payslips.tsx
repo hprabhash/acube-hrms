@@ -10,7 +10,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { Check, ChevronRight, CircleAlert, Download, FileText, Mail, Printer } from "lucide-react";
 import type { ApiClient, Schemas } from "@acube/api-client";
-import { buttonClass, cardClass, EmptyState, ErrorState, LoadingRows, primaryClass } from "@/components/app/kit";
+import { bringIntoStrip, buttonClass, cardClass, EmptyState, ErrorState, LoadingRows, primaryClass } from "@/components/app/kit";
 import { Busy } from "@/components/app/busy";
 import { toasts } from "@/components/app/toast";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
@@ -63,13 +63,13 @@ export function MyPayroll({ api, today }: { api: ApiClient; /** The company's to
         <LatestPay api={api} latest={latest} />
         <TaxThisYear api={api} taxYear={ty} />
       </div>
-      <section aria-label="This tax year so far" className="grid grid-cols-4 gap-3.5 max-[1100px]:grid-cols-2 max-sm:grid-cols-1">
+      <section aria-label="This tax year so far" className={cn(cardClass, "grid grid-cols-4 gap-px overflow-hidden bg-ac-border max-[1100px]:grid-cols-2")}>
         <OverviewKpi label="Earned so far" value={money(sum((s) => s.gross))} sub={span} />
-        <OverviewKpi label="Take-home so far" value={money(sum((s) => s.net))} sub="After deductions and TDS" />
+        <OverviewKpi label="Take-home so far" value={money(sum((s) => s.net))} sub="After deductions" />
         <OverviewKpi label="Tax deducted" value={money(sum((s) => s.tds))} sub={`${months} of 12 months`} />
         <AnnualCtc api={api} today={today ?? latest.payDate} />
       </section>
-      <div className="grid grid-cols-2 items-start gap-5 max-[760px]:grid-cols-1">
+      <div className="grid grid-cols-2 gap-5 max-[760px]:grid-cols-1">
         <NetPayTrend year={year} />
         <ToDo api={api} taxYear={ty} paidLastYear={slips.some((s) => taxYearOf(s.period) === ty - 1)} />
       </div>
@@ -91,7 +91,7 @@ function LatestPay({ api, latest }: { api: ApiClient; latest: Summary }) {
   return (
     <section
       aria-label="Latest payslip"
-      className="col-span-2 flex min-w-0 flex-col gap-[18px] rounded-[10px] border border-ac-border px-[22px] py-5 shadow-(--ac-shadow) max-[1100px]:col-auto"
+      className="col-span-2 flex min-w-0 flex-col justify-between gap-[18px] rounded-[10px] border border-ac-border px-[22px] py-5 shadow-(--ac-shadow) max-[1100px]:col-auto"
       style={{ background: "radial-gradient(420px 200px at 100% 0%, var(--ac-primary-soft), transparent 70%), var(--ac-card)" }}
     >
       <div className="flex flex-wrap items-start gap-4">
@@ -166,7 +166,8 @@ function TaxThisYear({ api, taxYear }: { api: ApiClient; taxYear: number }) {
         <div className="flex items-center gap-4">
           <svg width="92" height="92" viewBox="0 0 92 92" role="img" aria-label={`Tax paid ${pct} percent`} className="shrink-0">
             <circle cx="46" cy="46" r="40" className="fill-none stroke-ac-surface-2" strokeWidth="9" />
-            <circle cx="46" cy="46" r="40" transform="rotate(-90 46 46)" className="fill-none stroke-ac-c2" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${((RING * pct) / 100).toFixed(1)} ${RING.toFixed(1)}`} />
+            {/* A round-ended arc of no length would still draw a dot. */}
+            {pct > 0 && <circle cx="46" cy="46" r="40" transform="rotate(-90 46 46)" className="fill-none stroke-ac-c2" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${((RING * pct) / 100).toFixed(1)} ${RING.toFixed(1)}`} />}
             <text x="50%" y="52" textAnchor="middle" fontSize="17" fontWeight="700" className="fill-ac-fg">{`${pct}%`}</text>
           </svg>
           <div className="grid gap-1.5 text-[13px]">
@@ -198,7 +199,7 @@ function TaxThisYear({ api, taxYear }: { api: ApiClient; taxYear: number }) {
 /** One KPI of the tax year (.pgrid4 L1206-1208, L2563). */
 function OverviewKpi({ label, value, sub }: { label: string; value: ReactNode; sub: string }) {
   return (
-    <div className={cn(cardClass, "min-w-0 px-4 py-3.5")}>
+    <div className="min-w-0 bg-ac-card px-5 py-3.5 max-sm:px-4">
       <p className="text-[12px] text-ac-muted">{label}</p>
       <p className="mt-0.5 text-[20px] font-bold tracking-[-.01em] text-ac-fg tabular-nums">{value}</p>
       <p className="truncate text-[12px] text-ac-muted">{sub}</p>
@@ -225,6 +226,7 @@ function NetPayTrend({ year }: { year: Summary[] }) {
   const values = year.map((s) => Math.max(0, Number(s.net)));
   const top = Math.max(...values, 1);
   const peak = values.indexOf(Math.max(...values));
+  const few = year.length <= 6; // room for each bar's amount, and for wider bars
   return (
     <section aria-labelledby="trend-h" className={panel}>
       <div className="flex items-baseline gap-2">
@@ -235,15 +237,20 @@ function NetPayTrend({ year }: { year: Summary[] }) {
           {shortMonth(year[0]!.period).slice(0, 3)} – {shortMonth(year.at(-1)!.period)}
         </span>
       </div>
-      <ul className="flex h-[140px] gap-1.5" aria-label="Net pay by month">
+      <ul className="flex min-h-[140px] flex-1 gap-1.5" aria-label="Net pay by month">
         {year.map((s, i) => (
-          <li key={s.lineId} className="flex h-full min-w-0 flex-1 flex-col items-center gap-1.5">
+          <li key={s.lineId} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
             <span className="sr-only">
               {runName(s)}: {money(s.net)}
             </span>
+            {few && (
+              <span aria-hidden="true" className={cn("text-[11px] font-medium text-ac-fg-2 tabular-nums", year.length > 3 && "max-[1100px]:hidden")}>
+                {money(s.net)}
+              </span>
+            )}
             <span aria-hidden="true" className="flex w-full flex-1 items-end justify-center">
               <span
-                className="ac-grow-y w-[min(22px,70%)] rounded-[5px_5px_2px_2px]"
+                className={cn("ac-grow-y rounded-[5px_5px_2px_2px]", few ? "w-[min(44px,70%)]" : "w-[min(22px,70%)]")}
                 style={{
                   height: `${Math.max(4, (values[i]! / top) * 100)}%`,
                   background: i === peak ? "var(--ac-c2)" : "repeating-linear-gradient(135deg, var(--ac-c2) 0 2px, transparent 2px 5px)",
@@ -315,6 +322,7 @@ function ToDo({ api, taxYear, paidLastYear }: { api: ApiClient; taxYear: number;
       });
   }
   const loading = decl.kind === "loading" || proofs.kind === "loading";
+  items.sort((a, b) => Number(a.done) - Number(b.done)); // what is still to do comes first
   return (
     <section aria-labelledby="todo-h" className={panel}>
       <h2 id="todo-h" className={panelHead}>
@@ -382,7 +390,7 @@ export function MyPayslips({ api, lineId, organization }: { api: ApiClient; line
           "flex max-h-[calc(100vh-108px)] min-w-0 flex-[1_1_240px] flex-col overflow-hidden rounded-xl min-[900px]:sticky min-[900px]:top-[84px] min-[900px]:max-w-[280px] max-[899px]:basis-full print:hidden",
         )}
       >
-        <div className="flex items-center gap-2.5 border-b border-ac-border px-5 py-4">
+        <div className="flex items-center gap-2.5 border-b border-ac-border px-5 py-4 max-[899px]:border-b-0 max-[899px]:pb-1.5">
           <div className="min-w-0 flex-1">
             <h2 className="text-[15px] leading-5 font-semibold text-ac-fg">Payslips</h2>
             <p className="mt-0.5 text-[12.5px] leading-[18px] text-ac-muted">{year === undefined ? "" : yearName(year)}</p>
@@ -409,17 +417,19 @@ export function MyPayslips({ api, lineId, organization }: { api: ApiClient; line
             </label>
           </div>
         )}
-        <ul className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2 pt-1.5 pb-2">
+        {/* On a phone the months are a strip that scrolls sideways, so the payslip stays near the top. */}
+        <ul data-strip className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2 pt-1.5 pb-2 max-[899px]:flex max-[899px]:gap-1.5 max-[899px]:overflow-x-auto max-[899px]:[scrollbar-width:none]">
           {shownSlips.map((s) => {
             const on = s.lineId === selected;
             const tag = tagOf(s);
             return (
-              <li key={s.lineId} className="mt-px first:mt-0">
+              <li key={s.lineId} className="mt-px first:mt-0 max-[899px]:mt-0 max-[899px]:flex-none">
                 <Link
+                  ref={on ? bringIntoStrip : undefined}
                   href={`/me/payroll/${s.lineId}`}
                   aria-current={on ? "page" : undefined}
                   className={cn(
-                    "relative flex min-w-0 items-center gap-2.5 rounded-lg py-2 pr-1.5 pl-3 text-ac-fg outline-none transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                    "relative flex min-w-0 items-center gap-2.5 rounded-lg py-2 pr-1.5 pl-3 text-ac-fg max-[899px]:pr-3 outline-none transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
                     on
                       ? "bg-ac-primary-soft before:absolute before:top-[9px] before:bottom-[9px] before:left-0 before:w-[3px] before:rounded-r-[2px] before:bg-ac-primary"
                       : "hover:bg-ac-surface-2",
@@ -507,22 +517,31 @@ function PayslipArticle({ api, p, organization }: { api: ApiClient; p: Payslip; 
             <span className="mt-0.5 text-[9px] font-semibold tracking-[0.18em] text-ac-logo-sub dark:text-ac-muted">HRMS</span>
           </span>
         </div>
-        <div className="grid gap-0.5 text-right">
+        <div className="grid gap-0.5 text-right max-sm:text-left">
           <h2 id="slip-h" className="text-[16px] font-semibold text-ac-fg">
             {title}
           </h2>
           <p className="text-[12px] text-ac-muted">{city ? `${company} · ${city}` : company}</p>
-          <p className="flex flex-wrap items-center justify-end gap-2 text-[12px] text-ac-fg-2">
+          <p className="flex flex-wrap items-center justify-end gap-2 text-[12px] text-ac-fg-2 max-sm:justify-start">
             Pay date {formatDate(p.payDate)}
             {p.held && <span className="rounded-md bg-ac-error-soft px-1.5 py-0.5 text-[11px] font-semibold text-ac-error">On hold: not paid to the bank</span>}
           </p>
+          {/* UX-D-006's actions, at the top (IMP-426): in the footer they were a page's scroll away. */}
+          <div role="group" aria-label="Payslip actions" className="mt-2 flex flex-wrap justify-end gap-2 max-sm:justify-start print:hidden">
+            <button type="button" className={buttonClass} onClick={() => window.print()}>
+              <Printer aria-hidden="true" className="size-3.5" />
+              Print
+            </button>
+            <EmailToMe api={api} lineId={p.lineId} month={monthName(p.period)} />
+            <DownloadPdf api={api} lineId={p.lineId} name={`Payslip_${fileStem(p)}.pdf`} />
+          </div>
         </div>
       </header>
-      {/* UX-D-003: the employee's facts in the 170px auto-fit grid. */}
+      {/* UX-D-003: the employee's facts in an auto-fit grid (150px, so nine take two rows). */}
       <div role="group" aria-label="Employee details">
-        <dl className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] border-b border-ac-border">
+        <dl className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] border-b border-ac-border px-3 py-1.5">
           {facts.map(([k, v]) => (
-            <div key={k} className="min-w-0 px-6 py-2.5">
+            <div key={k} className="min-w-0 px-3 py-2">
               <dt className="text-[11px] text-ac-muted">{k}</dt>
               <dd className="mt-0.5 text-[13px] font-medium break-words text-ac-fg tabular-nums">{v}</dd>
             </div>
@@ -563,7 +582,7 @@ function PayslipArticle({ api, p, organization }: { api: ApiClient; p: Payslip; 
         <h3 id="slip-employer-h" className="text-[13px] font-semibold text-ac-fg">
           Employer details
         </h3>
-        <dl className="grid grid-cols-3 gap-4 text-[13px] max-md:grid-cols-1">
+        <dl className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-4 text-[13px]">
           {(
             [
               ["Registered name", p.issuer.legalName],
@@ -578,22 +597,13 @@ function PayslipArticle({ api, p, organization }: { api: ApiClient; p: Payslip; 
               ["Shops and establishments registration", p.issuer.shopsActRegistration],
             ] as const
           ).map(([k, v]) => (
-            <div key={k} className="grid min-w-0 gap-0.5">
+            <div key={k} className="grid min-w-0 content-start gap-0.5">
               <dt className="text-[12px] text-ac-muted">{k}</dt>
               <dd className={cn("font-medium break-words whitespace-pre-line", v ? "text-ac-fg" : "text-ac-muted")}>{shown(v)}</dd>
             </div>
           ))}
         </dl>
       </section>
-      {/* UX-D-006: the actions in the article's footer, right-aligned, 14px icons. */}
-      <div role="group" aria-label="Payslip actions" className="flex flex-wrap justify-end gap-2 px-6 pb-5 print:hidden">
-        <button type="button" className={buttonClass} onClick={() => window.print()}>
-          <Printer aria-hidden="true" className="size-3.5" />
-          Print
-        </button>
-        <EmailToMe api={api} lineId={p.lineId} month={monthName(p.period)} />
-        <DownloadPdf api={api} lineId={p.lineId} name={`Payslip_${fileStem(p)}.pdf`} />
-      </div>
     </article>
   );
 }

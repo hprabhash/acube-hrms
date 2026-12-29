@@ -43,6 +43,8 @@ test("my salary, year to date, Form 16 and advance", async ({ page }, info) => {
   await main.getByRole("navigation", { name: "My payroll" }).getByRole("link", { name: "Advance" }).click();
   const advance = main.getByRole("region", { name: "Salary advance" });
   await expect(advance).toContainText("You have an advance open.", { timeout: 15_000 });
+  // IMP-426: the strip scrolls sideways on a phone; the current tab, its last, is in view.
+  await expect(main.getByRole("navigation", { name: "My payroll" }).getByRole("link", { name: "Advance" })).toBeInViewport({ ratio: 0.9 });
   await expect(advance.getByRole("button", { name: "Request an advance" })).toBeDisabled();
   await expect(main.getByRole("region", { name: "Your advances" })).toContainText("LN-2026-014");
   await expectClean(page);

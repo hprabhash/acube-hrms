@@ -24,7 +24,7 @@ import { taxYearName } from "./declaration";
 import { money, paise } from "./payroll-logic";
 import { dayOf, day, flashToast, type Flash } from "./reimbursement-parts";
 import { myTaxProofs, submitTaxProof, type MyTaxProofItem } from "./tax-proofs-client";
-import { deadlineWords, itemState, progress, proofWords, statusWords, submitRefusal, wholeRupees, type ItemState } from "./tax-proofs-logic";
+import { deadlineWords, itemState, progress, proofWords, statusWords, submitRefusal, waitsOnMe, wholeRupees, type ItemState } from "./tax-proofs-logic";
 
 const MAX_FILES = 5;
 const DECL = "/me/payroll?tab=decl";
@@ -76,7 +76,8 @@ export function MyTaxProofs({ api, today, putFetch, openUrl = (url) => window.lo
       </EmptyState>
     );
 
-  const declared = d.items.filter((i) => itemState(i) !== "not_declared");
+  // The proofs waiting on the employee come first; the order within each group is the API's.
+  const declared = d.items.filter((i) => itemState(i) !== "not_declared").sort((a, b) => Number(waitsOnMe(b)) - Number(waitsOnMe(a)));
   const other = d.items.filter((i) => itemState(i) === "not_declared");
   const ring = progress(d.items);
   const deadline = deadlineWords(d.proofsDue ?? null, d.deadlinePassed, today);
@@ -123,7 +124,7 @@ export function MyTaxProofs({ api, today, putFetch, openUrl = (url) => window.lo
         </EmptyState>
       ) : (
         // .pf-grid (L1496): two columns, one at 1000px.
-        <div className="grid grid-cols-2 gap-4 max-[1000px]:grid-cols-1">
+        <div className="grid grid-cols-2 items-start gap-4 max-[1000px]:grid-cols-1">
           {declared.map((item) => (
             <ProofCard
               key={`${item.section}-${item.item ?? ""}-${item.proof?.version ?? 0}-${item.proof?.round ?? 0}`}
@@ -154,9 +155,9 @@ export function MyTaxProofs({ api, today, putFetch, openUrl = (url) => window.lo
               Go to declaration
             </Link>
           </header>
-          <ul className="divide-y divide-ac-border">
+          <ul className="grid grid-cols-2 gap-x-6 px-5 py-2 max-[1000px]:grid-cols-1">
             {other.map((i) => (
-              <li key={`${i.section}-${i.item ?? ""}`} className="flex items-center gap-3 px-5 py-3">
+              <li key={`${i.section}-${i.item ?? ""}`} className="flex items-center gap-3 py-2">
                 <span aria-hidden="true" className="grid size-[34px] shrink-0 place-items-center rounded-lg bg-ac-surface-2 text-ac-muted">
                   <FileText className="size-4" />
                 </span>
@@ -274,7 +275,8 @@ function ProofCard({
       : null;
 
   return (
-    <article aria-labelledby={`${id}-h`} className={cn(cardClass, "flex min-w-0 flex-col gap-3.5 rounded-[14px] p-4 shadow-sm")}>
+    // A card with its upload form is about two others tall, so it takes two rows beside them.
+    <article aria-labelledby={`${id}-h`} className={cn(cardClass, "flex min-w-0 flex-col gap-3.5 rounded-[14px] p-4 shadow-sm", waitsOnMe(item) && !closed && "min-[1001px]:row-span-2")}>
       <header className="flex items-start gap-2.5">
         <div className="min-w-0 flex-1">
           <h3 id={`${id}-h`} className="text-[14px] font-semibold text-ac-fg">

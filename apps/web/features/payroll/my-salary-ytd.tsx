@@ -180,7 +180,8 @@ export function MyYtdTab({ api, today }: { api: ApiClient; today: string }) {
   const total = ytdTotals(months);
   const top = Math.max(1, ...months.map((m) => Number(m.net)));
 
-  const picker = (
+  // A choice of one year is no choice: the summary names the year.
+  const picker = years.length > 1 && (
     <div className="w-40">
       <SelectField label="Tax year" value={String(year)} options={years.map((y) => ({ value: String(y), label: yearName(y) }))} onChange={(e) => setChosen(Number(e.target.value))} />
     </div>
@@ -222,8 +223,13 @@ export function MyYtdTab({ api, today }: { api: ApiClient; today: string }) {
           {months.map((m) => (
             <li key={m.period} className="flex h-full min-w-0 flex-1 flex-col items-center gap-1.5">
               <span className="sr-only">{`${shortMonth(m.period)}: ${m.paid ? money(m.net) : "not paid yet"}`}</span>
+              {m.paid && (
+                <span aria-hidden="true" className="text-[11px] font-medium text-ac-fg-2 tabular-nums max-[1100px]:hidden">
+                  {money(m.net)}
+                </span>
+              )}
               <span aria-hidden="true" className="flex w-full flex-1 items-end justify-center">
-                {m.paid && <span className="ac-grow-y w-[min(22px,70%)] rounded-[5px_5px_2px_2px] bg-ac-c2" style={{ height: `${Math.max(4, (Number(m.net) / top) * 100)}%` }} />}
+                <span className={cn("rounded-[5px_5px_2px_2px]", m.paid ? "ac-grow-y w-[min(32px,70%)] bg-ac-c2" : "h-1 w-[min(32px,70%)] bg-ac-surface-2")} style={m.paid ? { height: `${Math.max(4, (Number(m.net) / top) * 100)}%` } : undefined} />
               </span>
               <span aria-hidden="true" className="text-[10px] text-ac-muted">
                 {shortMonth(m.period).slice(0, 3)}
@@ -234,7 +240,7 @@ export function MyYtdTab({ api, today }: { api: ApiClient; today: string }) {
       </section>
       <section aria-labelledby="ytd-h" className={cn(cardClass, "min-w-0 overflow-hidden")}>
         <div className="flex flex-wrap items-center gap-3 border-b border-ac-border px-4 py-3.5">
-          <div className="flex-1">
+          <div className="flex-[1_1_240px]">
             <h2 id="ytd-h" className={panelHead}>{`Year-to-date summary · Tax year ${yearName(year)}`}</h2>
             <p className="text-[12px] text-ac-muted">Paid months are final. An off-cycle payment is added to its month.</p>
           </div>

@@ -88,6 +88,12 @@ export function TabIcon({ icon }: { icon?: TabIconName }) {
 
 export type TabLink = { id: string; label: string; href: string; count?: number; icon: TabIconName };
 
+/** On a phone a strip scrolls sideways: as the current link's ref, this brings it into the strip. */
+export function bringIntoStrip(link: HTMLElement | null) {
+  const strip = link?.closest<HTMLElement>("[data-strip]");
+  if (link && strip) strip.scrollLeft += link.getBoundingClientRect().left - strip.getBoundingClientRect().left - 24;
+}
+
 export function TabLinks({
   label,
   tabs,
@@ -101,9 +107,9 @@ export function TabLinks({
   sticky?: boolean;
 }) {
   return (
-    <nav aria-label={label} className={cn(tabStripClass, sticky && "sticky top-[72px] z-[5] bg-ac-bg max-md:top-[68px]")}>
+    <nav aria-label={label} data-strip className={cn(tabStripClass, sticky && "sticky top-[72px] z-[5] bg-ac-bg max-md:top-[68px]")}>
       {tabs.map((t) => (
-        <Link key={t.id} href={t.href} aria-current={t.id === current ? "page" : undefined} className={tabClass(t.id === current)}>
+        <Link key={t.id} ref={t.id === current ? bringIntoStrip : undefined} href={t.href} aria-current={t.id === current ? "page" : undefined} className={tabClass(t.id === current)}>
           <TabIcon icon={t.icon} />
           {t.label}
           {t.count !== undefined && <TabCount n={t.count} />}

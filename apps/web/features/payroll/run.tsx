@@ -1032,7 +1032,7 @@ export function PayBreakdown({
   return (
     <div className="grid gap-5">
       {/* UX-D-004 (Payslips.dc.html L1310-1317): the 260px auto-fit columns, 32px apart. */}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] gap-x-8 gap-y-5">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] items-start gap-x-8 gap-y-5">
         {table("Earnings", group("earning"), ["Gross earnings", gross])}
         {table("Deductions", group("deduction"), ["Total deductions", deductions])}
       </div>
@@ -1060,25 +1060,28 @@ export function PayBreakdown({
           <span className="text-[20px] font-semibold text-ac-primary-soft-fg tabular-nums">{money(net)}</span>
         </div>
       )}
-      {shown.length > 0 && (
-        <table className="w-full border-collapse text-[13px]">
-          <caption className="pb-1.5 text-left text-[12px] font-semibold tracking-wide text-ac-muted uppercase">Paid by the company, on top</caption>
-          <tbody>
-            {shown.map(([name, value]) => (
-              <tr key={name} className="border-b border-ac-border last:border-0">
-                <th scope="row" className="py-1.5 text-left font-normal text-ac-fg">
-                  {name}
-                </th>
-                <td className="py-1.5 text-right text-ac-fg tabular-nums">{money(value)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      <p className="text-[12px] text-ac-muted">
-        Taxable pay this month {money(taxable)}
-        {perquisite && paise(perquisite) > 0n ? `, which includes ${money(perquisite)} perquisite on loans from the company, taxed and not paid` : ""}. Income tax is worked out on a projected taxable salary of {money(projected)} for the tax year (provisional rules).
-      </p>
+      {/* The company's share, with how the tax is worked out beside it. */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] items-start gap-x-8 gap-y-4">
+        {shown.length > 0 && (
+          <table className="w-full border-collapse text-[13px]">
+            <caption className="pb-1.5 text-left text-[12px] font-semibold tracking-wide text-ac-muted uppercase">Paid by the company, on top</caption>
+            <tbody>
+              {shown.map(([name, value]) => (
+                <tr key={name} className="border-b border-ac-border last:border-0">
+                  <th scope="row" className="py-1.5 text-left font-normal text-ac-fg">
+                    {name}
+                  </th>
+                  <td className="py-1.5 text-right text-ac-fg tabular-nums">{money(value)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <p className="text-[12px] text-ac-muted">
+          Taxable pay this month {money(taxable)}
+          {perquisite && paise(perquisite) > 0n ? `, which includes ${money(perquisite)} perquisite on loans from the company, taxed and not paid` : ""}. Income tax is worked out on a projected taxable salary of {money(projected)} for the tax year (provisional rules).
+        </p>
+      </div>
     </div>
   );
 }

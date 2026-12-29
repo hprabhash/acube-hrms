@@ -9355,3 +9355,15 @@ The owner approved these three changes on 2026-12-29. They depart from the 2026-
 - **Security:** the page uses the same frame as the other tabs, so the card no longer moves 4px; an ordinary session is two lines, not three.
 - Skills, Family, Documents and Notifications are unchanged.
 - **Checked:** the tests of each changed card, types and lint pass. Seen in light: Personal, Employment, Bank & IDs, Separation and Security on desktop; Bank & IDs on a phone. Not seen: dark mode, Education after the change, HR's Passport & visas tab. Browser specs are left to CI.
+
+## IMP-426: My payroll, as employees see it (design session, 2026-12-29)
+
+- **Every tab strip (TabLinks):** on a phone the current tab scrolls into view; it was hidden past the edge.
+- **Overview:** what is still to do comes before what is done; the year's four figures are one strip, two to a row on a phone; no dot on the tax ring at 0%; up to six months, each bar shows its amount; the trend card is as tall as the to-do card.
+- **Payslip:** Print, Email to me and Download PDF are in the header; Payslips.dc.html draws them in the footer, below a page of details. Deductions keep their own height beside longer earnings (they were stretched; payroll's run dialog shares this). The company's share and the tax note sit side by side. On a phone the months are a strip that scrolls sideways, so the payslip is not pushed down a year's list.
+- **YTD:** the tax year is offered only when there is more than one; paid bars show their amount on a wide screen, unpaid months a faint base line.
+- **Proofs:** the proofs waiting on the employee come first; the open card takes two rows, so no card is stretched around empty space; undeclared sections are two to a row.
+- **Tax statement, corrected:** a past month without a payslip said "₹0 Projected" and now says "No payslip"; the note names the year's certificate (Form 130 from 2026-27) instead of always Form 16.
+- Salary, Declaration, Form 16 and Advance are unchanged. No figure is computed differently.
+- **Seen, not changed:** loading pages very fast reaches the API's request limit (429), which the page shows as "That didn't work on our side".
+- **Checked:** the seven new tests failed first; the payroll tests around the change, types and lint pass. Seen on desktop and phone in light, and Overview, Payslips and Proofs on desktop in dark. Not seen: the printed page, and payroll's run dialog. Browser specs, with a new check that the current tab is in view, are left to CI.
