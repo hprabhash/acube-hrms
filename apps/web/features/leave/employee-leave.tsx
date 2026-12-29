@@ -4,7 +4,7 @@
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { Plus } from "lucide-react";
-import { EmptyState, ErrorState, FormDialog, LoadingRows, SelectField, TextField, cardClass, primaryClass } from "@/components/app/kit";
+import { EmptyLine, ErrorState, FormDialog, LoadingRows, SelectField, TextField, cardClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
@@ -21,7 +21,7 @@ export function EmployeeLeave({ api, employeeId, name, year, canManage }: { api:
   return (
     <div className="grid gap-6">
       <section aria-labelledby="ebal-h" className={cn(cardClass, "min-w-0")}>
-        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-ac-border px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ac-border px-5 py-4">
           <h2 id="ebal-h" className="text-[15px] font-semibold text-ac-fg">
             Leave balances
           </h2>
@@ -58,9 +58,7 @@ export function EmployeeLeave({ api, employeeId, name, year, canManage }: { api:
         ) : adjustments.kind !== "ok" ? (
           <ErrorState message={failMessage(adjustments)} onRetry={reloadAdjustments} />
         ) : adjustments.data.length === 0 ? (
-          <div className="border-t border-ac-border">
-            <EmptyState title="No adjustments">Balances follow the leave types' days a year and the requests taken.</EmptyState>
-          </div>
+          <EmptyLine title="No adjustments">Balances follow the leave types' days a year and the requests taken.</EmptyLine>
         ) : (
           <ScrollRegion label="Adjustments, scrollable">
             <table aria-label="Adjustments" className="w-full min-w-[600px] border-t border-ac-border text-[13px]">

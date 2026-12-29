@@ -222,7 +222,8 @@ export function PeopleOverview({
     let current = true;
     void listBranches(api).then((r) => {
       if (!current) return;
-      setBranchesFailed(r.kind !== "ok");
+      // Someone who may not see the company structure gets no choice of branch, and no advice to reload (IMP-428).
+      setBranchesFailed(r.kind !== "ok" && r.kind !== "forbidden");
       if (r.kind === "ok") setBranches(r.data);
     });
     return () => {
@@ -267,7 +268,7 @@ export function PeopleOverview({
         eyebrow={asOf ? `As of ${asOf}` : undefined}
         title="People overview"
         description={`Headcount, attendance and leave across ${across}.`}
-        actions={<BranchFilter branches={branches} value={branchId} onChange={setBranchId} />}
+        actions={branches.length > 0 && <BranchFilter branches={branches} value={branchId} onChange={setBranchId} />}
       />
       <OverviewCards
         key={branchId}
@@ -810,7 +811,6 @@ function OverviewCards({
           <p className="mt-0.5 text-[12px] leading-[18px] text-ac-muted">
             People today{can.attendance ? ", today's check-ins" : ""}
             {showLeave ? ", approved leave today within your leave access" : ""} and attrition over 12 months, by branch.
-            Open positions are not built yet.
           </p>
         </div>
         <Body state={head} retry={retryHead} what="headcount">

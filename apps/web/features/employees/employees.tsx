@@ -255,6 +255,8 @@ function EmployeeCard({ x, canViewRecords, today }: { x: EmployeeSummary; canVie
   // the directory has no exit date.
   const since = joinedOn(x);
   const months = x.status === "exited" ? null : tenure(since, today);
+  // A joiner has no position yet: a phone, one card to a row, skips their three dashes (IMP-428).
+  const quiet = p ? undefined : "max-sm:hidden";
   const facts: [string, string][] = [
     ["Department", p?.department.name ?? "—"],
     ["Branch", p?.branch.name ?? "—"],
@@ -278,7 +280,7 @@ function EmployeeCard({ x, canViewRecords, today }: { x: EmployeeSummary; canVie
       </div>
       <dl className="grid flex-1 content-start gap-1.5 px-4 py-3 text-[12.5px]">
         {facts.map(([k, v]) => (
-          <div key={k} className="grid grid-cols-[88px_minmax(0,1fr)] gap-2">
+          <div key={k} className={cn("grid grid-cols-[88px_minmax(0,1fr)] gap-2", k !== "Joined" && quiet)}>
             <dt className="text-ac-muted">{k}</dt>
             <dd className="break-words text-ac-fg">{v}</dd>
           </div>
@@ -678,7 +680,7 @@ export function EmployeeDirectory({
             )
           ) : (
           <ScrollRegion label="Employees, scrollable">
-            <table aria-label="Employees" className={cn("w-full border-collapse text-[13px]", showJoined ? "min-w-[1040px]" : "min-w-[940px]")}>
+            <table aria-label="Employees" className={cn("w-full border-collapse text-[13px] [&_td]:px-3 [&_th]:px-3", showJoined ? "min-w-[1040px]" : "min-w-[940px]")}>
               <thead className="bg-ac-surface-2">
                 <tr>
                   {selectable && (
@@ -686,7 +688,7 @@ export function EmployeeDirectory({
                       <input
                         type="checkbox"
                         aria-label="Select all on screen"
-                        className="size-4 accent-(--ac-primary)"
+                        className="block size-4 accent-(--ac-primary)"
                         checked={everyPicked}
                         ref={(el) => {
                           if (el) el.indeterminate = selected.length > 0 && !everyPicked;
@@ -701,7 +703,7 @@ export function EmployeeDirectory({
                     </th>
                   ))}
                   {canViewRecords && (
-                    <th scope="col" className={cn(thClass, "w-[92px]")}>
+                    <th scope="col" className={cn(thClass, "w-[72px]")}>
                       <span className="sr-only">Open</span>
                     </th>
                   )}
@@ -724,7 +726,7 @@ export function EmployeeDirectory({
                         <input
                           type="checkbox"
                           aria-label={`Select ${x.displayName}`}
-                          className="size-4 accent-(--ac-primary)"
+                          className="block size-4 accent-(--ac-primary)"
                           checked={picked.has(x.id)}
                           disabled={full && !picked.has(x.id)}
                           onChange={(e) => togglePerson(x, e.target.checked)}
@@ -734,15 +736,24 @@ export function EmployeeDirectory({
                     <th scope="row" className={cn(tdClass, "text-left font-normal")}>
                       <span className="flex items-center gap-3">
                         <Avatar name={x.displayName} size="sm" />
+                        {/* The ID sits beside the name, so the email has a line of its own and is never cut
+                            mid-word (the export draws "ID · email" on one line; IMP-428). */}
                         <span className="grid min-w-0">
-                          {canViewRecords ? (
-                            <a href={`/hr/employees/${x.id}`} className="font-medium break-words text-ac-link hover:underline">
-                              {x.displayName}
-                            </a>
-                          ) : (
-                            <span className="font-medium break-words text-ac-fg">{x.displayName}</span>
+                          <span className="flex items-baseline gap-x-2">
+                            {canViewRecords ? (
+                              <a href={`/hr/employees/${x.id}`} className="font-medium break-words text-ac-link hover:underline">
+                                {x.displayName}
+                              </a>
+                            ) : (
+                              <span className="font-medium break-words text-ac-fg">{x.displayName}</span>
+                            )}{" "}
+                            <span className="text-[12px] whitespace-nowrap text-ac-muted">{x.employeeCode}</span>
+                          </span>
+                          {x.workEmail && (
+                            <span title={x.workEmail} className="max-w-[260px] truncate text-[12px] text-ac-muted">
+                              {x.workEmail}
+                            </span>
                           )}
-                          <span className="text-[12px] break-all text-ac-muted">{[x.employeeCode, x.workEmail].filter(Boolean).join(" · ")}</span>
                         </span>
                       </span>
                     </th>
@@ -1323,7 +1334,7 @@ export function EmployeeProfile({
         }
         facts={[
           { icon: Mail, label: "Work email", plain: true, value: x.workEmail ?? "—" },
-          { icon: Phone, label: "Mobile", plain: true, value: x.mobilePhone ?? "—" },
+          { icon: Phone, label: "Mobile", plain: true, value: x.mobilePhone ?? "No mobile number" },
           manager
             ? {
                 icon: UserRound,
@@ -1896,8 +1907,8 @@ function StatutoryIds({ api, employee, canManage, onSaved }: { api: ApiClient; e
           <ErrorState message={state.kind === "ok" ? "" : failMessage(state)} onRetry={reload} />
         </div>
       ) : (
-        <dl className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
-          <div className="border-b border-ac-border px-5 py-3">
+        <dl className="grid grid-cols-1 overflow-hidden rounded-b-[10px] sm:grid-cols-2 lg:grid-cols-3">
+          <div className="-mb-px border-b border-ac-border px-5 py-3">
             <dt className="text-[12px] text-ac-muted">PAN</dt>
             <dd className="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] font-medium text-ac-fg">
               {pan.status === "none" ? (
@@ -1974,7 +1985,7 @@ function PtExemptionRow({ api, employee, canManage, onSaved }: { api: ApiClient;
   const current = saved ?? (state.kind === "ok" ? state.data : null);
   const label = current?.class ? PT_CLASSES.find((c) => c.value === current.class)?.label : null;
   return (
-    <div className="border-b border-ac-border px-5 py-3">
+    <div className="-mb-px border-b border-ac-border px-5 py-3">
       <dt className="text-[12px] text-ac-muted">Professional-tax exemption</dt>
       <dd className="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] font-medium text-ac-fg">
         {state.kind === "loading" && !current ? (
@@ -2082,21 +2093,21 @@ function StatutoryNumbersRows({ api, employee, canManage, onSaved }: { api: ApiC
     );
   return (
     <>
-      <div className="border-b border-ac-border px-5 py-3">
+      <div className="-mb-px border-b border-ac-border px-5 py-3">
         <dt className="text-[12px] text-ac-muted">UAN (EPF)</dt>
         <dd className="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] font-medium text-ac-fg">
           {value(current?.uan, "No UAN recorded")}
           {edit}
         </dd>
       </div>
-      <div className="border-b border-ac-border px-5 py-3">
+      <div className="-mb-px border-b border-ac-border px-5 py-3">
         <dt className="text-[12px] text-ac-muted">ESI insurance number</dt>
         <dd className="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] font-medium text-ac-fg">
           {value(current?.esiIpNumber, "No ESI number recorded")}
           <span className="basis-full text-[12px] font-normal text-ac-muted">Used on the ECR and the ESI register.</span>
         </dd>
       </div>
-      <div className="border-b border-ac-border px-5 py-3">
+      <div className="-mb-px border-b border-ac-border px-5 py-3">
         <dt className="text-[12px] text-ac-muted">Pension scheme (EPS)</dt>
         <dd className="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] font-medium text-ac-fg">
           {current ? epsLine(current) : value(null, "")}
@@ -2105,7 +2116,7 @@ function StatutoryNumbersRows({ api, employee, canManage, onSaved }: { api: ApiC
           </span>
         </dd>
       </div>
-      <div className="border-b border-ac-border px-5 py-3">
+      <div className="-mb-px border-b border-ac-border px-5 py-3">
         <dt className="text-[12px] text-ac-muted">PF on higher wages</dt>
         <dd className="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] font-medium text-ac-fg">
           {current ? pfLine(current) : value(null, "")}

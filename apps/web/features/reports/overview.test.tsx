@@ -25,6 +25,8 @@ type Opts = {
   more?: boolean;
   attendanceFails?: boolean;
   branchesFail?: boolean;
+  /** IMP-428: the viewer may read the reports but not the company structure. */
+  branchesForbidden?: boolean;
   /** UX-A-038: the leave list gives each person's branch today; one person has none. */
   leaveBranches?: boolean;
   /** UX-A-034 (D-77): today's counts split into in the office, working from home and on leave. */
@@ -40,6 +42,8 @@ function api(o: Opts = {}) {
       return [500, { status: 500, title: "Server error" }];
     if (c.url === "/change-requests")
       return [200, { data: [{ id: "c1", status: "pending" }, { id: "c2", status: "pending" }, { id: "c3", status: "pending" }] }];
+    if (o.branchesForbidden && c.url === "/branches")
+      return [403, { status: 403, code: "forbidden" }];
     if (o.branchesFail && c.url === "/branches")
       return [500, { status: 500, title: "Server error" }];
     if (c.url === "/branches")
@@ -497,6 +501,15 @@ describe("PeopleOverview", () => {
     await screen.findByRole("region", { name: "Attendance today" });
     expect(screen.queryByRole("region", { name: "Bank detail changes" })).toBeNull();
     expect(calls.some((c) => c.url === "/change-requests")).toBe(false);
+  });
+
+  it("offers no branch choice, and no advice to reload, to someone who may not see the branches (IMP-428)", async () => {
+    render(<PeopleOverview api={api({ branchesForbidden: true }).api} today="2026-12-12" can={all} />);
+    const kpis = screen.getByRole("region", { name: "Key figures" });
+    expect(await within(kpis).findByText("13")).toBeTruthy();
+    expect(screen.queryByText(/could not be loaded/)).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: "Branch" })).toBeNull();
+    expect(screen.queryByText(/not built yet/)).toBeNull();
   });
 
   it("says so when the branch list cannot be loaded (CL-OV-1 #6)", async () => {    render(

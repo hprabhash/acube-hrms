@@ -84,6 +84,20 @@ describe("the directory's card view (UX-B-014)", () => {
     expect(screen.queryByRole("table", { name: "Employees" })).toBeNull();
   });
 
+  it("puts the ID beside the name and the email whole on its own line; a phone skips a joiner's empty rows (IMP-428)", async () => {
+    const user = userEvent.setup();
+    const { api } = server();
+    render(<EmployeeDirectory api={api} canViewRecords canManage={false} />);
+    const table = await screen.findByRole("table", { name: "Employees" });
+    const email = within(table).getByText("divya@acube.example");
+    expect(email.className).not.toContain("break-all");
+    expect(within(table).getByText("Divya Natarajan").parentElement?.textContent).toBe("Divya Natarajan ATS-000418");
+    await user.click(screen.getByRole("button", { name: "Card view" }));
+    const rows = (name: string) => Array.from(screen.getByRole("article", { name }).querySelectorAll("dl > div"));
+    expect(rows("Ravi Shankar").every((r) => r.className.includes("max-sm:hidden"))).toBe(true);
+    expect(rows("Divya Natarajan").some((r) => r.className.includes("max-sm:hidden"))).toBe(false);
+  });
+
   it("shows cards by default under 720px, and the table when asked", async () => {
     narrowScreen();
     const user = userEvent.setup();

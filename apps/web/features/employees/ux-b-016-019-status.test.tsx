@@ -87,6 +87,9 @@ describe("Profile strength (UX-B-019)", () => {
     render(<EmployeeProfile api={api} employeeId="e-d" canManage today="2026-12-27" />);
     const panel = (await screen.findByRole("heading", { name: "Profile strength" })).closest("section")!;
     expect(within(panel).getByRole("img", { name: "Profile strength: 75%" })).toBeTruthy();
+    // HR reads this card: it does not tell them to complete it for HR (IMP-428).
+    expect(panel.textContent).toContain("1 of 4 details missing");
+    expect(panel.textContent).not.toContain("so HR can verify");
     const items = within(panel).getAllByRole("listitem").map((li) => li.textContent);
     expect(items).toEqual(["Personal email: done", "Mobile number: missing", "Bank account: done", "Family details: done"]);
   });

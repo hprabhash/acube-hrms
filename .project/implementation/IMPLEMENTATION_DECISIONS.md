@@ -9380,3 +9380,13 @@ The owner approved these three changes on 2026-12-29. They depart from the 2026-
 - **Test expectations changed:** the planner's note (component and real-API spec), and the on-duty inbox test now has two requests waiting, since one has no checkbox; its checks are the same.
 - **Not changed:** the planner's figures are still one to a row on a phone; ten pages share that strip.
 - **Checked:** the new approvals tests failed first; the tests around the change, types and lint pass. Seen on desktop and phone in light; Approvals on desktop in dark. Not seen: a queue of several requests in the live demo. Browser specs are left to CI.
+
+**Correction to IMP-427 (same day):** the first version gave the short tabs a separate label ("PAN corrections 1" over the drawn "PAN 1"), which the browser specs' accessibility check refused (label in name). The hidden words are now part of the button's own text.
+
+## IMP-428: The employee list, HR's view of a profile and People overview (design session, 2026-12-29)
+
+- **Employee list, a departure from Employees.dc.html:** the ID is beside the name and the email has its own line; the export draws "ID · email" on one line, which broke emails mid-word. A long email is cut with an ellipsis, whole in its tooltip and on the profile. Cells have 12px side padding instead of 16px, so no row is taller than two lines at 1440px.
+- **Cards on a phone:** someone without a position yet shows no Department, Branch and Reports to dashes. Wider screens keep them, so cards in a row line up.
+- **HR's view of a profile:** Profile strength counts what is missing instead of telling HR to complete it "so HR can verify faster"; no mobile number is said in words; statutory IDs are three to a row; no leave adjustments is one line, not a card in a card.
+- **People overview, corrected:** a viewer without organization.structure.view was told the branch list "could not be loaded" and to reload, which could never help. They now see no branch choice and no such note; a real failure still says so. No permission changed. "Open positions are not built yet" is no longer shown.
+- **Checked:** the four new checks failed first; the employee, reports and leave tests, types and lint pass. Seen on desktop and phone in light, and the list on desktop in dark. Browser specs are left to CI.

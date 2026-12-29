@@ -421,6 +421,8 @@ describe("EmployeeLeave", () => {
     const user = userEvent.setup();
     render(<EmployeeLeave api={api} employeeId="e1" name="Asha A" year={2026} canManage />);
     await screen.findByRole("list", { name: "Asha A's balances for 2026" });
+    // Nothing adjusted is a line in the card, not a card inside it (IMP-428).
+    expect((await screen.findByText("No adjustments")).closest("[data-empty-line]")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Adjust balance" }));
     let dialog = await screen.findByRole("dialog", { name: "Adjust balance" });
     await user.type(within(dialog).getByLabelText("Days"), "1.2");

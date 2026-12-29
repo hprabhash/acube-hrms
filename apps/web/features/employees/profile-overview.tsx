@@ -430,8 +430,11 @@ const STRENGTH_C = 2 * Math.PI * STRENGTH_R;
 /** Profile strength (L1125, .pv-str): a 92px ring and the company's items; on the person's own page, what is missing first
  * (a link where the viewer can fill it in, IMP-423), then what is done. */
 function StrengthPanel({ read, links }: { read: Read<ProfileStatus>; links?: Record<ProfileStrengthItem, string> }) {
+  // Without links the reader is HR, who needs the count, not the advice (IMP-428).
+  const left = read.state.kind === "ok" ? read.state.data.strength.total - read.state.data.strength.done : null;
+  const missing = left === null || read.state.kind !== "ok" ? "The details on this person's record" : left === 0 ? "Every detail is on record" : `${left} of ${read.state.data.strength.total} details missing`;
   return (
-    <Panel id="ov-strength-h" title="Profile strength" note="Complete it so HR can verify faster">
+    <Panel id="ov-strength-h" title="Profile strength" note={links ? "Complete it so HR can verify faster" : missing}>
       <Body read={read} what="profile strength">
         {(s) => {
           const pct = Math.round((100 * s.strength.done) / Math.max(1, s.strength.total));
