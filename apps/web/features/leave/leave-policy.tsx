@@ -121,9 +121,7 @@ function LeaveTypes({ api, canManage }: { api: ApiClient; canManage: boolean }) 
       ) : state.kind !== "ok" ? (
         <ErrorState message={failMessage(state)} onRetry={reload} />
       ) : state.data.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No leave types yet">Add the company's leave types, such as casual leave, so people can apply.</EmptyState>
-        </div>
+        <EmptyState inCard title="No leave types yet">Add the company's leave types, such as casual leave, so people can apply.</EmptyState>
       ) : (
         <ScrollRegion label="Leave types, scrollable">
           <table aria-label="Leave types" className="w-full min-w-[560px] border-t border-ac-border text-[13px]">
@@ -669,9 +667,7 @@ function AllRequests({ api }: { api: ApiClient }) {
       ) : state.kind !== "ok" ? (
         <ErrorState message={failMessage(state)} onRetry={reload} />
       ) : rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No requests">No leave requests have this status.</EmptyState>
-        </div>
+        <EmptyState inCard title="No requests">No leave requests have this status.</EmptyState>
       ) : (
         <ScrollRegion label="Leave requests, scrollable">
           <table aria-label="Leave requests" className="w-full min-w-[640px] border-t border-ac-border text-[13px]">
@@ -755,9 +751,7 @@ function AllWorkFromHome({ api }: { api: ApiClient }) {
       ) : state.kind !== "ok" ? (
         <ErrorState message={failMessage(state)} onRetry={reload} />
       ) : rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No requests">No work-from-home requests have this status.</EmptyState>
-        </div>
+        <EmptyState inCard title="No requests">No work-from-home requests have this status.</EmptyState>
       ) : (
         <ScrollRegion label="Work-from-home requests, scrollable">
           <table aria-label="Work-from-home requests" className="w-full min-w-[640px] border-t border-ac-border text-[13px]">

@@ -67,6 +67,7 @@ import {
   type PolicyDocument,
   type SettingsDays,
 } from "./policies-client";
+import { plainSource } from "@/lib/plain-source";
 
 /** " · due 31 Dec 2026" for a version that asks for acknowledgement (Z-38a). */
 const dueText = (d: PolicyDocument) => (d.current?.dueOn && d.acknowledgementRequired && !d.archived ? ` · due ${dayLabel(d.current.dueOn)}` : "");
@@ -560,7 +561,7 @@ function DocumentDetail({
                 </nav>
               )}
               <p className="text-[12px] text-ac-muted">
-                You see whether each person acknowledged, never which chapters they read (D-67). Remind one person, those you select, or everyone waiting; in the app and by email, once a day each.
+                You see whether each person acknowledged, never which chapters they read. Remind one person, those you select, or everyone waiting; in the app and by email, once a day each.
               </p>
             </section>
           ))}
@@ -730,7 +731,7 @@ function SettingsCard({ api }: { api: ApiClient }) {
         Policies settings
         <span className="rounded-full bg-ac-warning-soft px-2 py-0.5 text-[11px] font-medium text-ac-fg">Provisional</span>
       </h2>
-      <p className="text-[12px] text-ac-muted">Source: {s.source}. Each change is a new version, and each document's own setting is versioned with it.</p>
+      <p className="text-[12px] text-ac-muted">Source: {plainSource(s.source)}. Each change is a new version, and each document's own setting is versioned with it.</p>
       {lock && (
         <p role="note" className="flex items-start gap-2 rounded-lg border border-ac-border bg-ac-surface-2 px-4 py-3 text-[13px] text-ac-fg">
           <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />

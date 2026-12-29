@@ -340,7 +340,7 @@ function CalendarRow({ card: c, onOpen }: { card: Card; onOpen: () => void }) {
         >
           {c.employee.displayName}
         </button>
-        <span id={rest} className="block truncate text-[12px] text-ac-muted">
+        <span id={rest} className="block break-words text-[12px] text-ac-muted">
           {roleWords(c)}
         </span>
       </span>
@@ -404,7 +404,7 @@ function BoardCard({ card: c, dot, onOpen }: { card: Card; dot: string; onOpen: 
           >
             {c.employee.displayName}
           </button>
-          <span id={rest} className="block truncate text-[12px] text-ac-muted">
+          <span id={rest} className="block break-words text-[12px] text-ac-muted">
             {roleWords(c)}
           </span>
         </span>

@@ -267,8 +267,7 @@ export function AssetRequests({
         ) : state.kind !== "ok" ? (
           <ErrorState message={failMessage(state)} onRetry={reload} />
         ) : shown.length === 0 ? (
-          <div className="border-t border-ac-border">
-            <EmptyState title="No requests">
+          <EmptyState inCard title="No requests">
               {rows.length > 0
                 ? "No requests match the search."
                 : picked.length > 0
@@ -279,7 +278,6 @@ export function AssetRequests({
                       ? "No request has been finished yet."
                       : "Nobody has asked IT for anything yet."}
             </EmptyState>
-          </div>
         ) : (
           <ScrollRegion label="Requests to IT, scrollable">
             <table

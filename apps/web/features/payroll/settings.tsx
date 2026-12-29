@@ -50,6 +50,7 @@ import {
   type PayrollSettingsData,
   type SalaryComponent,
 } from "./payroll-client";
+import { plainSource } from "@/lib/plain-source";
 
 const PT = [
   ["", "None"],
@@ -310,10 +311,10 @@ function SettingsForm({ api, today }: { api: ApiClient; today?: string }) {
     >
       {state.data.updatedAt === null && (
         <p className="rounded-lg border border-ac-warning/40 bg-ac-warning-soft px-3 py-2 text-[13px] text-ac-fg">
-          These are provisional defaults; nothing is saved yet. Statutory values stay provisional until the owner approves them.
+          These are provisional defaults; nothing is saved yet. Statutory values stay provisional until your payroll adviser confirms them.
         </p>
       )}
-      {setting && <p className="text-[12px] text-ac-muted">Source: {setting.source}.</p>}
+      {setting && <p className="text-[12px] text-ac-muted">Source: {plainSource(setting.source)}.</p>}
       {locked && setting?.lock && (
         <p role="note" className="flex items-start gap-2 rounded-lg border border-ac-border bg-ac-surface-2 px-4 py-3 text-[13px] text-ac-fg">
           <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />

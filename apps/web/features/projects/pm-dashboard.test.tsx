@@ -156,7 +156,7 @@ describe("PmDashboard", () => {
     expect(within(util).getByText(/40 h a week minus approved leave/)).toBeTruthy();
     const rows = within(util).getAllByRole("listitem");
     expect(rows.map((r) => r.textContent)).toEqual(["AAAsha A115% · 46 / 40 h", "DNDivya Natarajan25% · 10 / 40 h", "RSRavi Shankar— · not submitted · 32 h available"]);
-    expect(within(util).getByText(/Provisional default \(IMP-131, owner directive 2026-12-13\)/)).toBeTruthy();
+    expect(within(util).getByText(/Hours, bands and waits: Provisional default\./)).toBeTruthy();
 
     const flags = screen.getByRole("region", { name: "Needs your attention" });
     expect(within(flags).getByText("From 23 – 29 Nov: timesheets, budgets and approvals")).toBeTruthy();

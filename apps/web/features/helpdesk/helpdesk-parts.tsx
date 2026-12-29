@@ -114,8 +114,8 @@ function PersonCell({ name, sub }: { name: string; sub: string }) {
     <span className="flex min-w-0 items-center gap-2.5">
       <Avatar name={name} />
       <span className="grid min-w-0">
-        <span className="truncate font-medium text-ac-fg">{name}</span>
-        <span className="truncate text-[12px] text-ac-muted">{sub}</span>
+        <span className="font-medium break-words text-ac-fg">{name}</span>
+        <span className="text-[12px] break-words text-ac-muted">{sub}</span>
       </span>
     </span>
   );
@@ -158,7 +158,7 @@ export function HkKpi({ icon: Icon, tone, label, value, sub, subTone }: { icon: 
       <div className="grid min-w-0">
         <p className="text-[12px] text-ac-muted">{label}</p>
         <p className="text-[19px] leading-[1.3] font-bold tracking-[-.01em] text-ac-fg tabular-nums">{value}</p>
-        <p className={cn("truncate text-[11.5px]", subTone ? TEXT[subTone] : "text-ac-muted")}>{sub}</p>
+        <p className={cn("text-[11.5px]", subTone ? TEXT[subTone] : "text-ac-muted")}>{sub}</p>
       </div>
     </div>
   );
@@ -453,7 +453,7 @@ export function TicketTable({
                           <CardLine label="Status">
                             <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                               <StatusPill status={t.status} viewer={viewer} />
-                              <span className="truncate text-[11.5px] text-ac-muted">{`Updated ${updatedWords(t.updatedAt, timeZone)}`}</span>
+                              <span className="truncate text-[11.5px] text-ac-muted">{`Updated ${updatedWords(t.updatedAt, timeZone).replace(/^[TY]/, (c) => c.toLowerCase())}`}</span>
                             </span>
                           </CardLine>
                         </dl>
@@ -475,11 +475,11 @@ export function TicketTable({
           <table aria-labelledby={`${id}-h`} className={cn("w-full table-fixed border-collapse text-left text-[13px]", handler ? "min-w-[1000px]" : "min-w-[800px]")}>
             <thead>
               <tr className="border-y border-ac-border bg-ac-surface-2 text-[11px] font-semibold tracking-[.06em] text-ac-muted uppercase">
-                <th scope="col" className={cn(th, "pl-4", handler ? "w-[30%]" : "w-[40%]")}>
+                <th scope="col" className={cn(th, "pl-4", handler ? "w-[25%]" : "w-[40%]")}>
                   Ticket
                 </th>
                 {handler && (
-                  <th scope="col" className={cn(th, "w-[17%]")}>
+                  <th scope="col" className={cn(th, "w-[15%]")}>
                     Requested by
                   </th>
                 )}
@@ -487,14 +487,14 @@ export function TicketTable({
                   Priority
                 </th>
                 {handler && (
-                  <th scope="col" className={cn(th, "w-[15%]")}>
+                  <th scope="col" className={cn(th, "w-[12%]")}>
                     SLA
                   </th>
                 )}
-                <th scope="col" className={cn(th, handler ? "w-[16%]" : "w-[24%]")}>
+                <th scope="col" className={cn(th, handler ? "w-[15%]" : "w-[24%]")}>
                   {handler ? "Assignee" : "Assigned to"}
                 </th>
-                <th scope="col" className={th}>
+                <th scope="col" className={cn(th, handler && "w-[190px]")}>
                   Status
                 </th>
                 <th scope="col" className={cn(th, "w-[80px] pr-4 text-right")}>
@@ -549,7 +549,7 @@ export function TicketTable({
                   <td className="px-3 py-2.5">
                     <span className="flex min-w-0 flex-col items-start gap-[3px]">
                       <StatusPill status={t.status} viewer={viewer} />
-                      <span className="max-w-full truncate text-[11.5px] text-ac-muted">{`Updated ${updatedWords(t.updatedAt, timeZone)}`}</span>
+                      <span className="max-w-full truncate text-[11.5px] text-ac-muted">{`Updated ${updatedWords(t.updatedAt, timeZone).replace(/^[TY]/, (c) => c.toLowerCase())}`}</span>
                     </span>
                   </td>
                   <td className="py-2.5 pr-4 pl-3 text-right">

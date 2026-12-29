@@ -242,15 +242,15 @@ export function RolesPanel({
     // screens, with a search over the role names.
     <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[290px_minmax(0,1fr)]">
       <section aria-labelledby="roles-h" className={cn(cardClass, "min-w-0 lg:sticky lg:top-[84px]")}>
-        <div className="flex flex-wrap items-center gap-2 border-b border-ac-border px-5 py-4">
-          <div className="grid min-w-0 flex-1">
+        <div className="grid gap-3 border-b border-ac-border px-5 py-4">
+          <div className="grid min-w-0">
             <h2 id="roles-h" className="text-[15px] font-semibold text-ac-fg">
               Roles
             </h2>
             <p className="text-[13px] text-ac-muted">Pick a role to see its permissions</p>
           </div>
           {canEdit && (
-            <button type="button" className={primaryClass} onClick={() => setDialog("create")}>
+            <button type="button" className={cn(primaryClass, "w-full")} onClick={() => setDialog("create")}>
               <Plus aria-hidden="true" className="size-4" />
               New custom role
             </button>
@@ -408,7 +408,7 @@ export function RolesPanel({
             <tbody className="divide-y divide-ac-border">
               {codes.map((c) => (
                 <tr key={c}>
-                  <th scope="row" className={cn(tdClass, "font-mono text-[12px] font-normal break-all text-ac-fg")}>
+                  <th scope="row" className={cn(tdClass, "text-left font-mono text-[12px] font-normal break-words text-ac-fg")}>
                     {c}
                   </th>
                   <td className={cn(tdClass, "text-ac-fg")}>{catalogue.get(c)?.description ?? c}</td>
@@ -529,7 +529,7 @@ function RoleHolderList({ api, role, timeZone }: { api: ApiClient; role: Role; t
                       <Avatar name={h.user.displayName} />
                       <span className="grid min-w-0">
                         <span className="font-medium break-words text-ac-fg">{h.user.displayName}</span>
-                        <span className="text-[12px] break-all text-ac-muted">{h.user.employee ? `${h.user.employee.employeeCode} · ${h.user.email}` : h.user.email}</span>
+                        <span className="text-[12px] break-words text-ac-muted">{h.user.employee ? `${h.user.employee.employeeCode} · ${h.user.email}` : h.user.email}</span>
                       </span>
                     </span>
                   </th>
@@ -741,7 +741,7 @@ export function PeoplePanel({
                           <Avatar name={a.displayName} />
                           <span className="grid min-w-0">
                             <span className="font-medium break-words text-ac-fg">{a.displayName}</span>
-                            <span className="text-[12px] break-all text-ac-muted">{a.email}</span>
+                            <span className="text-[12px] break-words text-ac-muted">{a.email}</span>
                           </span>
                         </span>
                       </th>
@@ -865,7 +865,7 @@ function PersonAccess({
               <StatusPill status={account.status} />
               <Tag>{account.twoStepEnabled ? "Two-step on" : "Two-step off"}</Tag>
             </div>
-            <p className="text-[13px] break-all text-ac-muted">{[account.employee?.employeeCode, account.email].filter(Boolean).join(" · ")}</p>
+            <p className="text-[13px] break-words text-ac-muted">{[account.employee?.employeeCode, account.email].filter(Boolean).join(" · ")}</p>
           </div>
         </div>
         {self ? (

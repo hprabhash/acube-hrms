@@ -136,11 +136,9 @@ export function AttendanceCorrections({ api }: { api: ApiClient }) {
       ) : state.kind !== "ok" ? (
         <ErrorState message={failMessage(state)} onRetry={reload} />
       ) : rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No corrections">
+        <EmptyState inCard title="No corrections">
             {loaded.length > 0 ? "No corrections match the search or filters." : status ? "No corrections have this status." : "Nobody has asked for a correction yet."}
           </EmptyState>
-        </div>
       ) : (
         <ScrollRegion label="Corrections, scrollable">
           <table aria-label="Corrections" className="w-full min-w-[720px] border-t border-ac-border text-[13px]">

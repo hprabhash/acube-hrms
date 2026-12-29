@@ -48,7 +48,7 @@ describe("ExitSettingsView", () => {
         }) as HTMLInputElement
       ).value,
     ).toBe("60");
-    expect(screen.getByRole("note").textContent).toContain("BR-EXT-001");
+    expect(screen.getByRole("note").textContent).toContain("Provisional default");
     expect(screen.getByRole("note").textContent).toContain(
       "provisional defaults",
     );

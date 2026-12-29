@@ -483,7 +483,7 @@ export function AuditLog({
                       </td>
                       <td className={tdClass}>
                         <span className="block font-medium break-words text-ac-fg">{actionWords(e.action)}</span>
-                        <span className="font-mono text-[11px] break-all text-ac-muted">{e.action}</span>
+                        <span className="font-mono text-[11px] break-words text-ac-muted">{e.action}</span>
                       </td>
                       <td className={cn(tdClass, "text-ac-fg-2")}>{moduleWords(e.action)}</td>
                       <td className={tdClass}>

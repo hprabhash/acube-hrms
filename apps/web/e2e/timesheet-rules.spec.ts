@@ -53,7 +53,7 @@ test("Timesheets › Settings", async ({ page }, info) => {
   await signInAs(page, "e2e-admin");
   await page.goto("/timesheets/settings");
   const main = page.getByRole("main");
-  await expect(main.getByText(/Source: Owner decision 2026-12-16/)).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByText(/Source: Default set on 16 Dec 2026/)).toBeVisible({ timeout: 15_000 });
   await expect(main.getByLabel("Deadline day")).toHaveValue("1");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-settings.png`, fullPage: true });

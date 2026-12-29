@@ -107,7 +107,7 @@ export function AssetRecoveriesSection({ api, exitId }: { api: ApiClient; exitId
                     <button
                       type="button"
                       className={cn(buttonClass, "h-7 px-2.5 text-[12px]")}
-                      aria-label={`Add a recovery for ${a.tag}`}
+                      aria-label={`Add recovery for ${a.tag}`}
                       disabled={busy !== null}
                       onClick={() => setAdding(a)}
                     >

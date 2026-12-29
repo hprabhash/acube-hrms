@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { AreaLockNote, useAreaLock } from "@/features/policy-settings/area-lock";
 import { getSettings, saveSettings, type OnboardingSettings } from "./onboarding-client";
 import { GROUP_WORDS, OWNER_FOR_HR } from "./onboarding-logic";
+import { plainSource } from "@/lib/plain-source";
 
 type TemplateItem = Schemas["OnboardingTemplateItem"];
 type AgendaEntry = Schemas["OnboardingAgendaEntry"];
@@ -121,8 +122,8 @@ export function OnboardingSettingsView({ api, manages }: { api: ApiClient; manag
       <>
         <p role="note" className="rounded-[10px] bg-ac-info-soft px-3.5 py-3 text-[13px] text-ac-fg-2">
           <b className="font-semibold text-ac-fg">Source: </b>
-          <span>{s.source}</span>
-          {s.isDefault && <span>{". These are provisional defaults until the owner approves them."}</span>}
+          <span>{plainSource(s.source)}</span>
+          {s.isDefault && <span>{". These are provisional defaults until your company confirms them."}</span>}
         </p>
         <AreaLockNote lock={lock} />
         {manages && !lock ? (

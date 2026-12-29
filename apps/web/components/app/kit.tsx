@@ -157,9 +157,10 @@ export function LoadingRows({ rows = 3, label = "Loading" }: { rows?: number; la
   );
 }
 
-export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+/** `inCard`: the list sits in a card that already has its title, so this draws no second card (IMP-429). */
+export function EmptyState({ title, children, action, inCard = false }: { title: string; children?: ReactNode; action?: ReactNode; inCard?: boolean }) {
   return (
-    <div data-empty-state className={cn(cardClass, "grid justify-items-center gap-2 px-6 py-10 text-center")}>
+    <div data-empty-state className={cn(inCard ? "border-t border-ac-border" : cardClass, "grid justify-items-center gap-2 px-6 text-center", inCard ? "py-8" : "py-10")}>
       <Inbox aria-hidden="true" className="size-8 text-ac-muted" />
       <p className="text-[15px] font-semibold text-ac-fg">{title}</p>
       {children && <p className="max-w-[420px] text-[13px] text-ac-muted">{children}</p>}
@@ -246,7 +247,7 @@ type FieldBase = { label: string; error?: string; hint?: ReactNode };
 export function TextField({ label, error, hint, className, ...input }: FieldBase & Omit<ComponentProps<"input">, "id">) {
   const id = useId();
   return (
-    <div className={cn("grid gap-1.5", className)}>
+    <div className={cn("grid content-start gap-1.5", className)}>
       <Label htmlFor={id} className={cn("text-[13px] font-semibold text-ac-fg", input.required && requiredMark)}>
         {label}
       </Label>
@@ -281,7 +282,7 @@ export function SelectField({
 }: FieldBase & { options: { value: string; label: string }[] } & Omit<ComponentProps<"select">, "id">) {
   const id = useId();
   return (
-    <div className={cn("grid gap-1.5", className)}>
+    <div className={cn("grid content-start gap-1.5", className)}>
       <Label htmlFor={id} className={cn("text-[13px] font-semibold text-ac-fg", select.required && requiredMark)}>
         {label}
       </Label>

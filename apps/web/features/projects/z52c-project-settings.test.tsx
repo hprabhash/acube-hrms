@@ -65,7 +65,7 @@ describe("Projects › Settings", () => {
     const user = userEvent.setup();
     const { container } = render(<ProjectSettingsView api={api} canManage canViewPlanner />);
     const dash = await screen.findByRole("region", { name: /Project manager dashboard/ });
-    expect(within(dash).getByText(/Provisional default \(IMP-131\)/)).toBeTruthy();
+    expect(within(dash).getByText(/Source: Provisional default\./)).toBeTruthy();
     const week = within(dash).getByLabelText("Working week (hours)");
     await user.clear(week);
     await user.type(week, "45");

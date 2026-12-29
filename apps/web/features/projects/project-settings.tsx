@@ -21,6 +21,7 @@ import {
   savePlannerSettings,
   saveProjectSettings,
 } from "./projects-client";
+import { plainSource } from "@/lib/plain-source";
 
 type Draft<K extends string> = Record<K, string>;
 type Check = (v: string) => boolean;
@@ -166,7 +167,7 @@ function SettingsCard({
     return (
       <>
         <p className="text-[12px] text-ac-muted">
-          {s.isDefault ? "Provisional default" : "Company setting"}. Source: {s.source}.
+          Source: {plainSource(s.source)}.
         </p>
         <form
           noValidate

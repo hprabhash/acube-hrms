@@ -27,6 +27,7 @@ import {
   type AadhaarScope,
   type EmployeeAadhaar,
 } from "./aadhaar-client";
+import { plainSource } from "@/lib/plain-source";
 
 function consentLine(a: EmployeeAadhaar, scope: AadhaarScope, timeZone: string): string {
   const c = a.consent;
@@ -310,7 +311,7 @@ export function AadhaarNoticeForm({ api, canManage }: { api: ApiClient; canManag
           Aadhaar notice
           <span className="rounded-full bg-ac-warning-soft px-2 py-0.5 text-[11px] font-medium text-ac-fg">Provisional</span>
         </h2>
-        <p className="text-[12px] text-ac-muted">Source: {s.source}.</p>
+        <p className="text-[12px] text-ac-muted">Source: {plainSource(s.source)}.</p>
         <p className="text-[12px] text-ac-muted">
           Shown before anyone records the last 4 digits, and consented to by version. Version {s.noticeVersion} is in force
           {s.effectiveFrom ? ` from ${dayLabel(s.effectiveFrom)}` : " from the start"}. Your legal adviser should confirm the wording.

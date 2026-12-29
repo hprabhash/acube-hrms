@@ -144,7 +144,7 @@ describe("AadhaarNoticeForm", () => {
     });
     const user = userEvent.setup();
     const { container } = render(<AadhaarNoticeForm api={api} canManage />);
-    expect(await screen.findByText(/Source: Owner decision 2026-12-16 \(F6\)/)).toBeTruthy();
+    expect(await screen.findByText(/Source: Default set on 16 Dec 2026/)).toBeTruthy();
     expect(screen.getByText("Provisional")).toBeTruthy();
     expect(screen.getByText(/Version 1 is in force/)).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);

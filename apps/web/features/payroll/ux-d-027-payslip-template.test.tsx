@@ -54,7 +54,7 @@ describe("PayslipTemplateForm", () => {
     });
     const user = userEvent.setup();
     const { container } = render(<PayslipTemplateForm api={api} canManage />);
-    expect(await screen.findByText(/Source: The design's payslip template/)).toBeTruthy();
+    expect(await screen.findByText(/Source: The standard payslip template/)).toBeTruthy();
     expect(screen.getByRole("link", { name: /Regular payslip/ }).getAttribute("aria-current")).toBe("true");
     const switches = screen.getAllByRole("switch");
     expect(switches.map((s) => s.getAttribute("aria-checked"))).toEqual(["true", "true", "true", "true", "false", "true", "false", "false"]);

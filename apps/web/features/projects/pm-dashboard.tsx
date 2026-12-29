@@ -34,6 +34,7 @@ import {
 } from "./pm-logic";
 import { getPmDashboard } from "./projects-client";
 import { RequestPerson } from "./staffing";
+import { plainSource } from "@/lib/plain-source";
 
 const APPROVALS = "/team/approvals";
 const SPLIT = ["bg-ac-c2", "bg-ac-c4", "bg-ac-c6", "bg-ac-c1", "bg-ac-c3", "bg-ac-c5"];
@@ -199,7 +200,7 @@ function Utilisation({ d }: { d: PmDashboardData }) {
         </ul>
       )}
       <p className="border-t border-ac-border px-5 py-3 text-[12px] text-ac-muted">
-        {`Hours, bands and waits: ${s.source}. A leave day counts ${hoursText(s.leaveDayHours)} h; under ${s.underUtilisationPercent}% or over ${s.overUtilisationPercent}% is flagged.`}
+        {`Hours, bands and waits: ${plainSource(s.source)}. A leave day counts ${hoursText(s.leaveDayHours)} h; under ${s.underUtilisationPercent}% or over ${s.overUtilisationPercent}% is flagged.`}
       </p>
     </Card>
   );

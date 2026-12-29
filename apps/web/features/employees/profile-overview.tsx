@@ -386,7 +386,9 @@ function both(holidays: Read<Holiday[]> | undefined, leave: Read<LeaveRequest[]>
   return { state: { kind: "ok", data: [h.data, l.data] }, retry: () => {} };
 }
 
-function ComingUpPanel({ holidays, leave, today }: { holidays?: Read<Holiday[]>; leave?: Read<LeaveRequest[]>; today: string }) {
+function ComingUpPanel({ holidays: read, leave, today }: { holidays?: Read<Holiday[]>; leave?: Read<LeaveRequest[]>; today: string }) {
+  // Without access to holidays the panel is the person's leave alone (IMP-429).
+  const holidays = read?.state.kind === "forbidden" ? undefined : read;
   return (
     <Panel id="ov-up-h" title="Coming up">
       <Body read={both(holidays, leave)} what="coming dates">

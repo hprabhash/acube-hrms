@@ -649,7 +649,7 @@ function Reminders({
         Reminders
       </h2>
       <p className="text-[13px] text-ac-fg-2">In the app, and by email where your company sends email. Each can be sent once a day.</p>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3">
         {selfReview && (
           <div className="grid gap-1.5">
             <p className="text-[12px] text-ac-muted">{line(reminded.selfReview, reminded.autoSelfReview)}</p>

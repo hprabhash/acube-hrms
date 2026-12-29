@@ -32,6 +32,7 @@ import {
   saveLoanSettings,
   type LoanSettingsDraft,
 } from "./loan-settings-client";
+import { plainSource } from "@/lib/plain-source";
 
 function Toggle({
   label,
@@ -162,7 +163,7 @@ export function LoanSettingsForm({
             Provisional
           </span>
         </h2>
-        <p className="text-[12px] text-ac-muted">Source: {s.source}.</p>
+        <p className="text-[12px] text-ac-muted">Source: {plainSource(s.source)}.</p>
         <p className="text-[12px] text-ac-muted">
           What employees can ask for on Loans &amp; gratuity. Payroll approves
           each request, and it is recovered from salary in equal monthly

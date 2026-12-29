@@ -129,7 +129,7 @@ test("the exit settings", async ({ page }, info) => {
   await page.goto("/hr/exits/settings");
   const main = page.getByRole("main");
   await expect(main.getByRole("spinbutton", { name: "Confirmed" })).toHaveValue("60", { timeout: 15_000 });
-  await expect(main).toContainText("BR-EXT-001");
+  await expect(main).toContainText("Provisional default");
   await main.getByRole("spinbutton", { name: "On probation" }).fill("400");
   await main.getByRole("button", { name: "Save settings" }).click();
   await expect(main.getByText("Enter whole days from 0 to 365.")).toBeVisible();

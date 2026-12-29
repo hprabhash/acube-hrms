@@ -38,7 +38,7 @@ test("Assets › Accessories", async ({ page }, info) => {
   await page.keyboard.press("Escape");
 
   await page.goto("/assets/accessories/settings");
-  await expect(main.getByText(/Source: Owner decision 2026-12-16 \(item 16\)/)).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByText(/Source: Default set on 16 Dec 2026/)).toBeVisible({ timeout: 15_000 });
   await expect(main.getByLabel("Category 1")).toHaveValue("Mouse");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-settings.png`, fullPage: true });

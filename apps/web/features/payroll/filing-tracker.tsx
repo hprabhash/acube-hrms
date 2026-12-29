@@ -35,6 +35,7 @@ import {
   type StatutoryFiling,
   type Tone,
 } from "./filing-tracker-client";
+import { plainSource } from "@/lib/plain-source";
 
 type Tab = "due" | "filed" | "all";
 const TABS: [Tab, string][] = [
@@ -183,7 +184,7 @@ function Tracker({
       <h2 id="tracker-h" className="sr-only">
         Filing tracker
       </h2>
-      <Kpis label="Filings at a glance" stats>
+      <Kpis label="Filings at a glance" stats className="grid-cols-1 sm:grid-cols-2">
         <Kpi label="Due in 7 days" value={soon.length} tone={soon.length > 0 ? "error" : undefined} detail={soon[0] ? `${soon[0].name} · ${dayMonth(soon[0].dueDate)}` : "Nothing due this week"} />
         <Kpi label="Due this month" value={thisMonth.length} detail={thisMonth.length ? thisMonth.map((f) => f.name).join(", ") : "Nothing else due this month"} />
         <Kpi
@@ -201,9 +202,12 @@ function Tracker({
               Filings, tax year {state.data.taxYear}
             </h3>
             <p className="text-[12.5px] text-ac-muted">
-              {state.data.provisional ? "Provisional due dates" : "Due dates"}: {state.data.source}.
-              {state.data.provisional ? " The payroll adviser confirms them in Payroll › Statutory rules." : ""}
+              {state.data.provisional ? "Provisional due dates. The payroll adviser confirms them in Payroll › Statutory rules." : "Due dates your payroll adviser confirmed."}
             </p>
+            <details className="text-[12.5px] text-ac-muted">
+              <summary className="w-fit cursor-pointer rounded font-medium text-ac-link outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">Where these dates come from</summary>
+              <p className="mt-1">{plainSource(state.data.source)}.</p>
+            </details>
             {state.data.ptDueUnset && (
               // UX-D-038 (D-80 (10)): PT due dates start empty per state; Karnataka keeps s.6A.
               <p className="text-[12.5px] text-ac-warning">
@@ -232,17 +236,17 @@ function Tracker({
         </div>
         <div id="filings-panel" role="tabpanel" aria-labelledby={`filings-tab-${tab}`}>
           {shown.length === 0 ? (
-            <div className="p-5">
-              <EmptyState title={tab === "filed" ? "Nothing marked filed" : "Nothing to show"}>
+            <div>
+              <EmptyState inCard title={tab === "filed" ? "Nothing marked filed" : "Nothing to show"}>
                 Filings appear when a payroll run of the tax year is approved.
               </EmptyState>
             </div>
           ) : (
             <ScrollRegion label="Filings table">
-              <table aria-label="Filings" className="w-full min-w-[760px] border-collapse text-[13px]">
+              <table aria-label="Filings" className="w-full min-w-[600px] border-collapse text-[13px]">
                 <thead>
                   <tr>
-                    {["Filing", "Period", "Due date", "Amount", "Status"].map((h) => (
+                    {["Filing", "Due date", "Amount", "Status"].map((h) => (
                       <th key={h} scope="col" className={cn(thClass, h === "Amount" && "text-right")}>
                         {h}
                       </th>
@@ -261,13 +265,12 @@ function Tracker({
                       <tr key={`${f.kind}-${f.period}`}>
                         <td className={tdClass}>
                           <span className="block font-medium text-ac-fg">{f.name}</span>
-                          <span className="text-[12px] text-ac-muted">{f.authority}</span>
+                          <span className="text-[12px] text-ac-muted">{`${f.authority} · ${f.periodLabel}`}</span>
                         </td>
-                        <td className={tdClass}>{f.periodLabel}</td>
-                        <td className={tdClass}>{dayWords(f.dueDate)}</td>
+                        <td className={cn(tdClass, "whitespace-nowrap")}>{dayWords(f.dueDate)}</td>
                         <td className={cn(tdClass, "text-right tabular-nums")}>{f.deducted ? money(f.deducted) : "—"}</td>
                         <td className={tdClass}>
-                          <span className={cn("rounded-full px-2 py-0.5 text-[12px] font-medium text-ac-fg", TONE[st.tone])}>{st.words}</span>
+                          <span className={cn("rounded-full px-2 py-0.5 text-[12px] font-medium whitespace-nowrap text-ac-fg", TONE[st.tone])}>{st.words}</span>
                           {f.record && <span className="mt-1 block text-[12px] text-ac-muted">{`${referenceLabel(f.kind)} ${f.record.reference}`}</span>}
                         </td>
                         {canRecord && (

@@ -109,7 +109,7 @@ test("flags for HR (IMP-157)", async ({ page }, info) => {
   await page.goto("/hr/attendance?tab=shifts");
   const rules = page.getByRole("main").getByRole("region", { name: "Attendance rules" });
   await expect(rules).toContainText("Under 4 h 30 m worked · flagged for HR", { timeout: 15_000 });
-  await expect(rules).toContainText("Owner decision 2026-12-16 (items 2, 3)");
+  await expect(rules).toContainText("Default set on 16 Dec 2026");
   // Z-32a (D-22b (1), (2)): early leave and the missed check-out flag days.
   await expect(rules).toContainText("Checked out over 15 minutes before the shift ends · recorded only, never leave or pay");
   await expect(rules).toContainText("flagged for HR after 3 working days");

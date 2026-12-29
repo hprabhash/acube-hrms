@@ -62,6 +62,7 @@ import {
   type AccessoryOutcome,
   type SettingsDraft,
 } from "./accessories-client";
+import { plainSource } from "@/lib/plain-source";
 
 const NO_LOSS_RECOVERY =
   "Loss or damage is recorded with a note and handled by HR case by case. Nothing is deducted from pay.";
@@ -136,13 +137,11 @@ export function AccessoryStock({
       ) : state.kind !== "ok" ? (
         <ErrorState message={failMessage(state)} onRetry={reload} />
       ) : rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No accessories yet">
+        <EmptyState inCard title="No accessories yet">
             {canManage
               ? "Add the first accessory with how many you have in stock."
               : "IT has not added any accessories yet."}
           </EmptyState>
-        </div>
       ) : (
         <ScrollRegion label="Accessories, scrollable">
           <table
@@ -462,12 +461,10 @@ export function AccessoryPage({
           <p className="text-[12px] text-ac-muted">{NO_LOSS_RECOVERY}</p>
         </div>
         {a.assignments.length === 0 ? (
-          <div className="border-t border-ac-border">
-            <EmptyState title="Never issued">
+          <EmptyState inCard title="Never issued">
               When IT issues this accessory, who holds it and its return are
               kept here.
             </EmptyState>
-          </div>
         ) : (
           <ScrollRegion label="Issued to, scrollable">
             <table
@@ -946,7 +943,7 @@ export function AccessorySettingsForm({
             Provisional
           </span>
         </h2>
-        <p className="text-[12px] text-ac-muted">Source: {s.source}.</p>
+        <p className="text-[12px] text-ac-muted">Source: {plainSource(s.source)}.</p>
         <p className="text-[12px] text-ac-muted">
           The categories IT files accessories under, and when stock is marked
           low. A category is hidden rather than deleted, so its accessories keep
@@ -983,7 +980,7 @@ export function AccessorySettingsForm({
           />
           <TextField
             label="Warn before a licence expires (days)"
-            hint="IT managing the licence's branch is told once, this many days before it expires (Z-37b)."
+            hint="IT managing the licence's branch is told once, this many days before it expires."
             inputMode="numeric"
             value={d.licenceWarningDays}
             disabled={off}
@@ -1117,12 +1114,10 @@ export function MyAccessories({ api }: { api: ApiClient }) {
       ) : state.kind !== "ok" ? (
         <ErrorState message={failMessage(state)} onRetry={reload} />
       ) : state.data.data.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No accessories">
+        <EmptyState inCard title="No accessories">
             When IT issues you a mouse, headset, charger or the like, it
             appears here.
           </EmptyState>
-        </div>
       ) : (
         <ul
           aria-label="Your accessories"

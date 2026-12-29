@@ -10,6 +10,7 @@ import { Eraser } from "lucide-react";
 import { EmptyState, ErrorState, FormDialog, LoadingRows, PageHeader, SelectField, StatusPill, TextField, buttonClass, cardClass, dangerClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage, type Fail } from "@/lib/api-result";
+import { dayLabel } from "@/features/policy-settings/policy-settings-logic";
 import { cn } from "@/lib/utils";
 import { toasts } from "@/components/app/toast";
 import {
@@ -261,7 +262,7 @@ function RequestCard({ r, onDecide, onCancel, busy }: { r: ErasureRequest; onDec
             {r.employee.name} <span className="font-normal text-ac-muted">· {r.employee.employeeCode}</span>
           </h3>
           <p className="text-[12px] text-ac-muted">
-            Asked by {r.requestedBy} on {r.requestedAt.slice(0, 10)}
+            Asked by {r.requestedBy} on {dayLabel(r.requestedAt.slice(0, 10))}
             {r.decidedBy ? ` · ${STATUS_LABELS[r.status].toLowerCase()} by ${r.decidedBy} on ${r.decidedAt?.slice(0, 10)}` : ""}
           </p>
         </div>

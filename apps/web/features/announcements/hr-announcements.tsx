@@ -518,7 +518,7 @@ function AnnouncementForm({
             </div>
           )}
           <div className="flex flex-wrap items-center gap-2 border-t border-ac-border bg-ac-card/90 py-3 pr-4 pl-5">
-            <p className="min-w-0 flex-1 text-[12px] text-ac-muted max-sm:basis-full sm:truncate">Pinned posts stay at the top of everyone&apos;s dashboard.</p>
+            <p className="min-w-0 flex-1 text-[12px] text-ac-muted max-sm:basis-full">Pinned posts stay at the top of everyone&apos;s dashboard.</p>
             <button type="button" className={cn(buttonClass, "h-8")} disabled={busy} onClick={onClose}>
               Cancel
             </button>

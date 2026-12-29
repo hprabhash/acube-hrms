@@ -183,7 +183,7 @@ describe("LegalDetailsForm", () => {
     });
     const user = userEvent.setup();
     const { container } = render(<LegalDetailsForm api={api} />);
-    expect(await screen.findByText(/Source: Owner decision 2026-12-16 \(item 28\)/)).toBeTruthy();
+    expect(await screen.findByText(/Source: Default set on 16 Dec 2026/)).toBeTruthy();
     expect(screen.getByText(/Version 1 is in force from the start/)).toBeTruthy();
     expect(screen.getByText(/not verified with any department/)).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);

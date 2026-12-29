@@ -342,7 +342,7 @@ describe("AppraisalSettingsPage", () => {
     const user = userEvent.setup();
     const view = render(<AppraisalSettingsPage api={a} />);
     const { container } = view;
-    expect(await screen.findByText(/Source: Owner decision 2026-12-16 \(item 23\)/)).toBeTruthy();
+    expect(await screen.findByText(/Source: Default set on 16 Dec 2026/)).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
     await user.clear(screen.getByLabelText("Point 2"));
     await user.type(screen.getByLabelText("Point 2"), "not met");

@@ -324,12 +324,10 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
             onRetry={reloadDevices}
           />
         ) : held.length === 0 ? (
-          <div className="border-t border-ac-border">
-            <EmptyState title="No devices">
+          <EmptyState inCard title="No devices">
               When IT hands you a device, it appears here for you to
               acknowledge.
             </EmptyState>
-          </div>
         ) : (
           <ul
             aria-label="Your devices"
@@ -496,15 +494,13 @@ export function MyAssets({ api, today }: { api: ApiClient; today: string }) {
             onRetry={reloadRequests}
           />
         ) : shown.length === 0 ? (
-          <div className="border-t border-ac-border">
-            <EmptyState title="No requests">
+          <EmptyState inCard title="No requests">
               {needle || Object.keys(filters).length > 0
                 ? "Nothing matches. Try a different search or filter."
                 : tab === "open"
                   ? "Nothing open. Ask IT for something when you need it."
                   : "Nothing here yet."}
             </EmptyState>
-          </div>
         ) : (
           <ScrollRegion label="My requests, scrollable">
             <table

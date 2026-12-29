@@ -27,6 +27,7 @@ import {
   type ScheduledPolicyChange,
 } from "./policy-settings-client";
 import { appliesFrom, changedLine, closedLine, dayLabel, fieldLabel, lockLine, reasonError, valueWords, versionRows } from "./policy-settings-logic";
+import { plainSource } from "@/lib/plain-source";
 
 const PILL = "inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full px-2 text-[11px] font-semibold whitespace-nowrap";
 
@@ -127,7 +128,7 @@ function AreaCard({
         <dd className="m-0 text-ac-fg">{lockLine(p.lock)}</dd>
       </dl>
       <p className="m-0 text-[12px] text-ac-muted">{changedLine(p, timeZone)}</p>
-      <p className="m-0 text-[12px] text-ac-muted">Source: {p.source}</p>
+      <p className="m-0 text-[12px] text-ac-muted">Source: {plainSource(p.source)}</p>
       {p.statutory && <p className="m-0 text-[12px] font-semibold text-ac-warning">Owner-approved; awaiting adviser confirmation</p>}
       {closed && <p className="m-0 text-[12px] text-ac-fg-2">{closed}</p>}
       {p.lock && !p.canLock && <p className="m-0 text-[12px] text-ac-fg-2">Read-only until an org admin unlocks it</p>}
@@ -317,7 +318,7 @@ function VersionItem({ version: v, timeZone }: { version: PolicySettingVersion; 
         <span className="text-[12px] text-ac-muted">{appliesFrom(v.effectiveFrom)}</span>
       </div>
       <p className="m-0 text-[12px] text-ac-muted">{changedLine({ version: v.version, changedBy: v.changedBy, changedAt: v.changedAt }, timeZone)}</p>
-      <p className="m-0 text-[12px] text-ac-muted">Source: {v.source}</p>
+      <p className="m-0 text-[12px] text-ac-muted">Source: {plainSource(v.source)}</p>
       <dl className="m-0 grid grid-cols-[minmax(0,auto)_1fr] gap-x-3 gap-y-0.5 text-[12px]">
         {versionRows(v).map((r) => (
           <div key={r.label} className="contents">

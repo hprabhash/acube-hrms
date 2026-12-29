@@ -93,7 +93,7 @@ test("the help desk settings", async ({ page }, info) => {
   await page.goto("/helpdesk/settings");
   const main = page.getByRole("main");
   await expect(main.getByRole("spinbutton", { name: "Urgent", exact: true })).toHaveValue("4", { timeout: 15_000 });
-  await expect(main).toContainText("BR-HELP-001");
+  await expect(main).toContainText("Provisional default");
   await main.getByRole("spinbutton", { name: "Reopen window" }).fill("0");
   await main.getByRole("button", { name: "Save settings" }).click();
   await expect(main.getByText("Enter whole days from 1 to 90.")).toBeVisible();

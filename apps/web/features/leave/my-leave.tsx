@@ -332,11 +332,9 @@ export function MyLeave({
         ) : requests.kind !== "ok" ? (
           <ErrorState message={requests.kind === "conflict" ? "Your account is not linked to an employee record." : failMessage(requests)} onRetry={reloadRequests} />
         ) : shown.length === 0 ? (
-          <div className="border-t border-ac-border">
-            <EmptyState title={all.length === 0 ? "No leave requests yet" : "Nothing here"}>
+          <EmptyState inCard title={all.length === 0 ? "No leave requests yet" : "Nothing here"}>
               {all.length === 0 ? "When you apply for leave, your requests and their decisions appear here." : q ? "No requests match the search." : "No requests have this status."}
             </EmptyState>
-          </div>
         ) : (
           <ScrollRegion label="My requests, scrollable">
             <table aria-label="My requests" role="table" className="ac-stack w-full sm:min-w-[640px] border-t border-ac-border text-[13px]">

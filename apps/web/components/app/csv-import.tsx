@@ -108,7 +108,7 @@ export function CsvImport({
             accept=".csv,text/csv"
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${id}-error` : undefined}
-            className="text-[13px] text-ac-fg"
+            className="max-w-full text-[13px] text-ac-fg file:mr-3 file:h-8 file:cursor-pointer file:rounded-md file:border file:border-solid file:border-ac-border-strong file:bg-ac-card file:px-3 file:text-[13px] file:font-medium file:text-ac-fg"
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);
               setChecked(null);

@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { estimateGratuity } from "./payroll-client";
 import { Chip, Panel, Row, Segmented } from "./loan-parts";
 import { money, paise, shortMonth } from "./payroll-logic";
+import { plainSource } from "@/lib/plain-source";
 
 export type MyGratuity = Schemas["MyGratuity"];
 type Estimate = Schemas["GratuityEstimate"];
@@ -21,7 +22,7 @@ const month = (d: string) => shortMonth(d.slice(0, 7));
 const years = (n: number) => `${n} year${n === 1 ? "" : "s"}`;
 export const serviceWords = (y: number, m: number) => [y && years(y), m && `${m} month${m === 1 ? "" : "s"}`].filter(Boolean).join(" ") || "less than a month";
 const addYears = (d: string, n: number) => `${Number(d.slice(0, 4)) + n}${d.slice(4)}`;
-const lakhs = (v: string) => `₹${(Number(paise(v)) / 1e7).toFixed(2)}L`;
+const lakhs = (v: string) => (paise(v) === 0n ? "₹0" : `₹${(Number(paise(v)) / 1e7).toFixed(2)}L`);
 const formula = (wages: string, y: number) => `15 ÷ 26 × ${money(wages)} wages × ${years(y)}`;
 
 export function GratuityPanel({ state }: { state: { kind: "loading" } | Result<MyGratuity> }) {
@@ -110,10 +111,13 @@ export function GratuityPanel({ state }: { state: { kind: "loading" } | Result<M
                   </li>
                 ))}
               </ul>
+              {!g.eligible && (
+                <p className="text-[11.5px] text-ac-muted">{`Nothing is payable before ${years(r.minYears)} of service. Today shows what has built up so far.`}</p>
+              )}
             </div>
           </>
         )}
-        <p className="text-[11.5px] text-ac-muted">Provisional rule ({r.source}); an estimate, not a payout statement.</p>
+        <p className="text-[11.5px] text-ac-muted">Provisional rule ({plainSource(r.source)}); an estimate, not a payout statement.</p>
       </div>
     </Panel>
   );

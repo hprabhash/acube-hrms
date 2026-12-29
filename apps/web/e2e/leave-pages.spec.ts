@@ -97,7 +97,7 @@ test("the leave policy tab", async ({ page }, info) => {
   const accrual = policy.getByRole("group", { name: "Accrual", exact: true });
   await expect(accrual.getByLabel("Leave dated ahead")).toHaveValue("true");
   await expect(accrual.getByLabel("Joiners during the year")).toHaveValue("true");
-  await expect(policy).toContainText("Below the minimum of 5 working days (Owner decision 2026-12-16 (item 5))");
+  await expect(policy).toContainText("Below the minimum of 5 working days (Default set on 16 Dec 2026)");
   // Z-29a (KL-141; s.64): free maternity care stops the medical bonus payroll pays.
   await expect(policy.getByLabel("Free pre-natal and post-natal care")).toHaveValue("false");
   // Z-92c (D-43): the encashment limit, empty for the days above the carry-forward cap.

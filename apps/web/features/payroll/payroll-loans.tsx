@@ -397,7 +397,7 @@ function ReasonDialog({
       description={
         reject
           ? `${row.employee.name} asked for ${KIND_WORDS[row.loan.kind].toLowerCase()} of ${money(row.loan.principal)}. They see your reason.`
-          : `The next monthly run recovers what ${row.employee.name} still owes of the principal, with interest to the end of that month only (D-17).`
+          : `The next monthly run recovers what ${row.employee.name} still owes of the principal, with interest to the end of that month only.`
       }
       submitLabel={reject ? "Reject request" : "Settle in next run"}
       tone={reject ? "danger" : undefined}

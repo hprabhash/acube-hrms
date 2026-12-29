@@ -107,7 +107,7 @@ export function LiveSessionsPanel({
                   <tr key={s.id} className="border-b border-ac-border last:border-0">
                     <td className="px-4 py-2.5 align-middle">
                       <p className="font-semibold break-words text-ac-fg">{s.user.displayName}</p>
-                      <p className="text-[12px] break-all text-ac-muted">{s.user.email}</p>
+                      <p className="text-[12px] break-words text-ac-muted">{s.user.email}</p>
                     </td>
                     <td className="px-4 py-2.5 align-middle">
                       {s.ip ? <span className="font-mono text-[12px]">{s.ip}</span> : <span className="text-ac-muted">Not recorded</span>}

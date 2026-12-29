@@ -143,7 +143,7 @@ type page struct {
 
 func (p *page) foot() {
 	p.d.Gray(0.42)
-	p.d.Text(left, footer, 8, false, "Generated on "+p.generated.Format("2 Jan 2006")+". Computed by ACUBE HRMS on provisional rules (BR-EXT-001); not a statement of statutory compliance.")
+	p.d.Text(left, footer, 8, false, "Generated on "+p.generated.Format("2 Jan 2006")+". Computed by ACUBE HRMS on provisional rules; not a statement of statutory compliance.")
 	p.d.Gray(0)
 }
 

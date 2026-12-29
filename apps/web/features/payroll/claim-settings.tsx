@@ -34,6 +34,7 @@ import {
   saveClaimSettings,
   type ClaimSettingsDraft,
 } from "./claim-settings-client";
+import { plainSource } from "@/lib/plain-source";
 
 function Toggle({
   label,
@@ -156,7 +157,7 @@ export function ClaimSettingsForm({
             Provisional
           </span>
         </h2>
-        <p className="text-[12px] text-ac-muted">Source: {s.source}.</p>
+        <p className="text-[12px] text-ac-muted">Source: {plainSource(s.source)}.</p>
         <p className="text-[12px] text-ac-muted">
           How employees claim expenses on Reimbursements. Verified claims are
           paid with the next salary. Changes apply to claims submitted from{" "}

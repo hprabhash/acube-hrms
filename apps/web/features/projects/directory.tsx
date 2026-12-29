@@ -271,13 +271,13 @@ function Avatars({ names }: { names: string[] }) {
   if (!names.length) return <span className="text-[13px] text-ac-muted">Not staffed</span>;
   const shown = names.slice(0, 3);
   return (
-    <span role="img" aria-label={`${names.length} ${names.length === 1 ? "person" : "people"} assigned`} className="flex -space-x-1.5">
+    <span role="img" aria-label={`${names.length} ${names.length === 1 ? "person" : "people"} assigned`} className="flex -space-x-1">
       {shown.map((n) => (
-        <span key={n} title={n} className="grid size-6 place-items-center rounded-full border-2 border-ac-card bg-ac-hover text-[10px] font-semibold text-ac-fg-2">
+        <span key={n} title={n} className="grid size-7 shrink-0 place-items-center rounded-full border-2 border-ac-card bg-ac-hover text-[10px] font-semibold text-ac-fg-2">
           {initials(n)}
         </span>
       ))}
-      {names.length > 3 && <span className="grid size-6 place-items-center rounded-full border-2 border-ac-card bg-ac-hover text-[10px] font-semibold text-ac-fg-2">+{names.length - 3}</span>}
+      {names.length > 3 && <span className="grid size-7 shrink-0 place-items-center rounded-full border-2 border-ac-card bg-ac-hover text-[10px] font-semibold text-ac-fg-2">+{names.length - 3}</span>}
     </span>
   );
 }

@@ -44,7 +44,7 @@ test("Admin › Approval settings shows the days with their source", async ({ pa
   await expect(main.getByRole("heading", { level: 1, name: "Approval settings" })).toBeVisible({ timeout: 15_000 });
   await expect(main.getByLabel("Remind the approver after (working days)")).toHaveValue("2", { timeout: 15_000 });
   await expect(main.getByLabel("Escalate to HR after (working days)")).toHaveValue("5");
-  await expect(main).toContainText("item 14");
+  await expect(main).toContainText("Default set on 16 Dec 2026; provisional");
   // Z-31a (D-21): HR's second step, here on for attendance corrections only.
   const second = main.getByRole("group", { name: "HR's second step" });
   await expect(second.getByRole("checkbox", { name: "HR decides attendance corrections as a second step" })).toBeChecked();

@@ -27,6 +27,7 @@ import {
   type MasterValue,
   type MasterValues,
 } from "./org-client";
+import { plainSource } from "@/lib/plain-source";
 
 export function MasterDataPanel({ api, canManage }: { api: ApiClient; canManage: boolean }) {
   const [lists, reloadLists] = useLoad(() => listMasterLists(api), [api]);
@@ -285,7 +286,7 @@ function ListCard({
         <div className="flex flex-wrap items-center gap-3 border-b border-ac-border px-5 py-3 text-[12.5px] text-ac-muted">
           <Sparkles aria-hidden="true" className="size-4 shrink-0 text-ac-primary" />
           <span className="min-w-0 flex-[1_1_240px]">
-            Suggested: {v.suggested.values.join(", ")}. {v.suggested.source}.
+            Suggested: {v.suggested.values.join(", ")}. {plainSource(v.suggested.source)}.
           </span>
           <button type="button" className={buttonClass} disabled={busy} onClick={() => void suggest()}>
             Add {v.suggested.missing} suggested {v.suggested.missing === 1 ? "value" : "values"}

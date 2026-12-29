@@ -750,6 +750,8 @@ function NextHoliday({
         </div>
       </Card>
     );
+  // Without access to holidays there is no card (IMP-429).
+  if (state.kind === "forbidden") return null;
   if (state.kind !== "ok" || state.data.list.length === 0)
     return (
       <Card title="Next holiday" action={<MoreLink href="/holidays">Holidays</MoreLink>} className="enter enter-2">

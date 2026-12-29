@@ -19,6 +19,7 @@ import { isZero, money } from "./payroll-logic";
 import type { Settlement } from "./payroll-client";
 import { lineMeaning } from "./settlement-explain";
 import { dueRows, ffStatus, lineAmount, statementRows } from "./settlement-logic";
+import { plainSource } from "@/lib/plain-source";
 
 const chip = "inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full px-2 text-[12px] font-semibold whitespace-nowrap";
 
@@ -121,7 +122,7 @@ export function SettlementStatement({
       <Section title="Settlement" level={level} aside={<FfChip status={s.status} runStatus={runStatus} />}>
         <dl>
           {counted.map((l) => (
-            <Row key={l.position} k={l.label} sub={l.basis} about={lineMeaning(l)} v={lineAmount(l)} />
+            <Row key={l.position} k={l.label} sub={plainSource(l.basis)} about={lineMeaning(l)} v={lineAmount(l)} />
           ))}
           <Row k="Net payable" v={money(s.net)} strong />
           {!isZero(s.receivable) && <Row k={`Still owed by ${s.employee.displayName}`} v={money(s.receivable)} />}
@@ -131,7 +132,7 @@ export function SettlementStatement({
         <Section title="Notes" level={level}>
           <dl>
             {notes.map((l) => (
-              <Row key={l.position} k={l.label} sub={l.basis} about={lineMeaning(l)} v={lineAmount(l)} />
+              <Row key={l.position} k={l.label} sub={plainSource(l.basis)} about={lineMeaning(l)} v={lineAmount(l)} />
             ))}
           </dl>
         </Section>

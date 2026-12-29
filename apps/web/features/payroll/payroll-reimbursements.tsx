@@ -38,6 +38,7 @@ import {
   type RateUnit,
 } from "./reimbursement-parts";
 import { Busy } from "@/components/app/busy";
+import { plainSource } from "@/lib/plain-source";
 
 type List = Schemas["PayrollReimbursements"];
 type Types = Schemas["ClaimTypes"];
@@ -331,7 +332,7 @@ function Policy({ api, canSettings, onFlash }: { api: ApiClient; canSettings: bo
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="max-w-[760px] text-[12px] text-ac-muted">{`Provisional defaults · ${d.suggested.source}`}</p>
+            <p className="max-w-[760px] text-[12px] text-ac-muted">{`Provisional defaults · ${plainSource(d.suggested.source)}`}</p>
             {suggest}
           </div>
           {groups.map(([group, title, sub]) => {

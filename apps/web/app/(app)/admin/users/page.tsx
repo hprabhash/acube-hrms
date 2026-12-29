@@ -32,7 +32,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       <PageMain>
         <PageHeader
           title="Users & roles"
-          description="Grant roles and manage sign-in. The database checks every change; this screen only shows what the server answers."
+          description="Give people roles, see what each role allows, and manage how people sign in."
           // UX-B-033: Invite user picks a person to invite; the directory lists them, so it needs both rights.
           actions={can("employees.invitations.create") && can("employees.directory.view") ? <InviteUserScreen csrfToken={session.csrfToken} /> : undefined}
           tabs={

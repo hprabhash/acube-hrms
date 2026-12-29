@@ -47,14 +47,14 @@ describe("Devices not returned (UX-E-110)", () => {
     expect(box.textContent).toContain("LAP-0042");
     expect(box.textContent).toContain("Nothing is recovered unless you add it here");
     expect(within(box).queryByText(/₹30,000/)).toBeNull();
-    expect(within(box).getByRole("button", { name: "Add a recovery for LAP-0042" })).toBeTruthy();
+    expect(within(box).getByRole("button", { name: "Add recovery for LAP-0042" })).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
   });
 
   it("adds a recovery with a value and a note", async () => {
     const { calls } = show([200, held()], (method) => (method === "POST" ? [201, rec()] : [404, { status: 404 }]));
     const box = await screen.findByRole("region", { name: "Devices not returned" });
-    await userEvent.click(within(box).getByRole("button", { name: "Add a recovery for LAP-0042" }));
+    await userEvent.click(within(box).getByRole("button", { name: "Add recovery for LAP-0042" }));
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain("₹68,000");
     await userEvent.click(within(dialog).getByRole("button", { name: "Add recovery" }));
@@ -77,7 +77,7 @@ describe("Devices not returned (UX-E-110)", () => {
     const box = await screen.findByRole("region", { name: "Devices not returned" });
     await userEvent.click(within(box).getByRole("button", { name: "Withdraw the recovery for LAP-0042" }));
     expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/asset-recoveries/r1/withdraw"))).toBe(true);
-    expect(await within(box).findByRole("button", { name: "Add a recovery for LAP-0042" })).toBeTruthy();
+    expect(await within(box).findByRole("button", { name: "Add recovery for LAP-0042" })).toBeTruthy();
     expect(box.textContent).toContain("Withdrawn");
   });
 
@@ -91,7 +91,7 @@ describe("Devices not returned (UX-E-110)", () => {
   it("says why a recovery is refused", async () => {
     show([200, held()], () => [409, { status: 409, code: "recovery_exists", title: "Exists" }]);
     const box = await screen.findByRole("region", { name: "Devices not returned" });
-    await userEvent.click(within(box).getByRole("button", { name: "Add a recovery for LAP-0042" }));
+    await userEvent.click(within(box).getByRole("button", { name: "Add recovery for LAP-0042" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.type(within(dialog).getByLabelText(/Value to recover/), "30000");
     await userEvent.type(within(dialog).getByLabelText(/Why/), "Lost");

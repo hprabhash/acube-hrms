@@ -158,12 +158,12 @@ export function StaffingQueue({ api }: { api: ApiClient }) {
   const closed = rows.filter((x) => x.status !== "open");
   return (
     <div className="grid gap-5">
-      <section aria-labelledby="staff-open" className={cn(cardClass, "p-5")}>
-        <h2 id="staff-open" className="text-[15px] font-semibold text-ac-fg">
+      <section aria-labelledby="staff-open" className={cn(cardClass, open.length > 0 ? "p-5" : "pt-4")}>
+        <h2 id="staff-open" className={cn("text-[15px] font-semibold text-ac-fg", open.length === 0 && "px-5 pb-4")}>
           Open requests
         </h2>
         {open.length === 0 ? (
-          <EmptyState title="No open requests">Project managers ask for people from their project dashboard.</EmptyState>
+          <EmptyState inCard title="No open requests">Project managers ask for people from their project dashboard.</EmptyState>
         ) : (
           <ul className="mt-3 grid gap-2">
             {open.map((x) => (

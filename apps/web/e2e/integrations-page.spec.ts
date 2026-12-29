@@ -19,7 +19,7 @@ test("the integrations catalogue and the email templates tab", async ({ page }, 
   await expect(main.getByRole("article")).toHaveCount(10);
   const teams = main.getByRole("article", { name: "Microsoft Teams" });
   await expect(teams).toContainText("Not available");
-  await expect(teams).toContainText("Owner decision 2026-12-16 (item 20)");
+  await expect(teams).toContainText("Not in the first release.");
   await expect(main).not.toContainText("Connected");
   await expect(main.getByRole("link", { name: "Email templates" }).first()).toBeVisible();
   await expectClean(page);

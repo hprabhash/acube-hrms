@@ -56,7 +56,10 @@ describe("ProjectDetail", () => {
   it("shows the project and its assignments, and no rates without billing access", async () => {
     const { api, calls } = detailApi();
     const { container } = render(<ProjectDetail api={api} projectId="p1" today="2026-12-11" canManage={false} canAssign={false} canViewRates={false} canSetRates={false} />);
-    expect(await screen.findByRole("heading", { level: 2, name: "Customer portal rebuild" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Customer portal rebuild" })).toBeTruthy();
+    // IMP-429: the whole code, once; the tile shows the project's initials, not a cut code.
+    expect(screen.queryByText("NW-PO")).toBeNull();
+    expect(screen.getByText("NW-PORTAL")).toBeTruthy();
     const table = await screen.findByRole("table", { name: "Assignments" });
     expect(within(table).getAllByRole("row")[1]!.textContent).toMatch(/Divya Natarajan.*Tech lead.*60%.*1 Apr 2026 – present.*Billable/);
     expect(screen.queryByRole("heading", { name: "Billing rates" })).toBeNull();

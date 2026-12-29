@@ -75,7 +75,7 @@ export function TaxCertificatesSection({ api, today, putFetch }: { api: ApiClien
       ) : state.kind !== "ok" ? (
         <ErrorState message={failMessage(state)} onRetry={reload} />
       ) : state.data.data.length === 0 ? (
-        <EmptyState title={`Nobody was paid in an approved run of ${taxYearName(year)} yet.`}>Certificates are issued to the people a year&apos;s approved runs paid.</EmptyState>
+        <EmptyState inCard title={`Nobody was paid in an approved run of ${taxYearName(year)} yet.`}>Certificates are issued to the people a year&apos;s approved runs paid.</EmptyState>
       ) : (
         <>
           <p className="text-[12.5px] text-ac-fg-2">

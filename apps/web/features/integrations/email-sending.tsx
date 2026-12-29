@@ -38,6 +38,7 @@ import {
   statusOf,
   type EmailSendingDraft,
 } from "./email-sending-client";
+import { plainSource } from "@/lib/plain-source";
 
 const TONE = {
   ok: "bg-ac-success-soft text-ac-success",
@@ -151,7 +152,7 @@ export function EmailSendingPage({ api, timeZone }: { api: ApiClient; timeZone: 
           </Link>
           .
         </p>
-        <p className="text-[12px] text-ac-muted">Source: {s.source}.</p>
+        <p className="text-[12px] text-ac-muted">Source: {plainSource(s.source)}.</p>
       </section>
 
       {locked && setting?.lock && (

@@ -89,9 +89,7 @@ export function AttendanceFlags({ api }: { api: ApiClient }) {
       ) : state.kind !== "ok" ? (
         <ErrorState message={failMessage(state)} onRetry={reload} />
       ) : rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No flags">{status === "open" ? "No day is waiting for HR." : "No flags have this status in the last two months."}</EmptyState>
-        </div>
+        <EmptyState inCard title="No flags">{status === "open" ? "No day is waiting for HR." : "No flags have this status in the last two months."}</EmptyState>
       ) : (
         <ScrollRegion label="Flags for HR, scrollable">
           <table aria-label="Flags for HR" className="w-full min-w-[760px] border-t border-ac-border text-[13px]">

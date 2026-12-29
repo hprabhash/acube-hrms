@@ -146,15 +146,13 @@ export function TimesheetWeeks({
       ) : state.kind !== "ok" ? (
         <ErrorState message={failMessage(state)} onRetry={reload} />
       ) : rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No weeks">
+        <EmptyState inCard title="No weeks">
             {status
               ? "No weeks have this status."
               : team
                 ? "No timesheet weeks from your direct reports or for you to approve yet."
                 : "Nobody has saved a timesheet yet."}
           </EmptyState>
-        </div>
       ) : (
         <ScrollRegion label="Weeks, scrollable">
           <table

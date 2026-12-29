@@ -454,7 +454,7 @@ export function ProjectForm({
             <TextField
               name="code"
               label="Project code"
-              className="font-mono"
+              className="[&_input]:font-mono"
               value={f.code}
               onChange={(e) => {
                 setCodeTouched(true);

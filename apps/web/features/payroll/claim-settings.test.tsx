@@ -63,7 +63,7 @@ describe("ClaimSettingsForm", () => {
     });
     const user = userEvent.setup();
     const { container } = render(<ClaimSettingsForm api={api} canManage />);
-    expect(await screen.findByText(/Source: Owner decision 2026-12-16 \(item 13\)/)).toBeTruthy();
+    expect(await screen.findByText(/Source: Default set on 16 Dec 2026/)).toBeTruthy();
     expect(screen.getByText("Provisional")).toBeTruthy();
     expect(screen.getByText("The values below apply from the start.")).toBeTruthy();
     expect((screen.getByLabelText(/Every claim goes to the manager first/) as HTMLInputElement).checked).toBe(true);

@@ -29,6 +29,7 @@ import {
   yearToDateRows,
   yearTotal,
 } from "./report-logic";
+import { plainSource } from "@/lib/plain-source";
 
 type Tab = "register" | "department" | "structure" | "declarations" | "ytd" | "gratuity";
 const TABS: { id: Tab; label: string; runs: boolean; icon: TabIconName; desc: string }[] = [
@@ -264,7 +265,7 @@ export function Kpi({
       <div className={figureTile}>
         <p className="text-[12px] text-ac-muted">{label}</p>
         <p className="text-[18px] leading-[1.35] font-bold tracking-[-.01em] text-ac-fg tabular-nums">{value}</p>
-        {detail && <p className={cn("truncate text-[11.5px]", tone ? KPI_TEXT[tone] : "text-ac-muted")}>{detail}</p>}
+        {detail && <p className={cn("text-[11.5px] break-words", tone ? KPI_TEXT[tone] : "text-ac-muted")}>{detail}</p>}
       </div>
     );
   if (look === "stat") {
@@ -891,7 +892,7 @@ function GratuityReport({ api, today }: { api: ApiClient; today: string }) {
             <p className="text-[13px] text-ac-muted">
               Provisional default, not an actuarial valuation: last monthly wages × 15 ÷ 26 × years counted (a part year over six months counts as a
               year), up to {money(r.rule.ceiling)}; payable on resignation after {r.rule.minYears} years, or {r.rule.fixedTermMinYears}{" "}
-              {r.rule.fixedTermMinYears === 1 ? "year" : "years"} on a fixed term, pro rata. Basis: {r.rule.source} ({r.rule.tag} source, from{" "}
+              {r.rule.fixedTermMinYears === 1 ? "year" : "years"} on a fixed term, pro rata. Basis: {plainSource(r.rule.source)} ({r.rule.tag} source, from{" "}
               {r.rule.effectiveFrom}).
             </p>
             {!r.covered && (

@@ -32,6 +32,7 @@ import {
   type SettingsDraft,
   type TimesheetSettings,
 } from "./timesheets-client";
+import { plainSource } from "@/lib/plain-source";
 
 const dayName = (n: number) => WEEKDAYS[n - 1]?.label ?? String(n);
 
@@ -164,7 +165,7 @@ export function TimesheetSettingsForm({
             Provisional
           </span>
         </h2>
-        <p className="text-[12px] text-ac-muted">Source: {s.source}.</p>
+        <p className="text-[12px] text-ac-muted">Source: {plainSource(s.source)}.</p>
         <p className="text-[12px] text-ac-muted">
           A week is due on {dayName(s.deadlineWeekday)} at {s.deadlineTime} in
           the week after it. A week submitted later is marked late, never

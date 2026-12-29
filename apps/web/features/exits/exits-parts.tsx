@@ -107,7 +107,7 @@ export function PersonCell({ x }: { x: ExitSummary }) {
         <span className="line-clamp-2 font-medium break-words text-ac-fg">
           {x.employee.displayName}
         </span>
-        <span className="truncate text-[12px] text-ac-muted">
+        <span className="text-[12px] break-words text-ac-muted">
           {roleLine(x) || "No branch or designation"}
         </span>
       </span>

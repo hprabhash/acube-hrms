@@ -56,6 +56,7 @@ import {
   type RuleSource,
   type RuleVersion,
 } from "./statutory-rules-spec";
+import { plainSource } from "@/lib/plain-source";
 
 type Family = { family: string; locked: boolean; versions: RuleVersion[] };
 
@@ -698,7 +699,7 @@ function FamilyCard({
           ))}
           <div className="col-span-full border-b border-ac-border px-5 py-3">
             <dt className="text-[12px] text-ac-muted">Source</dt>
-            <dd className="mt-0.5 text-[13px] text-ac-fg">{shown.source.ref}</dd>
+            <dd className="mt-0.5 text-[13px] text-ac-fg">{plainSource(shown.source.ref)}</dd>
           </div>
           <div className="border-b border-ac-border px-5 py-3">
             <dt className="text-[12px] text-ac-muted">Reliability</dt>

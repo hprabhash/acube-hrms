@@ -38,6 +38,7 @@ import {
 } from "./exits-logic";
 import { AreaLockNote, useAreaLock } from "@/features/policy-settings/area-lock";
 import { Busy } from "@/components/app/busy";
+import { plainSource } from "@/lib/plain-source";
 
 const LETTER_HINT =
   "Placeholders: {name}, {code}, {designation}, {company}, {joined} and {lwd}. Separate paragraphs with a blank line. The letterhead, date, title and signature are added around the wording.";
@@ -97,11 +98,11 @@ export function ExitSettingsView({
           className="rounded-[10px] bg-ac-info-soft px-3.5 py-3 text-[13px] text-ac-fg-2"
         >
           <b className="font-semibold text-ac-fg">Source: </b>
-          <span>{s.source}</span>
+          <span>{plainSource(s.source)}</span>
           {s.isDefault && (
             <span>
               {
-                ". These are provisional defaults until the owner approves them."
+                ". These are provisional defaults until your company confirms them."
               }
             </span>
           )}

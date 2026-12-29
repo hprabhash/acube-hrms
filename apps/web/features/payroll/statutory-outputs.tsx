@@ -58,6 +58,7 @@ import {
   type StatutoryOutputSettings,
 } from "./statutory-outputs-client";
 import { statusLine } from "./statutory-rules-spec";
+import { plainSource } from "@/lib/plain-source";
 
 const refusal = (r: Fail) =>
   (r.kind === "conflict"
@@ -224,7 +225,7 @@ export function FormatFacts({ format }: { format: StatutoryFile["format"] }) {
           {statusLine(format)}
         </span>
       </p>
-      <p>Source: {format.source}</p>
+      <p>Source: {plainSource(format.source)}</p>
       {format.unverified.length > 0 && <p>Not verified: {format.unverified.join("; ")}.</p>}
     </div>
   );
@@ -668,7 +669,7 @@ export function StatutoryOutputSettingsForm({ api, canManage, today }: { api: Ap
           Statutory outputs
           <span className="rounded-full bg-ac-warning-soft px-2 py-0.5 text-[11px] font-medium text-ac-fg">Provisional</span>
         </h2>
-        <p className="text-[12px] text-ac-muted">Source: {s.source}.</p>
+        <p className="text-[12px] text-ac-muted">Source: {plainSource(s.source)}.</p>
         <p className="text-[12px] text-ac-muted">
           How the ECR counts half days of loss of pay, when EPS stops, the PF wage ceiling, how the professional tax
           statement is dated, and the format each file follows. Files of an approved run keep the

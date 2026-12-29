@@ -62,11 +62,9 @@ export function MaintenanceLog({
         )}
       </div>
       {asset.maintenance.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No maintenance logged">
+        <EmptyState inCard title="No maintenance logged">
             Repairs, services, upgrades and inspections of this device are kept here.
           </EmptyState>
-        </div>
       ) : (
         <ScrollRegion label="Maintenance log, scrollable">
           <table aria-label="Maintenance log" className="w-full min-w-[640px] border-t border-ac-border text-[13px]">

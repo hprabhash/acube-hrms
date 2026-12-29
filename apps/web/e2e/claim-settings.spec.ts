@@ -12,7 +12,7 @@ test("Payroll › Settings › Reimbursements", async ({ page }, info) => {
   await signInAs(page, "e2e-payroll");
   await page.goto("/payroll/settings/reimbursements");
   const main = page.getByRole("main");
-  await expect(main.getByText(/Source: Owner decision 2026-12-16 \(item 13\)/)).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByText(/Source: Default set on 16 Dec 2026/)).toBeVisible({ timeout: 15_000 });
   await expect(main.getByLabel("Upload a bill above (₹)")).toHaveValue("500");
   await expect(main.getByLabel(/Every claim goes to the manager first/)).toBeChecked();
   await expect(main.getByLabel(/Allow tax-free benefit claims/)).not.toBeChecked();

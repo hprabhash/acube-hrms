@@ -17,6 +17,7 @@ import { listPolicySettings } from "@/features/policy-settings/policy-settings-c
 import { lockLine } from "@/features/policy-settings/policy-settings-logic";
 import { daysError, getSettings, labelsError, minServiceError, reminderDaysError, saveSettings, type AppraisalSettings } from "./appraisals-client";
 import { Problem, refusal } from "./appraisal-parts";
+import { plainSource } from "@/lib/plain-source";
 
 type Form = { labels: string[]; selfReviewEnabled: boolean; selfReviewDays: string; managerReviewDays: string; minServiceDays: string; reminderDays: string };
 
@@ -226,7 +227,7 @@ export function AppraisalSettingsPage({ api }: { api: ApiClient }) {
           Appraisals
           <span className="rounded-full bg-ac-warning-soft px-2 py-0.5 text-[11px] font-medium text-ac-fg">Provisional</span>
         </h2>
-        <p className="text-[12px] text-ac-muted">Source: {s.source}.</p>
+        <p className="text-[12px] text-ac-muted">Source: {plainSource(s.source)}.</p>
         {lock && (
           <p role="note" className="flex items-start gap-2 rounded-lg border border-ac-border bg-ac-surface-2 px-4 py-3 text-[13px] text-ac-fg">
             <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />

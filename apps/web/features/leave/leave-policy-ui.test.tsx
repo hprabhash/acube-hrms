@@ -100,7 +100,7 @@ describe("LeavePolicySettings", () => {
     const { container } = render(<LeavePolicySettings api={api} canManage thisYear={2026} />);
     const section = await screen.findByRole("region", { name: /Leave policy/ });
     expect(section.textContent).toContain("Provisional");
-    expect(section.textContent).toContain("Owner decision 2026-12-16");
+    expect(section.textContent).toContain("Default set on 16 Dec 2026");
     expect(section.textContent).toContain("Carry forward up to 45 days; the rest lapses at the year's end.");
     expect(section.textContent).toContain("changes apply from 1 Jan 2026");
     expect(await axeViolations(container)).toEqual([]);
@@ -142,7 +142,7 @@ describe("LeavePolicySettings", () => {
         : null,
     );
     render(<LeavePolicySettings api={api} canManage thisYear={2026} />);
-    expect(await screen.findByText("Below the minimum of 5 working days (Owner decision 2026-12-16)")).toBeTruthy();
+    expect(await screen.findByText("Below the minimum of 5 working days (Default set on 16 Dec 2026)")).toBeTruthy();
   });
 
   it("stops changes while an org admin has locked the policy", async () => {

@@ -32,6 +32,7 @@ import { BillablePill, ProjectDialog, ProjectStatusPill } from "./projects";
 import { ProjectHours } from "./project-hours";
 import { ProjectIncome } from "./income";
 import { assignmentConflict, assignmentFieldText } from "./assignment-rules";
+import { initials } from "./directory-logic";
 
 export function ProjectDetail({
   api,
@@ -72,19 +73,19 @@ export function ProjectDetail({
       </Link>
       <section aria-labelledby="project-h" className={cn(cardClass, "min-w-0")}>
         <div className="flex flex-wrap items-start gap-4 px-5 py-5">
-          <span aria-hidden="true" className="grid h-12 min-w-14 shrink-0 place-items-center rounded-lg bg-ac-primary-soft px-2 font-mono text-[13px] font-bold text-ac-primary-soft-fg">
-            {p.code.slice(0, 5)}
+          <span aria-hidden="true" className="grid h-12 min-w-14 shrink-0 place-items-center rounded-lg bg-ac-primary-soft px-2 text-[15px] font-bold text-ac-primary-soft-fg max-sm:hidden">
+            {initials(p.name)}
           </span>
           <div className="grid min-w-0 flex-1 gap-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 id="project-h" className="text-[20px] font-bold break-words text-ac-fg">
+              <h1 id="project-h" className="text-[20px] leading-7 font-bold break-words text-ac-fg">
                 {p.name}
-              </h2>
+              </h1>
               <ProjectStatusPill status={p.status} />
               <BillablePill billable={p.billable} />
             </div>
             <p className="text-[13px] text-ac-muted">
-              {p.client.name} · <span className="font-mono">{p.code}</span>
+              {p.client.name} · <span className="font-mono whitespace-nowrap">{p.code}</span>
             </p>
             {p.description && <p className="mt-1 max-w-[720px] text-[13px] break-words text-ac-fg-2">{p.description}</p>}
           </div>
@@ -161,8 +162,8 @@ function Assignments({ api, project, canAssign, onChanged }: { api: ApiClient; p
           <ErrorState message={state.kind === "forbidden" ? "You don't have access to this project's assignments." : failMessage(state)} onRetry={reload} />
         </div>
       ) : state.data.data.length === 0 ? (
-        <div className="p-5">
-          <EmptyState title="Nobody is assigned yet" />
+        <div className="-mt-px">
+          <EmptyState inCard title="Nobody is assigned yet" />
         </div>
       ) : (
         <ScrollRegion label="Assignments, scrollable">
@@ -375,8 +376,8 @@ function Rates({ api, project, today, canSetRates, changes }: { api: ApiClient; 
           <ErrorState message={state.kind === "forbidden" ? "Billing rates need billing access for all branches." : failMessage(state)} onRetry={reload} />
         </div>
       ) : state.data.length === 0 ? (
-        <div className="p-5">
-          <EmptyState title="No billable work today">{project.billable ? "Billable assignments in force today appear here." : "This project is not billable."}</EmptyState>
+        <div className="-mt-px">
+          <EmptyState inCard title="No billable work today">{project.billable ? "Billable assignments in force today appear here." : "This project is not billable."}</EmptyState>
         </div>
       ) : (
         <ScrollRegion label="Billing rates, scrollable">

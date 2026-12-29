@@ -71,7 +71,7 @@ describe("Onboarding › Settings", () => {
     const { api, calls } = fake();
     const user = userEvent.setup();
     const { container } = render(<OnboardingSettingsView api={api} manages />);
-    expect(await screen.findByText(/Provisional default \(BR-ONB-001/)).toBeTruthy();
+    expect(await screen.findByText(/Provisional default/)).toBeTruthy();
     const rules = screen.getByRole("region", { name: "Status and readiness" });
     const behind = within(rules).getByLabelText("Behind within (days to joining)");
     await user.clear(behind);

@@ -33,6 +33,7 @@ import {
   type LegalField,
   type LegalKey,
 } from "./legal-details-client";
+import { plainSource } from "@/lib/plain-source";
 
 type Text = Record<LegalKey, string>;
 
@@ -186,7 +187,7 @@ export function LegalDetailsForm({ api }: { api: ApiClient }) {
         </h2>
         <p className="text-[13px] text-ac-fg-2">Shown on payslips, letters and statutory outputs. A field left empty prints as &ldquo;Not set&rdquo;.</p>
         <p className="text-[12px] text-ac-muted">
-          Source: {d.source}. Version {d.detailsVersion} is in force{d.effectiveFrom ? ` from ${dayLabel(d.effectiveFrom)}` : " from the start"}. Formats are checked; the values are not
+          Source: {plainSource(d.source)}. Version {d.detailsVersion} is in force{d.effectiveFrom ? ` from ${dayLabel(d.effectiveFrom)}` : " from the start"}. Formats are checked; the values are not
           verified with any department.
         </p>
       </div>

@@ -32,6 +32,8 @@ export function UpcomingHolidays({ api, today }: { api: ApiClient; today: string
     return { kind: "ok", data: upcomingHolidays(today, a.data, b.kind === "ok" ? b.data : [], 3) };
   }, [api, year, today]);
   const [next, ...rest] = state.kind === "ok" ? state.data : [];
+  // Without access to holidays there is no card, rather than a refusal of something nobody asked (IMP-429).
+  if (state.kind === "forbidden") return null;
   return (
     <section aria-labelledby="hol-h" className={cn(cardClass, "grid gap-3 px-5 py-[18px]")}>
       <div className="flex items-start gap-3">

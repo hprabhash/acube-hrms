@@ -7,6 +7,8 @@ import { NoAccess, PageHeader, PageMain, TabLinks } from "@/components/app/kit";
 import { LeavePolicyScreen, LeavePolicySettingsScreen } from "@/features/leave/screens";
 import { businessDate, pageSession } from "@/lib/page-access";
 import { LEAVE_POLICY_TABS } from "@/features/leave/leave-policy-tabs";
+import { Upload } from "lucide-react";
+import { buttonClass } from "@/components/app/classes";
 
 export const metadata: Metadata = { title: "Leave policy" };
 
@@ -20,20 +22,20 @@ export default async function LeavePolicyPage({ searchParams }: { searchParams: 
       <AppHeader title="Leave policy" />
       <PageMain>
         <PageHeader
+          actions={
+            allowed && can("leave.manage") ? (
+              <Link href="/hr/leave/import" className={buttonClass}>
+                <Upload aria-hidden="true" className="size-4" />
+                Import opening balances
+              </Link>
+            ) : undefined
+          }
           title="Leave policy"
           description="The company's leave types, weekly offs and leave policy, and everyone's requests. These are company settings, provisional until the CA or legal adviser confirms them."
           tabs={allowed ? <TabLinks label="Leave policy sections" tabs={LEAVE_POLICY_TABS} current={tab} /> : undefined}
         />
         {allowed ? (
           <>
-            {/* Z-43d (IMP-355): opening balances from a CSV file, for those who adjust balances. */}
-            {can("leave.manage") && (
-              <p className="text-[13px]">
-                <Link href="/hr/leave/import" className="text-ac-link hover:underline">
-                  Import opening balances
-                </Link>
-              </p>
-            )}
             {tab === "policy" ? (
               <LeavePolicySettingsScreen
                 csrfToken={session.csrfToken}

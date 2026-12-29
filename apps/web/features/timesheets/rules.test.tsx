@@ -312,7 +312,7 @@ describe("TimesheetSettingsForm", () => {
     });
     const user = userEvent.setup();
     const { container } = render(<TimesheetSettingsForm api={api} canManage />);
-    expect(await screen.findByText(/Source: Owner decision 2026-12-16 \(item 15\)/)).toBeTruthy();
+    expect(await screen.findByText(/Source: Default set on 16 Dec 2026/)).toBeTruthy();
     expect(screen.getByText("Provisional")).toBeTruthy();
     expect(screen.getByText(/Changes apply to weeks from 21 Dec 2026/)).toBeTruthy();
     expect((screen.getByLabelText("Deadline day") as HTMLSelectElement).value).toBe("1");

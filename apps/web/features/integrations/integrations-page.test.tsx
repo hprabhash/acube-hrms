@@ -52,14 +52,15 @@ describe("IntegrationsPage", () => {
     ] as [string, string][]) {
       const c = card(name);
       expect(within(c).getByText("Not available")).toBeTruthy();
-      expect(within(c).getByText(`Source: ${source}`)).toBeTruthy();
+      // IMP-429: the project's own reference is not a company's to read.
+      expect(c.textContent).not.toContain(source);
       expect(within(c).queryByRole("button")).toBeNull();
     }
     // IMP-153 (item 20): not in the first release, by the owner's decision.
     for (const name of ["Microsoft Teams", "Slack", "eSSL biometric devices", "HDFC salary file"])
-      expect(within(card(name)).getByText(/Not in the first release, by the owner's decision\./)).toBeTruthy();
+      expect(within(card(name)).getByText(/Not in the first release\./)).toBeTruthy();
     expect(within(card("Microsoft 365 sign-in")).getByText(/Planned for a later release\./)).toBeTruthy();
-    expect(within(card("TRACES")).getByText(/Waiting for the owner's decision/)).toBeTruthy();
+    expect(within(card("TRACES")).getByText(/Not decided yet\./)).toBeTruthy();
     expect(within(card("Jira Cloud")).getByText(/plain text/)).toBeTruthy();
     expect(container.textContent).not.toMatch(/Connected|Configure|Connect\b|Upload|API keys/);
     expect(await axeViolations(container)).toEqual([]);

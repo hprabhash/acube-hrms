@@ -72,7 +72,7 @@ describe("LoanSettingsForm", () => {
     });
     const user = userEvent.setup();
     const { container } = render(<LoanSettingsForm api={api} canManage />);
-    expect(await screen.findByText(/Source: Owner decision 2026-12-16 \(item 12\)/)).toBeTruthy();
+    expect(await screen.findByText(/Source: Default set on 16 Dec 2026/)).toBeTruthy();
     expect(screen.getByText("Provisional")).toBeTruthy();
     expect((screen.getByLabelText(/Offer salary advances/) as HTMLInputElement).checked).toBe(true);
     const offer = screen.getByLabelText(/Offer personal loans/) as HTMLInputElement;

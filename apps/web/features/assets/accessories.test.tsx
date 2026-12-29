@@ -271,7 +271,7 @@ describe("AccessorySettingsForm", () => {
     });
     const user = userEvent.setup();
     const { container } = render(<AccessorySettingsForm api={api} canManage />);
-    expect(await screen.findByText(/Source: Owner decision 2026-12-16 \(item 16\)/)).toBeTruthy();
+    expect(await screen.findByText(/Source: Default set on 16 Dec 2026/)).toBeTruthy();
     expect(screen.getByText("Provisional")).toBeTruthy();
     expect((screen.getByLabelText("Category 1") as HTMLInputElement).value).toBe("Mouse");
     expect(await axeViolations(container)).toEqual([]);

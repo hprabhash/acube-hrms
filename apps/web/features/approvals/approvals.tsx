@@ -43,6 +43,7 @@ import {
   settingsError,
   type DelegationDraft,
 } from "./approvals-logic";
+import { plainSource } from "@/lib/plain-source";
 
 // Outcomes are toasts (D-68); a refusal that blocks the settings form stays inline beside it.
 function Problem({ problem }: { problem: string | null }) {
@@ -120,7 +121,7 @@ export function ApprovalSettingsForm({ api, canManage }: { api: ApiClient; canMa
           Reminders, escalation and delegation
           <span className="rounded-full bg-ac-warning-soft px-2 py-0.5 text-[11px] font-medium text-ac-fg">Provisional</span>
         </h2>
-        <p className="text-[12px] text-ac-muted">Source: {s.source}.</p>
+        <p className="text-[12px] text-ac-muted">Source: {plainSource(s.source)}.</p>
         <p className="text-[12px] text-ac-muted">
           Reminder: {daysWords(s.reminderWorkingDays)}. Escalation to HR: {daysWords(s.escalationWorkingDays)}. Working days follow the
           company&apos;s weekly offs and company-wide holidays. Reminders and escalations arrive as in-app notifications.

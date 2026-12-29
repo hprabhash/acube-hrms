@@ -122,7 +122,7 @@ function ReportChart<T>({ label, rows, name, measure, measureText }: { label: st
     <div role="img" aria-label={summary} className="grid gap-2.5 border-t border-ac-border px-5 py-[18px]">
       {top.map((r, i) => (
         <div key={i} aria-hidden="true" className="grid grid-cols-[minmax(0,170px)_minmax(0,1fr)_90px] items-center gap-3 text-[13px] max-sm:grid-cols-[minmax(0,110px)_minmax(0,1fr)_64px]">
-          <span data-label={name(r)} className="truncate text-ac-fg before:content-[attr(data-label)]" />
+          <span data-label={name(r)} className="break-words text-ac-fg before:content-[attr(data-label)]" />
           <span className="h-3 overflow-hidden rounded-[3px] bg-ac-surface-2">
             <span
               className="block h-full rounded-[3px] bg-ac-c2 transition-[width] duration-(--duration-slow) ease-(--ease-out) motion-reduce:transition-none"
@@ -667,11 +667,9 @@ export function HeadcountResult({ r, exportButton }: Shown<HeadcountReport>) {
       exportButton={exportButton}
     >
       {rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="Nobody to count">
+        <EmptyState inCard title="Nobody to count">
             No one you can report on was employed that day.
           </EmptyState>
-        </div>
       ) : (
         <GroupTable
           label="Headcount by branch and department"
@@ -821,11 +819,9 @@ export function LeaveResult({ r, exportButton }: Shown<LeaveReport>) {
       exportButton={exportButton}
     >
       {rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No leave">
+        <EmptyState inCard title="No leave">
             No approved or waiting leave falls in this period.
           </EmptyState>
-        </div>
       ) : (
         <GroupTable
           label="Leave by type"
@@ -894,11 +890,9 @@ export function AttendanceResult({
       exportButton={exportButton}
     >
       {rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No check-ins">
+        <EmptyState inCard title="No check-ins">
             No one you can report on checked in during this period.
           </EmptyState>
-        </div>
       ) : (
         <GroupTable
           label="Attendance by branch and department"
@@ -962,11 +956,9 @@ export function TimesheetResult({ r, exportButton }: Shown<TimesheetReport>) {
       exportButton={exportButton}
     >
       {rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No hours">
+        <EmptyState inCard title="No hours">
             No submitted or approved hours fall in this period.
           </EmptyState>
-        </div>
       ) : (
         <GroupTable
           label="Timesheet hours by project"
@@ -1033,11 +1025,9 @@ export function BillableExpenseResult({ r, exportButton }: Shown<BillableExpense
       exportButton={exportButton}
     >
       {rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No billable expenses">
+        <EmptyState inCard title="No billable expenses">
             No claim billable to a client project falls in this period.
           </EmptyState>
-        </div>
       ) : (
         <GroupTable
           label="Billable expenses by project"
@@ -1126,11 +1116,9 @@ export function UtilisationResult({ r, exportButton }: Shown<UtilisationReport>)
         ]}
       />
       {people.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No one in this period">
+        <EmptyState inCard title="No one in this period">
             No one you can report on was employed in this period.
           </EmptyState>
-        </div>
       ) : (
         <GroupTable
           label="Utilisation by person"
@@ -1216,11 +1204,9 @@ export function AssetResult({ r, exportButton }: Shown<AssetReport>) {
         ]}
       />
       {categories.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No assets held or moved">
+        <EmptyState inCard title="No assets held or moved">
             No asset was held, handed over or returned in this period.
           </EmptyState>
-        </div>
       ) : (
         <GroupTable
           label="Assets by category"
@@ -1303,11 +1289,9 @@ export function HelpdeskResult({ r, exportButton }: Shown<HelpdeskReport>) {
         ]}
       />
       {categories.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No help desk queues">
+        <EmptyState inCard title="No help desk queues">
             This report counts the queues you handle. Ask an administrator if you should handle one.
           </EmptyState>
-        </div>
       ) : (
         <GroupTable
           label="Help desk by queue"
@@ -1374,11 +1358,9 @@ export function ClaimsAdvancesResult({ r, exportButton }: Shown<ClaimsAdvancesRe
         ]}
       />
       {claims.length + advances.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No claims or advances">
+        <EmptyState inCard title="No claims or advances">
             No claim, advance or loan falls in this period.
           </EmptyState>
-        </div>
       ) : (
         <>
           {claims.length > 0 && (

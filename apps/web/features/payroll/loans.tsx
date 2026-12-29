@@ -429,7 +429,7 @@ function Planner({ api, mine, onRequest }: { api: ApiClient; mine: Mine; onReque
                     months === m && "border-ac-primary bg-ac-primary-soft font-semibold text-ac-primary-soft-fg",
                   )}
                 >
-                  {m} months
+                  {m === 1 ? "1 month" : `${m} months`}
                 </button>
               ))}
             </RadioGroup>
@@ -814,7 +814,7 @@ function RequestForm({ api, mine, preset, onClose, onDone }: { api: ApiClient; m
       </div>
       <div className="grid gap-1.5">
         <span className="text-[13px] font-semibold text-ac-fg">Recover over{req}</span>
-        <Segmented label="Recover over" value={months} options={chips(rule, kind).map((m) => [m, `${m} months`] as [number, string])} onChange={setMonths} />
+        <Segmented label="Recover over" value={months} options={chips(rule, kind).map((m) => [m, m === 1 ? "1 month" : `${m} months`] as [number, string])} onChange={setMonths} />
         {err("months")}
       </div>
       <div className="grid gap-1.5">

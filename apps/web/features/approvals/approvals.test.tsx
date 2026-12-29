@@ -67,7 +67,7 @@ describe("ApprovalSettingsForm", () => {
     const { container } = render(<ApprovalSettingsForm api={api} canManage />);
     const reminder = await screen.findByLabelText("Remind the approver after (working days)");
     expect((reminder as HTMLInputElement).value).toBe("2");
-    expect(screen.getByText(/item 14/)).toBeTruthy();
+    expect(screen.getByText(/Default set on 16 Dec 2026; provisional/)).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
 
     const escalation = screen.getByLabelText("Escalate to HR after (working days)");

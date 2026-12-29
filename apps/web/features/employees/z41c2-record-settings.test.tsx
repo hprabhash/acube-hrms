@@ -30,7 +30,7 @@ describe("Employee records settings (Z-41c2)", () => {
     const { container } = render(<RecordSettingsForm api={api} canManage />);
     const days = await screen.findByLabelText("Remind this many days before a certification expires");
     expect((days as HTMLInputElement).value).toBe("60");
-    expect(screen.getByText(/Source: Design 2026-12-12/)).toBeTruthy();
+    expect(screen.getByText(/Source: Provisional default/)).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
     await userEvent.clear(days);
     await userEvent.type(days, "0");

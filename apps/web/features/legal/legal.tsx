@@ -20,6 +20,7 @@ import { call, failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { AreaLockNote, useAreaLock } from "@/features/policy-settings/area-lock";
 import { dayLabel } from "@/features/policy-settings/policy-settings-logic";
+import { plainSource } from "@/lib/plain-source";
 
 type LegalTexts = Schemas["LegalTexts"];
 export type LegalKind = "privacy" | "acceptable_use";
@@ -125,7 +126,7 @@ export function LegalSettingsForm({ api }: { api: ApiClient }) {
         <h2 id="legal-settings-h" className="text-[15px] font-semibold text-ac-fg">
           Privacy and acceptable use
         </h2>
-        <p className="text-[12px] text-ac-muted">Source: {s.source}.</p>
+        <p className="text-[12px] text-ac-muted">Source: {plainSource(s.source)}.</p>
         <p className="text-[12px] text-ac-muted">
           Your company&apos;s own texts, shown to everyone signed in on the Privacy and Acceptable use pages. Leave one blank and its page says
           it is still to be supplied. Each save is a new version{s.effectiveFrom ? `; in force from ${dayLabel(s.effectiveFrom)}` : ""}.

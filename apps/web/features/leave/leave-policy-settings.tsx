@@ -19,6 +19,7 @@ import { useDated } from "@/features/policy-settings/apply-from";
 import { closedLine, lockLine } from "@/features/policy-settings/policy-settings-logic";
 import { closeYear, getPolicy, listClosings, savePolicy, type LeavePolicy, type LeavePolicyValues, type LeaveYearClosing } from "./leave-client";
 import { HOUR_KEYS, POLICY_FIELDS, carryForwardLine, closingProblem, closingTotals, lawLabel, policyProblem } from "./leave-policy-logic";
+import { plainSource } from "@/lib/plain-source";
 
 // A refusal that blocks the form stays here beside it; a saved or closed outcome is a toast (D-68).
 function Notice({ problem }: { problem: string | null }) {
@@ -159,7 +160,7 @@ function PolicyForm({ api, canManage, today }: { api: ApiClient; canManage: bool
           <p className="flex items-start gap-1.5 rounded-md bg-ac-warning-soft px-2 py-1 text-[12px] text-ac-fg">
             <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-ac-warning" />
             <span>
-              Below the minimum of {w.minimum} ({w.source})
+              Below the minimum of {w.minimum} ({plainSource(w.source)})
             </span>
           </p>
         )}
@@ -176,7 +177,7 @@ function PolicyForm({ api, canManage, today }: { api: ApiClient; canManage: bool
             <span className="rounded-full bg-ac-warning-soft px-2 py-0.5 text-[11px] font-medium text-ac-fg">Provisional</span>
           </h2>
           <p className="text-[12px] text-ac-muted">
-            Company settings, to be confirmed by the CA or legal adviser. Source: {p.source}.
+            Company settings, to be confirmed by the CA or legal adviser. Source: {plainSource(p.source)}.
           </p>
           <p className="text-[12px] text-ac-muted">{carryForwardLine(p)}</p>
           {closed && <p className="text-[12px] text-ac-muted">{closed}</p>}

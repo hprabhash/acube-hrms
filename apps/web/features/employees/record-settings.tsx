@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
 import { STRENGTH_LABELS, type ProfileStrengthItem } from "./employees-client";
 import { dayLabel, lockLine } from "@/features/policy-settings/policy-settings-logic";
+import { plainSource } from "@/lib/plain-source";
 
 type RecordSettings = Schemas["EmployeeRecordSettings"];
 
@@ -62,7 +63,7 @@ function StrengthItems({ api, s, etag, editable, onSaved }: { api: ApiClient; s:
           <span className="rounded-full bg-ac-warning-soft px-2 py-0.5 text-[11px] font-medium text-ac-fg">Provisional</span>
         </h2>
         <p className="text-[12px] text-ac-muted">
-          The items each profile&apos;s strength counts. A profile shows each as done or missing, never its value. All ten by default (owner decision D-80 (1)).
+          The items each profile&apos;s strength counts. A profile shows each as done or missing, never its value. All ten by default.
         </p>
       </div>
       <form
@@ -170,7 +171,7 @@ export function RecordSettingsForm({ api, canManage }: { api: ApiClient; canMana
           Expiry reminders
           <span className="rounded-full bg-ac-warning-soft px-2 py-0.5 text-[11px] font-medium text-ac-fg">Provisional</span>
         </h2>
-        <p className="text-[12px] text-ac-muted">Source: {s.source}.</p>
+        <p className="text-[12px] text-ac-muted">Source: {plainSource(s.source)}.</p>
         <p className="text-[12px] text-ac-muted">
           Each person is reminded once, by notification and email, this many days before a certification, their passport or a visa on
           their profile expires; it shows Renew soon from then. In force{s.effectiveFrom ? ` from ${dayLabel(s.effectiveFrom)}` : " from the start"}.

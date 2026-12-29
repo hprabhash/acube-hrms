@@ -104,13 +104,11 @@ export function LicenceList({
       ) : state.kind !== "ok" ? (
         <ErrorState message={failMessage(state)} onRetry={reload} />
       ) : rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No software licences yet">
+        <EmptyState inCard title="No software licences yet">
             {canManage
               ? "Add a licence with how many seats it has, then give the seats to people."
               : "IT has not added any software licences yet."}
           </EmptyState>
-        </div>
       ) : (
         <ScrollRegion label="Software licences, scrollable">
           <table
@@ -420,11 +418,9 @@ export function LicencePage({
           Seats
         </h2>
         {l.seatList.length === 0 ? (
-          <div className="border-t border-ac-border">
-            <EmptyState title="No seats given yet">
+          <EmptyState inCard title="No seats given yet">
               {canManage ? "Give a seat to the first person." : "IT has not given any seats yet."}
             </EmptyState>
-          </div>
         ) : (
           <ScrollRegion label="Seats, scrollable">
             <table aria-label="Seats" className="w-full min-w-[560px] border-t border-ac-border text-[13px]">

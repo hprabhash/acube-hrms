@@ -108,7 +108,7 @@ export function ReportLibrary({
         >
           {i.name}
         </button>
-        <span id={`${nameId}-d`} className="mt-px block truncate text-[11.5px] text-ac-muted">
+        <span id={`${nameId}-d`} className="mt-px block text-[11.5px] leading-4 break-words text-ac-muted">
           {i.desc}
         </span>
         {favourites && onStar && (
@@ -276,7 +276,7 @@ function ItemText({ name, desc }: { name: string; desc: string }) {
   return (
     <span className="min-w-0 flex-1">
       <span className="block truncate text-[13px] font-medium text-ac-fg">{name}</span>
-      <span className="mt-px block truncate text-[11.5px] text-ac-muted">{desc}</span>
+      <span className="mt-px block text-[11.5px] leading-4 break-words text-ac-muted">{desc}</span>
     </span>
   );
 }

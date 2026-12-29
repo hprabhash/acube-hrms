@@ -19,7 +19,7 @@ export default async function PayrollSettlementsPage() {
       <PageMain>
         <PageHeader
           title="Payroll runs"
-          description="Full-and-final settlements of leavers: start one once the last working day has passed, have someone else approve it, then pay it with the bank advice. The rules are provisional defaults until the owner approves them."
+          description="Full-and-final settlements of leavers: start one once the last working day has passed, have someone else approve it, then pay it with the bank advice. The rules are provisional defaults until your payroll adviser confirms them."
         />
         {canAll("payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve") ? (
           <>

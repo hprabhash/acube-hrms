@@ -60,10 +60,10 @@ const WHAT: Record<Key, string> = {
 
 const WHY: Partial<Record<Integration["reason"], string>> = {
   deferred: "Planned for a later release.",
-  blocked: "Waiting for the owner's decision on which integrations come first.",
+  blocked: "Not decided yet.",
   not_planned: "Not planned: timesheets keep the Jira reference as plain text.",
   // IMP-153 (owner decision 2026-12-16, item 20).
-  not_in_first_release: "Not in the first release, by the owner's decision.",
+  not_in_first_release: "Not in the first release.",
 };
 
 export type Card = {
@@ -79,7 +79,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export function cardOf(i: Integration): Card {
   const description = WHAT[i.key];
   if (i.status === "not_available") {
-    return { status: "Not available", tone: "neutral", description: `${description} ${WHY[i.reason] ?? ""}`.trim(), detail: `Source: ${i.source}` };
+    return { status: "Not available", tone: "neutral", description: `${description} ${WHY[i.reason] ?? ""}`.trim(), detail: "Nothing to set up." };
   }
   switch (i.key) {
     case "google_sign_in": {

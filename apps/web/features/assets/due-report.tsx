@@ -62,11 +62,9 @@ export function AssetDueReport({ api, today }: { api: ApiClient; today: string }
       ) : state.kind !== "ok" ? (
         <ErrorState message={failMessage(state)} onRetry={reload} />
       ) : rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title={`Nothing due in the next ${within} days`}>
+        <EmptyState inCard title={`Nothing due in the next ${within} days`}>
             No device in your branches has a warranty ending or a refresh due in that time.
           </EmptyState>
-        </div>
       ) : (
         <ScrollRegion label="Devices due, scrollable">
           <table aria-label="Devices due" className="w-full min-w-[720px] border-t border-ac-border text-[13px]">

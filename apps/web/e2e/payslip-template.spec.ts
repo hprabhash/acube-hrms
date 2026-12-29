@@ -15,7 +15,7 @@ test("Payroll › Settings › Payslip template", async ({ page }, info) => {
   await page.getByRole("main").getByRole("link", { name: "Payslip template" }).click();
   await expect(page).toHaveURL(/\/payroll\/settings\/payslip-template$/);
   const main = page.getByRole("main");
-  await expect(main.getByText(/Source: The design's payslip template/)).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByText(/Source: The standard payslip template/)).toBeVisible({ timeout: 15_000 });
   await expect(main.getByRole("link", { name: /Regular payslip/ })).toHaveAttribute("aria-current", "true");
   await expect(main.getByRole("switch")).toHaveCount(8);
   await expect(main.getByRole("switch", { name: "PAN" })).toHaveAttribute("aria-checked", "true");

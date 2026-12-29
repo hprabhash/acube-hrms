@@ -17,6 +17,7 @@ import { getHelpdeskSettings, saveHelpdeskSettings, type HelpdeskSettings } from
 import { targetWords } from "./helpdesk-logic";
 import { AreaLockNote, useAreaLock } from "@/features/policy-settings/area-lock";
 import { Busy } from "@/components/app/busy";
+import { plainSource } from "@/lib/plain-source";
 
 type Key = "urgent" | "high" | "normal" | "low" | "reopenDays" | "dueSoonPercent";
 type Values = Record<Key, string>;
@@ -72,8 +73,8 @@ export function HelpdeskSettingsView({ api, manages }: { api: ApiClient; manages
       <>
         <p role="note" className="rounded-[10px] bg-ac-info-soft px-3.5 py-3 text-[13px] text-ac-fg-2">
           <b className="font-semibold text-ac-fg">Source: </b>
-          <span>{s.source}</span>
-          {s.isDefault && <span>{". These are provisional defaults until the owner approves them."}</span>}
+          <span>{plainSource(s.source)}</span>
+          {s.isDefault && <span>{". These are provisional defaults until your company confirms them."}</span>}
         </p>
         <AreaLockNote lock={lock} />
         {manages && !lock ? (

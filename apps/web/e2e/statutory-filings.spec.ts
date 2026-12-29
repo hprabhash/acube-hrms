@@ -52,7 +52,7 @@ test("Payroll › Settings › Statutory outputs", async ({ page }, info) => {
   await signInAs(page, "e2e-payroll");
   await page.goto("/payroll/settings/statutory-outputs");
   const main = page.getByRole("main");
-  await expect(main.getByText(/Source: Owner decision 2026-12-16 \(item 25, F5\)/)).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByText(/Source: Default set on 16 Dec 2026/)).toBeVisible({ timeout: 15_000 });
   await expect(main.getByLabel(/Round half days up/)).toBeChecked();
   // IMP-191: the EPS age limit and the professional tax statement period.
   await expect(main.getByLabel("EPS stops at age")).toHaveValue("58");

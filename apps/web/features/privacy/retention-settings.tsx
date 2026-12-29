@@ -33,6 +33,7 @@ import {
   type RetentionPeriods,
   type RetentionSettings,
 } from "./privacy-client";
+import { plainSource } from "@/lib/plain-source";
 
 type Row = { on: boolean; months: string };
 
@@ -53,11 +54,11 @@ function CategoryText({ c, edit }: { c: RetentionCategory; edit?: TermsEdit }) {
     <div className="grid gap-1 text-[13px]">
       <p className="text-ac-fg">{c.covers}</p>
       {c.countsFrom && <p className="text-[12px] text-ac-muted">Counts from: {c.countsFrom}.</p>}
-      <p className="text-[12px] text-ac-muted">Legal basis: {c.legalBasis}</p>
+      <p className="text-[12px] text-ac-muted">Legal basis: {plainSource(c.legalBasis)}</p>
       {c.recommendedMonths != null && (
         <p className="text-[12px] text-ac-muted">Suggested period: {periodLabel(c.recommendedMonths).toLowerCase()} (a suggestion only; it never applies by itself).</p>
       )}
-      <p className="text-[12px] text-ac-muted">Source: {c.source}{c.customised ? "; the company's own terms" : ""}.</p>
+      <p className="text-[12px] text-ac-muted">Source: {plainSource(c.source)}{c.customised ? "; the company's own terms" : ""}.</p>
       {edit?.terms.canEdit && (
         <div>
           <button type="button" className={cn(buttonClass, "mt-1")} aria-label={`Edit terms: ${c.title}`} onClick={() => setOpen(true)}>
@@ -381,7 +382,7 @@ export function RetentionSettingsPage({ api, canManage }: { api: ApiClient; canM
           {s.safetyDelayDays} days, so a mistake can be undone before anything is deleted. These settings are not legal advice: the legal adviser
           confirms each category and period, and nothing here claims compliance with the DPDP Act or any other law.
         </Notice>
-        <p className="text-[12px] text-ac-muted">Source: {s.source}.</p>
+        <p className="text-[12px] text-ac-muted">Source: {plainSource(s.source)}.</p>
         <TermsStatus edit={edit} />
         {lock && (
           <p role="note" className="flex items-start gap-2 rounded-lg border border-ac-border bg-ac-surface-2 px-4 py-3 text-[13px] text-ac-fg">

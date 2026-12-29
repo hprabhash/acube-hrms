@@ -348,13 +348,11 @@ export function AssetInventory({
       ) : state.kind !== "ok" ? (
         <ErrorState message={failMessage(state)} onRetry={reload} />
       ) : rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No devices">
+        <EmptyState inCard title="No devices">
             {q || status || category || branchId
               ? "Nothing matches. Clear a filter or search for something else."
               : "Add the first device to start the inventory."}
           </EmptyState>
-        </div>
       ) : view === "cards" ? (
         <AssetCards groups={groups} group={group} today={today} />
       ) : (
@@ -1235,12 +1233,10 @@ function AssetDevice({
           Assignment and recovery history
         </h2>
         {a.custody.length === 0 ? (
-          <div className="border-t border-ac-border">
-            <EmptyState title="Never handed over">
+          <EmptyState inCard title="Never handed over">
               When IT hands this device to someone, the handover and its return
               are kept here.
             </EmptyState>
-          </div>
         ) : (
           <ol aria-label="Handovers" className="grid gap-0 border-t border-ac-border px-5 py-4">
             {a.custody.map((c, i) => (

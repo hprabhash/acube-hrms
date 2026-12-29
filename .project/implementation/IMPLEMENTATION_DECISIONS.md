@@ -9390,3 +9390,20 @@ The owner approved these three changes on 2026-12-29. They depart from the 2026-
 - **HR's view of a profile:** Profile strength counts what is missing instead of telling HR to complete it "so HR can verify faster"; no mobile number is said in words; statutory IDs are three to a row; no leave adjustments is one line, not a card in a card.
 - **People overview, corrected:** a viewer without organization.structure.view was told the branch list "could not be loaded" and to reload, which could never help. They now see no branch choice and no such note; a real failure still says so. No permission changed. "Open positions are not built yet" is no longer shown.
 - **Checked:** the four new checks failed first; the employee, reports and leave tests, types and lint pass. Seen on desktop and phone in light, and the list on desktop in dark. Browser specs are left to CI.
+
+## IMP-429: Every screen checked, with fixes (2026-12-29)
+
+The owner asked for every screen to be checked and fixed without asking page by page. About 125 screens in both companies and the platform area, and about 50 dialogs and sheets, were opened on desktop and phone widths; the screens were also checked with axe in light and dark.
+
+- **Sources in plain words, a display change only (X-32 still holds):** settings pages printed the project's own references ("Owner decision 2026-12-16 (item 14); provisional default (BR-APR-001)"). `lib/plain-source.ts` drops decision numbers, rule codes and design file names when a source is shown. The date, "provisional", who still confirms a value, and every law and notification stay. The API, the database and the audit log keep the full source.
+- **"Until the owner approves them"** now names who confirms a value for the company reading it: the company, or its payroll adviser. No value and no approval state changed.
+- **Integrations, a departure from IMP-153's wording:** a card that is not available says so and why, without "by the owner's decision" and without a reference.
+- **Help desk queue:** the Status column has a fixed width; its label ran under Open at 1440px.
+- **Statutory filings:** the period is under the filing's name, so Mark filed is visible without scrolling sideways; where the due dates come from opens on request.
+- **Holidays without access:** someone without `holidays.view` saw "could not be loaded. You don't have permission" on the dashboard, Leave and My profile. The holiday part is left out for them; a real failure still says so. No permission changed.
+- **Gratuity chart:** years before eligibility read as 0 with a line saying nothing is payable yet, where "0.00L" after today's bar looked like a loss. The figures are the API's, unchanged.
+- **Shared parts:** fields side by side stay level when only one has a hint; the settings menu shows its descriptions whole; an empty list in a titled card is not a second card; lines under figures and names wrap instead of being cut; emails and codes are not broken mid-word.
+- **Header actions:** Import opening balances, Import year-to-date figures and Import salaries are buttons in the page header; they were loose links.
+- **Printed settlement statement:** its footer no longer carries a rule code. It still says the rules are provisional and that it is no statement of statutory compliance.
+- **Project page:** the project's name is the page heading; the tile shows its initials, where it cut the code ("BP-TR" for BP-TRACK); empty lists are not a second card; the header fits a phone.
+- **Checked:** the six screen tests and the project page's failed first; the wording rule's first cases were written together with it. The full web run passed 2,757 tests and failed 19, all of them on the old source wording or the rule's last change; those are corrected and pass, and each still checks that a source is shown.

@@ -25,6 +25,7 @@ import {
   showOf,
   type SlipShow,
 } from "./payslip-template-client";
+import { plainSource } from "@/lib/plain-source";
 
 function Switch({ id, on, disabled, onFlip }: { id: string; on: boolean; disabled: boolean; onFlip: () => void }) {
   return (
@@ -136,7 +137,7 @@ export function PayslipTemplateForm({ api, canManage }: { api: ApiClient; canMan
               <span className="rounded-full bg-ac-warning-soft px-2 py-0.5 text-[11px] font-medium text-ac-fg">Provisional</span>
             </h2>
             <p className={subClass}>Earnings and deductions always appear. Choose the extra details.</p>
-            <p className={subClass}>Source: {t.source}.</p>
+            <p className={subClass}>Source: {plainSource(t.source)}.</p>
           </div>
           <ul>
             {SLIP_OPTIONS.map((o, i) => (
