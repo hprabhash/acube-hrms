@@ -360,7 +360,7 @@ export function MyLeave({
                   // Z-30a2: a certificate is attached to pending or approved leave only.
                   const open = r.status === "pending" || r.status === "approved";
                   return (
-                    <tr key={r.id} role="row" className="border-b border-ac-border last:border-0">
+                    <tr key={r.id} role="row" className={cn("border-b border-ac-border last:border-0", r.certificateMissing && open && "ac-stack-wide")}>
                       <td role="cell" className={tdClass}>
                         <div className="flex items-center gap-3">
                           <TypeIcon code={r.leaveType.code} paid={r.leaveType.paid} />
@@ -379,7 +379,7 @@ export function MyLeave({
                       <td role="cell" className={tdClass}>
                         <div className="grid justify-items-start gap-0.5">
                           <RequestStatus status={r.status} secondStep={r.secondStep} />
-                          {saysMore(r.decisionComment, r.status) && <span className="max-w-[220px] truncate text-[12px] text-ac-muted">{r.decisionComment}</span>}
+                          {saysMore(r.decisionComment, r.status) && <span className="max-w-[220px] truncate text-[12px] text-ac-muted max-sm:max-w-[150px]">{r.decisionComment}</span>}
                           {r.certificateMissing && open && <span className="text-[12px] font-medium text-ac-warning">Certificate missing</span>}
                           <LeaveDocumentLinks api={api} documents={r.documents} />
                         </div>
@@ -832,7 +832,7 @@ function WorkFromHomeSection({
                     <td role="cell" className={tdClass}>
                       <div className="grid justify-items-start gap-0.5">
                         <RequestStatus status={r.status} secondStep={r.secondStep} />
-                        {saysMore(r.decisionComment, r.status) && <span className="max-w-[220px] truncate text-[12px] text-ac-muted">{r.decisionComment}</span>}
+                        {saysMore(r.decisionComment, r.status) && <span className="max-w-[220px] truncate text-[12px] text-ac-muted max-sm:max-w-[150px]">{r.decisionComment}</span>}
                       </div>
                     </td>
                     <td role="cell" className={cn(tdClass, "text-right")}>

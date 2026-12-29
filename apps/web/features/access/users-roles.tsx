@@ -856,10 +856,10 @@ function PersonAccess({
 
   return (
     <section aria-label={`${name}'s access`} className={cn(cardClass, "min-w-0")}>
-      <div className="grid gap-4 border-b border-ac-border px-5 py-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 border-b border-ac-border px-5 py-4">
         <div className="flex items-start gap-3">
           <Avatar name={name} />
-          <div className="grid min-w-0 gap-1">
+          <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] gap-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-[16px] font-semibold break-words text-ac-fg">{name}</h2>
               <StatusPill status={account.status} />

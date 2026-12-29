@@ -457,6 +457,9 @@
   .ac-stack > tbody > tr > td:nth-child(2) { grid-area: 2 / 1; }
   .ac-stack > tbody > tr > td:nth-child(3) { grid-area: 1 / 2; max-width: 150px; align-self: start; justify-self: end; }
   .ac-stack > tbody > tr > td:nth-child(4) { grid-area: 2 / 2; }
+  /* IMP-429: a row with more than two actions gives them a line of their own. */
+  .ac-stack > tbody > tr.ac-stack-wide > td:nth-child(2) { grid-column: 1 / -1; }
+  .ac-stack > tbody > tr.ac-stack-wide > td:nth-child(4) { grid-area: 3 / 1 / auto / -1; }
 }
 
 /* IMP-422: a weekend on the timesheet: the quiet surface with fine diagonal lines, no colour of its own

@@ -1005,7 +1005,7 @@ function Projects({ api, today }: { api: ApiClient; today: string }) {
                     aria-hidden="true"
                     className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-[4px] bg-ac-primary-soft text-[11px] font-bold text-ac-primary-soft-fg uppercase"
                   >
-                    {a.project.code.slice(0, 3)}
+                    {a.project.code.replace(/[^\p{L}\p{N}]/gu, "").slice(0, 3)}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] font-medium text-ac-fg">
