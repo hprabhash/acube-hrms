@@ -327,12 +327,20 @@ export function EntriesTable({
                     role="cell"
                     className="ml-auto inline-flex items-center gap-2.5"
                   >
-                    <span className="num text-[13px] text-ac-muted">
-                      Day total{" "}
-                      <strong className="font-semibold text-ac-fg">
-                        {hrs(sumHours(es, "actualHours"))}
-                      </strong>
-                    </span>
+                    {/* A day without entries is this one row (IMP-421): the words stand where the
+                        total would, not on a second row under it. */}
+                    {es.length === 0 ? (
+                      <span className="text-[13px] text-ac-muted">
+                        {d > today && !isWeekend(d) ? "Not logged yet" : d === today && canEdit ? "No entries yet" : "No entries"}
+                      </span>
+                    ) : (
+                      <span className="num text-[13px] text-ac-muted">
+                        Day total{" "}
+                        <strong className="font-semibold text-ac-fg">
+                          {hrs(sumHours(es, "actualHours"))}
+                        </strong>
+                      </span>
+                    )}
                     {canEdit && (
                       <button
                         type="button"
@@ -408,20 +416,6 @@ export function EntriesTable({
                     </div>
                   </div>
                 ))}
-                {es.length === 0 && (
-                  <div
-                    role="row"
-                    className="border-t border-ac-border px-4 py-3 text-[13px] text-ac-muted"
-                  >
-                    <span role="cell">
-                      {isWeekend(d)
-                        ? "No entries — weekend"
-                        : d > today
-                          ? "Not logged yet"
-                          : "No entries"}
-                    </span>
-                  </div>
-                )}
               </div>
             );
           })}
@@ -439,10 +433,10 @@ export function EntriesTable({
                 {n} {n === 1 ? "entry" : "entries"}
               </span>
               <span role="cell" className="num text-right text-ac-muted">
-                {hrs(sumHours(week.entries, "estimatedHours"))}
+                {sumHours(week.entries, "estimatedHours").toFixed(2)}
               </span>
               <span role="cell" className="num text-right">
-                {hrs(sumHours(week.entries, "actualHours"))}
+                {sumHours(week.entries, "actualHours").toFixed(2)}
               </span>
               {done && <span role="cell" />}
               <span role="cell" />
@@ -522,7 +516,7 @@ export function MobileWeek({
               onClick={() => onSelect(d)}
               onKeyDown={(ev) => onKey(ev, i)}
               className={cn(
-                "flex h-16 min-w-0 flex-col items-center gap-0.5 rounded-sm border py-1.5 outline-none transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                "flex h-16 min-w-0 flex-col items-center justify-center gap-0.5 rounded-sm border py-1.5 outline-none transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
                 on
                   ? "border-ac-primary bg-ac-primary text-ac-primary-fg"
                   : cn(
@@ -532,7 +526,7 @@ export function MobileWeek({
                     ),
               )}
             >
-              <span aria-hidden="true" className="text-[11px] font-semibold">
+              <span aria-hidden="true" className="text-[11px] leading-[14px] font-semibold">
                 {weekdayShort(d)}
               </span>
               <span
@@ -544,7 +538,7 @@ export function MobileWeek({
               <span
                 aria-hidden="true"
                 className={cn(
-                  "num text-[10px]",
+                  "num text-[10px] leading-[14px]",
                   on ? "text-ac-primary-fg" : "text-ac-muted",
                 )}
               >

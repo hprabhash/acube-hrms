@@ -345,7 +345,8 @@ export function MyTimesheet({
 
   const band = w && (
     <div className="flex flex-wrap items-center gap-x-[18px] gap-y-2.5 rounded-b-[14px] border-t border-ac-border bg-ac-surface-2 px-5 py-[11px] text-[13px]">
-      <WeekBadge status={w.status} dot />
+      {/* On the band's own grey, Draft's grey badge needs an edge to be seen (IMP-421). */}
+      <WeekBadge status={w.status} dot className={w.status === "draft" ? "border border-ac-border-strong bg-ac-card" : undefined} />
       {w.late && <WeekFlag kind="late" />}
       {w.overdue && <WeekFlag kind="overdue" />}
       <span className="text-ac-fg-2">
@@ -372,7 +373,7 @@ export function MyTimesheet({
   const side = w && (
     <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-4">
       <WeekSummary week={w} today={today} />
-      {canEdit && <BeforeSubmit week={w} />}
+      {canEdit && <BeforeSubmit week={w} today={today} />}
       <RecentWeeks recent={recent} noRecord={NO_RECORD} onOpen={go} />
     </div>
   );

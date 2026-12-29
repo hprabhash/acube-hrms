@@ -25,6 +25,9 @@ test("my timesheet", async ({ page }, info) => {
   await expect(
     main.getByRole("region", { name: "Week summary" }),
   ).toContainText("Claims Portal");
+  // IMP-421: on a phone, each day's hours fit inside its tile.
+  const cut = await main.getByRole("tab").evaluateAll((els) => els.filter((el) => el.scrollHeight > el.clientHeight).map((el) => el.textContent));
+  expect(cut, "a day tile cuts its hours off").toEqual([]);
   // Z-34a (D-23 (1)): a project manager's question on the week.
   await expect(
     main.getByRole("list", { name: "Questions from project managers" }),

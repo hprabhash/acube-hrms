@@ -9308,3 +9308,11 @@ The owner approved these three changes on 2026-12-29. They depart from the 2026-
 - **Dashboard follow-up to IMP-418:** "Timesheet" and "Apply for leave" were 22px apart, under WCAG 2.2's 24px target size; CI's `announcements-pages` found it. They are 26px apart now.
 - **Development only:** Next.js's indicator is off; the page's security policy blocked its styles and left a grey box under every page in `next dev`.
 - **Checked:** new unit tests and phone-width browser checks failed first. Attendance, leave, on-duty and team browser specs on all six projects: 137 passed, 1 failed on a connection the test server dropped (`on-duty`, tablet-light), and that test then passed 4 of 4. Dashboard and announcements: 18 passed. Unit tests: dashboard 54, attendance 105, leave 110, all passed in small batches; run together on this busy machine, a few passed their 5-second limit.
+
+## IMP-421: Timesheet refinements from the live design session (2026-12-29)
+
+- **Entries table:** a day without entries is one row; its words ("No entries yet" today, "Not logged yet" ahead, "No entries" otherwise) stand where the day total would. This departs from Timesheet.dc.html, which gives each empty day a second row. The week total is written as its columns are ("8.50").
+- **Before you submit:** days still to come are named apart ("Wed, Thu, Fri are still to come") instead of as days without entries. The checks and what blocks a submission are unchanged.
+- **Header band:** the Draft badge has an edge, since its grey was the band's own.
+- **Phone:** each day tile shows its hours whole; they ran past the tile's lower edge.
+- **Checked:** four unit tests failed first and pass now, with the other Timesheets unit tests (48 passed). Types pass. The new phone browser check was not seen failing first, and the browser specs were not run on this computer: a full antivirus scan was using most of the processor and the runs timed out. CI runs them.

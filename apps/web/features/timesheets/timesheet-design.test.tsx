@@ -239,7 +239,42 @@ describe("MyTimesheet: the design's week table", () => {
     expect(before.textContent).toContain(
       "Passed: No day goes over the 12 h daily limit.",
     );
-    expect(before.textContent).toContain("Note: Tue, Wed, Thu, Fri have no entries.");
+    // IMP-421: days still to come are named apart, not as days without entries.
+    expect(before.textContent).toContain(
+      "Note: Tue has no entries. That is allowed; add time if you worked. Wed, Thu, Fri are still to come.",
+    );
+  });
+
+  it("says a past week's empty days, and only what is to come when the week is filled so far (IMP-421)", async () => {
+    const { api: a } = api();
+    const { unmount } = render(<MyTimesheet api={a} today="2026-12-09" week="2026-11-30" timeZone={TZ} />);
+    const past = await screen.findByRole("region", { name: "Before you submit" });
+    expect(past.textContent).toContain("Note: Tue, Wed, Thu, Fri have no entries. That is allowed; add time if you worked.");
+    expect(past.textContent).not.toContain("to come");
+    unmount();
+    render(<MyTimesheet api={api().api} today="2026-11-30" timeZone={TZ} />);
+    const early = await screen.findByRole("region", { name: "Before you submit" });
+    expect(early.textContent).toContain("Note: Tue, Wed, Thu, Fri are still to come.");
+    expect(early.textContent).not.toContain("no entries");
+  });
+
+  it("gives a day without entries one row, with its words and Add (IMP-421)", async () => {
+    render(<MyTimesheet api={api().api} today="2026-12-01" timeZone={TZ} />);
+    const table = await screen.findByRole("table");
+    const day = (name: string) => within(table).getByRole("rowgroup", { name: `Entries on ${name}` });
+    for (const [name, words] of [["Tue 1 Dec", "No entries yet"], ["Wed 2 Dec", "Not logged yet"], ["Sat 5 Dec", "No entries"]] as const) {
+      expect(within(day(name)).getAllByRole("row")).toHaveLength(1);
+      expect(within(day(name)).getByText(words)).toBeTruthy();
+      expect(day(name).textContent).not.toContain("0 h");
+      expect(within(day(name)).getByRole("button", { name: `Add entry for ${name}` })).toBeTruthy();
+    }
+    expect(day("Mon 30 Nov").textContent).toContain("Day total 4.5 h");
+  });
+
+  it("writes the week total as its columns are written (IMP-421)", async () => {
+    render(<MyTimesheet api={api().api} today="2026-12-01" timeZone={TZ} />);
+    const row = (await screen.findByRole("rowheader", { name: "Week total" })).closest('[role="row"]')!;
+    expect(within(row as HTMLElement).getAllByRole("cell").map((c) => c.textContent)).toEqual(["", "1 entry", "4.00", "4.50", ""]);
   });
 
   it("confirms the submission in an alertdialog with Keep editing (UX-C-014)", async () => {

@@ -285,11 +285,16 @@ const CHECK = {
 } as const;
 
 /** The checks before submitting, each with its pass, blocking or note state (UX-C-010). */
-export function BeforeSubmit({ week }: { week: TimesheetWeek }) {
+export function BeforeSubmit({ week, today }: { week: TimesheetWeek; today: string }) {
   const days = weekDays(week.weekStart);
   const empty = days.filter(
     (d) => !isWeekend(d) && !week.entries.some((e) => e.workDate === d),
   );
+  // IMP-421: a day still to come is not a day without entries.
+  const missed = empty.filter((d) => d <= today);
+  const ahead = empty.filter((d) => d > today);
+  const names = (ds: string[]) => ds.map(weekdayShort).join(", ");
+  const be = (ds: string[], one: string, many: string) => (ds.length === 1 ? one : many);
   const limit = week.dailyLimitHours;
   const overLimit = days.filter(
     (d) =>
@@ -329,7 +334,12 @@ export function BeforeSubmit({ week }: { week: TimesheetWeek }) {
       ? { state: "ok", text: "Every weekday has an entry." }
       : {
           state: "note",
-          text: `${empty.map(weekdayShort).join(", ")} ${empty.length === 1 ? "has" : "have"} no entries. That is allowed; add time if you worked.`,
+          text: [
+            missed.length > 0 && `${names(missed)} ${be(missed, "has", "have")} no entries. That is allowed; add time if you worked.`,
+            ahead.length > 0 && `${names(ahead)} ${be(ahead, "is", "are")} still to come.`,
+          ]
+            .filter(Boolean)
+            .join(" "),
         },
   );
   return (
