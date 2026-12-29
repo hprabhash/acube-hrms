@@ -59,9 +59,9 @@ describe("the Today card with the day's shift", () => {
   afterEach(() => vi.useRealTimers());
 
   const props = { today: "2026-12-12", timeZone: TZ, greeting: "Good afternoon", firstName: "Asha", fullName: "Asha A", organization: "Acubetech", hasEmployee: true };
-  const route = (withShift: boolean) =>
+  const route = (withShift: boolean, punched = true) =>
     routedApi((c) => {
-      if (c.url === "/me/attendance/today") return [200, { date: "2026-12-12", checkedIn: true, locationRequested: false, punches: [{ id: "p1", source: "web", ...inAt }] }];
+      if (c.url === "/me/attendance/today") return [200, { date: "2026-12-12", checkedIn: punched, locationRequested: false, punches: punched ? [{ id: "p1", source: "web", ...inAt }] : [] }];
       if (c.url === "/me/attendance/days")
         return [200, { month: "2026-12", lateDays: 0, data: [{ date: "2026-12-12", kind: "working", shift: withShift ? shift : null }] }];
       return [404, { status: 404, title: "Not found" }];
@@ -78,6 +78,14 @@ describe("the Today card with the day's shift", () => {
     expect(within(today).getByText("18:30 · 4h 54m left")).toBeTruthy();
     expect(calls.find((c) => c.url === "/me/attendance/days")?.search).toContain("month=2026-12");
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("before the first check-in, says when the shift ends, or that none is scheduled (IMP-418)", async () => {
+    const { unmount } = render(<Dashboard api={route(true, false).api} {...props} />);
+    expect((await screen.findByText("Shift ends")).nextSibling?.textContent).toBe("18:30 · 4h 54m left");
+    unmount();
+    render(<Dashboard api={route(false, false).api} {...props} />);
+    expect((await screen.findByText("Shift")).nextSibling?.textContent).toBe("None scheduled today");
   });
 
   it("keeps the facts without a ring when the day has no shift", async () => {

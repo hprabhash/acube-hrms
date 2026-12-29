@@ -1,5 +1,6 @@
 // The dashboard (01-01; IMP-071): every card reads an existing endpoint, fails on its own and
 // links to its module. Against the fake API.
+import { readFileSync } from "node:fs";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -60,6 +61,8 @@ function api(over: { balances?: number; checkedIn?: boolean; feed?: number | typ
       const data = over.feed ?? FEED;
       return [200, { unread: data.filter((p) => !p.read).length, data }];
     }
+    if (c.url === "/retention-settings")
+      return [200, { categories: [{ key: "attendance", kind: "setting", title: "Attendance", covers: "x", countsFrom: "x", legalBasis: "x", source: "x", months: null, recommendedMonths: null, customised: false }] }];
     if (c.url === "/me/profile") return over.holdProfile ? new Promise<never>(() => {}) : [200, profile];
     if (c.url === "/me/leave/balances")
       return over.balances
@@ -495,6 +498,28 @@ describe("Dashboard", () => {
     expect(count("/me/holidays")).toBe(2); // this year and next, once each
   });
 
+  it("says what is known of the day before the first check-in, instead of an empty card (IMP-418)", async () => {
+    const { container } = render(<Dashboard api={api().api} {...props} />);
+    const today = screen.getByRole("region", { name: "Today" });
+    expect((await within(today).findByText("First check-in")).nextSibling?.textContent).toBe("Not yet");
+    expect(within(today).getByText("Worked today").nextSibling?.textContent).toBe("0h 0m");
+    // Where the person works, not where they are: nothing has been recorded yet.
+    expect(within(today).getByText("Office").nextSibling?.textContent).toBe("Chennai head office");
+    expect(within(today).queryByText("Location")).toBeNull();
+    // On a phone or tablet the card is as tall as its content, so these facts would only push the page down.
+    expect(within(today).getByText("First check-in").closest(".datt-row")?.className.split(" ")).toContain("datt-wait");
+    expect(readFileSync("features/dashboard/dashboard.css", "utf8")).toMatch(/@media \(max-width: 1023\.98px\) \{ \.ac-dash \.datt-wait \{ display: none; \} \}/);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("puts the retention reminder after every card, never between them (IMP-418; Z-42, D-19)", async () => {
+    render(<Dashboard api={api().api} {...props} canManageSettings />);
+    const reminder = await screen.findByRole("region", { name: "No data retention period is set" });
+    const rows = screen.getByTestId("dash-rows");
+    expect(rows.contains(reminder)).toBe(true);
+    expect(rows.lastElementChild).toBe(reminder);
+  });
+
   it("sends one check-in for a double click (CL-DASH-1 #5)", async () => {
     const { api: client, calls } = api();
     render(<Dashboard api={client} {...props} />);
@@ -525,11 +550,12 @@ describe("Dashboard", () => {
     expect(leave.querySelector("svg.lucide-calendar")).not.toBeNull();
     const sheet = screen.getByRole("link", { name: /Timesheet this week/ });
     expect(sheet.querySelector("svg.lucide-clipboard-list")).not.toBeNull();
-    // UX-A-024: "Apply" is a button-styled link that opens the apply dialog.
-    const balances = screen.getByRole("region", { name: "Leave balance" });
-    expect(within(balances).getByRole("link", { name: "Apply" }).getAttribute("href")).toBe("/leave?apply=1");
-    // D-78 (1): the leave year is the calendar year, so the note names it.
-    expect(within(balances).getByText(/· leave year Jan–Dec$/)).toBeTruthy();
+    // UX-A-024, changed by the owner on 2026-12-29 (IMP-418): the leave balance is shown once, by the
+    // hero's tile; the way to apply for leave is on the requests card.
+    expect(screen.queryByRole("region", { name: "Leave balance" })).toBeNull();
+    expect(screen.getAllByText("Leave balance")).toHaveLength(1);
+    const requests = screen.getByRole("region", { name: "Timesheets & requests" });
+    expect(within(requests).getByRole("link", { name: "Apply for leave" }).getAttribute("href")).toBe("/leave?apply=1");
     // UX-A-026: the project's code in the tile, not an icon.
     const projects = screen.getByRole("region", { name: "Assigned projects" });
     const tile = (await within(projects).findByText("POS Modernisation")).closest("li")!.querySelector("[aria-hidden=true]")!;

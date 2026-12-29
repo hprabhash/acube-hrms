@@ -9279,3 +9279,13 @@ The full database suite had not finished on fc53876e. Run now, it showed two tes
 - **CI time:** the browser job is split in four and records no video in CI; the database job's limit is 120 minutes.
 - **Local runs:** desktop-dark, tablet-light, tablet-dark and mobile-dark, 1,080 tests: 1,042 passed, 34 skipped, 4 failed. The four are visual comparisons of the dashboard and timesheet with baselines of 2026-12-28, run after midnight; the images differ in the current day only. Unit tests of the changed features: 681 passed.
 - **Not yet proven on Linux:** the database suite after its first step, the Go integration tests, and mobile sizes in the browser suite. KL-182 records an outdated attack script.
+
+## IMP-418: dashboard refinements from the live design session (2026-12-29)
+
+The owner approved these three changes on 2026-12-29. They depart from the 2026-12-12 design export, which stays the source for the rest of the page.
+
+- **Today card:** before the first check-in the card says what is known of the day (first check-in, worked today, the shift or that none is scheduled, the office), instead of leaving the height it shares with the hero empty. On a day with no shift the facts are rows across the card, before and after the check-in. Below the desktop layout the card is only as tall as its content, so those rows wait for the first check-in. If the month cannot be read, nothing is said of the shift.
+- **Data retention reminder (Z-42, D-19):** one slim row after every card, for the same people and under the same condition. The advice to review the periods with the legal adviser stays.
+- **Leave balance:** shown once, by the hero's tile. The export's Leave balance card (UX-A-024) is left out, and the allowance of each type is on Leave. "Apply for leave" is on the "Timesheets & requests" card.
+- **CI:** `check-sqlc.sh` stopped at 00290: six function bodies had no semicolon before `-- +goose StatementEnd`. PostgreSQL accepts that, sqlc does not. The semicolons are added; the functions are unchanged.
+- **Checked:** 52 dashboard unit tests; `dashboard-pages` and `shell` on all six browser projects (48 passed; the skips are the tests' own); web vitals for the dashboard on three sizes, layout shift 0.002 at most. The dashboard's Windows visual baselines are to be retaken when the design session ends.

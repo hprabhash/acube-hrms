@@ -81,9 +81,22 @@
   min-width: 0; display: flex; flex-direction: column; gap: 18px; padding: 20px; border: 1px solid var(--ac-border);
   border-radius: 12px; background: var(--ac-card); box-shadow: var(--ac-shadow);
 }
-.ac-dash .datt-row { display: flex; align-items: center; gap: 18px; }
+.ac-dash .datt-row { flex: 1 0 auto; display: flex; align-items: center; gap: 18px; }
 .ac-dash .datt-dl { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; margin: 0; }
 @media (max-width: 520px) { .ac-dash .datt-row { flex-direction: column; align-items: flex-start; } }
+/* IMP-418: a day with no shift has no ring: the facts are rows across the card, label and value at
+   its two sides, sharing the height the hero beside it gives the card. */
+.ac-dash .datt-plain { align-items: stretch; }
+.ac-dash .datt-plain .datt-dl { gap: 0; }
+.ac-dash .datt-plain .datt-dl > div {
+  flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 9px 0;
+  border-top: 1px solid var(--ac-border);
+}
+.ac-dash .datt-plain .datt-dl dt { flex: none; font-size: 13px; }
+.ac-dash .datt-plain .datt-dl dd { text-align: right; }
+/* Below the desktop layout the card is only as tall as its content: before the first check-in these
+   rows would only push the page down. */
+@media (max-width: 1023.98px) { .ac-dash .datt-wait { display: none; } }
 
 @media (max-width: 760px) {
   .ac-dash .dhero-tiles { grid-template-columns: 1fr; }

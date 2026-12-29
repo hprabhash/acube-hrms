@@ -207,9 +207,6 @@ export function Dashboard(p: DashboardProps) {
     <EmployeeDashboard {...p} />
   ) : (
     <div className="ac-dash grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
-      <div className="lg:col-span-2 empty:hidden">
-        <RetentionReminder api={p.api} show={!!p.canManageSettings} />
-      </div>
       <Hero {...p} role={p.organization}>
         <Muted>
           Your account has no employee record, so leave, attendance, timesheet
@@ -217,6 +214,9 @@ export function Dashboard(p: DashboardProps) {
         </Muted>
       </Hero>
       <Notifications api={p.api} timeZone={p.timeZone} today={p.today} />
+      <div className="lg:col-span-2 empty:hidden">
+        <RetentionReminder api={p.api} show={!!p.canManageSettings} />
+      </div>
     </div>
   );
 }
@@ -348,16 +348,13 @@ function EmployeeDashboard(p: DashboardProps) {
       </div>
         }
       >
-      {/* UX-A-022: the export's rows (Main.dc.html L1113-1170): This week, Leave balance and
-          "Timesheets & requests" side by side at 1.5 / 1 / 1.1, then projects, holidays and
-          notifications at 1.2 / 1 / 1.2; each wraps under the others when there is no room. */}
-      {/* Z-42's reminder heads the rows below the hero, shown with them: above the hero, it
-          appeared once its answer came back and moved the whole dashboard down. */}
-      <SettledRetention api={api} show={!!p.canManageSettings} />
+      {/* UX-A-022: the export's rows (Main.dc.html L1113-1170): This week and "Timesheets &
+          requests" side by side at 1.5 / 1.1, then projects, holidays and notifications at
+          1.2 / 1 / 1.2; each wraps under the others when there is no room. The export's Leave
+          balance card between the first two is left out: it repeated the hero's tile (IMP-418). */}
       <SettledBy id="shared" states={[balances, weeks, holidays]} />
       <div className="flex flex-wrap items-stretch gap-5">
         <ThisWeek api={api} today={today} className="flex-[1.5_1_460px]" />
-        <LeaveBalances state={balances} year={year} className="flex-[1_1_300px]" />
         <Requests api={api} weeks={weeks} className="flex-[1.1_1_300px]" />
       </div>
       <div className="flex flex-wrap items-stretch gap-5">
@@ -368,6 +365,9 @@ function EmployeeDashboard(p: DashboardProps) {
       {/* An addition to the export (IMP-116 point 9): HR's pinned posts, in a row of their own
           after the export's rows, so the export's composition above is unchanged (UX-A-022). */}
       <PinnedAnnouncements api={api} timeZone={timeZone} />
+      {/* Z-42's reminder is for administrators, so it comes after the person's own cards
+          (IMP-418), and is shown with them, so its answer moves nothing (NFR-04a). */}
+      <SettledRetention api={api} show={!!p.canManageSettings} />
       </SettledRows>
     </div>
   );
@@ -626,6 +626,32 @@ function Today({
                 : "Not checked in yet";
           const view = dayShift ? shiftView(dayShift, t.punches, now, timeZone, t.checkedIn) : null;
           const worked = duration(workedMinutes(t.punches, now));
+          const started = t.punches.length > 0;
+          // The design's facts (Main.dc.html `.datt-dl`), with the location (Z-51g, IMP-365): the
+          // branch, and the latest punch's geofence result where it is on. Before the first punch
+          // (IMP-418) they say what is known of the day, and name the branch as the office, since
+          // nothing says yet where the person is.
+          const facts = started
+            ? [
+                { k: "First check-in", v: clock(t.punches.find((x) => x.direction === "in")?.punchedAt ?? t.punches[0]!.punchedAt, timeZone) },
+                { k: t.checkedIn ? "Worked so far" : "Worked today", v: worked },
+                {
+                  k: dayShift && t.checkedIn ? "Shift ends" : "Last check-out",
+                  v: (() => {
+                    if (view && t.checkedIn) return view.ends;
+                    const out = t.punches.filter((x) => x.direction === "out").at(-1);
+                    return out ? clock(out.punchedAt, timeZone) : "Not yet";
+                  })(),
+                },
+                ...(branch ? [{ k: "Location", v: locationText(branch, t.punches.at(-1)?.location) }] : []),
+              ]
+            : [
+                { k: "First check-in", v: "Not yet" },
+                { k: "Worked today", v: worked },
+                // Nothing is said of the shift when the month could not be read.
+                ...(view ? [{ k: "Shift ends", v: view.ends }] : month.kind === "ok" ? [{ k: "Shift", v: "None scheduled today" }] : []),
+                ...(branch ? [{ k: "Office", v: branch }] : []),
+              ];
           return (
             <>
               <div className="flex items-center gap-2.5">
@@ -637,35 +663,20 @@ function Today({
                   {words}
                 </span>
               </div>
-              {(view || t.punches.length > 0) && (
-                <div className="datt-row">
-                  {view && <ShiftRing view={view} worked={worked} />}
-                  {t.punches.length > 0 && (
-                    // The design's facts beside the ring (Main.dc.html `.datt-dl`), with the location
-                    // (Z-51g, IMP-365): the branch, and the latest punch's geofence result where it is on.
-                    <dl className="datt-dl">
-                      {[
-                        { k: "First check-in", v: clock(t.punches.find((x) => x.direction === "in")?.punchedAt ?? t.punches[0]!.punchedAt, timeZone) },
-                        { k: t.checkedIn ? "Worked so far" : "Worked today", v: worked },
-                        {
-                          k: dayShift && t.checkedIn ? "Shift ends" : "Last check-out",
-                          v: (() => {
-                            if (view && t.checkedIn) return view.ends;
-                            const out = t.punches.filter((x) => x.direction === "out").at(-1);
-                            return out ? clock(out.punchedAt, timeZone) : "Not yet";
-                          })(),
-                        },
-                        ...(branch ? [{ k: "Location", v: locationText(branch, t.punches.at(-1)?.location) }] : []),
-                      ].map((f) => (
-                        <div key={f.k} className="min-w-0">
-                          <dt className="text-[11px] text-ac-muted">{f.k}</dt>
-                          <dd className="text-[13px] font-semibold break-words text-ac-fg tabular-nums">{f.v}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  )}
-                </div>
-              )}
+              {/* Beside the ring the facts are one column; without it, rows across the card that
+                  share its height (IMP-418). Where the card is only as tall as its content (below
+                  the desktop layout), the rows wait for the first check-in. */}
+              <div className={cn("datt-row", !view && "datt-plain", !view && !started && "datt-wait")}>
+                {view && <ShiftRing view={view} worked={worked} />}
+                <dl className="datt-dl">
+                  {facts.map((f) => (
+                    <div key={f.k} className="min-w-0">
+                      <dt className="text-[11px] text-ac-muted">{f.k}</dt>
+                      <dd className="text-[13px] font-semibold break-words text-ac-fg tabular-nums">{f.v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
               {view?.line && <DayLine line={view.line} />}
               {error && (
                 <p role="alert" className="text-[13px] text-ac-error">
@@ -905,82 +916,6 @@ function DateTile({ date }: { date: string }) {
   );
 }
 
-function LeaveBalances({
-  state,
-  year,
-  className,
-}: {
-  state: Loaded<LeaveBalance[]>;
-  year: number;
-  className?: string;
-}) {
-  // Loading and failure are shown once, by the leave tile above, from the same load.
-  if (state.kind !== "ok") return null;
-  return (
-    <Card
-      title="Leave balance"
-      note={`Available days for ${year} · leave year Jan–Dec`}
-      // UX-A-024: the export's outlined 32px button; it opens the apply dialog on Leave.
-      action={
-        <Link href="/leave?apply=1" className={cn(buttonClass, "shrink-0 border-ac-border-strong")}>
-          Apply
-        </Link>
-      }
-      className={className}
-    >
-      {state.data.length === 0 ? (
-        <Muted>No leave types yet.</Muted>
-      ) : (
-        <ul className="grid gap-3.5">
-          {state.data.map((b) => {
-            const allowance =
-              b.allowance == null
-                ? null
-                : Number(b.allowance) + Number(b.adjusted);
-            const available = b.available == null ? null : Number(b.available);
-            const pct =
-              allowance && available != null
-                ? Math.max(
-                    0,
-                    Math.min(100, Math.round((available / allowance) * 100)),
-                  )
-                : 0;
-            return (
-              <li key={b.leaveType.id} className="grid gap-1.5">
-                <div className="flex justify-between gap-3 text-[13px]">
-                  <span className="text-ac-fg">{b.leaveType.name}</span>
-                  <span className="text-ac-muted tabular-nums">
-                    {available == null ? (
-                      "No allowance"
-                    ) : (
-                      <>
-                        <strong className="font-semibold text-ac-fg">{available}</strong>
-                        {` of ${allowance} days`}
-                      </>
-                    )}
-                  </span>
-                </div>
-                {available != null && (
-                  // UX-A-024: a 6px bar on the surface-2 track with the --c2 fill, radius 3.
-                  <span
-                    aria-hidden="true"
-                    className="h-1.5 overflow-hidden rounded-[3px] bg-ac-surface-2"
-                  >
-                    <span
-                      className="block h-full rounded-[3px] bg-(--ac-c2) transition-[width] duration-(--duration-slow) ease-(--ease-out)"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </span>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </Card>
-  );
-}
-
 function Requests({ api, weeks, className }: { api: ApiClient; weeks: Loaded<Weeks>; className?: string }) {
   const [leave, retry] = useLoad(() => myRequests(api), [api]);
   useSettled("requests", leave);
@@ -1017,7 +952,12 @@ function Requests({ api, weeks, className }: { api: ApiClient; weeks: Loaded<Wee
     <Card
       title="Timesheets & requests"
       note="Your submissions and where they are"
-      action={<MoreLink href="/timesheets">Timesheet</MoreLink>}
+      action={
+        <span className="flex shrink-0 flex-col items-end gap-0.5">
+          <MoreLink href="/timesheets">Timesheet</MoreLink>
+          <MoreLink href="/leave?apply=1">Apply for leave</MoreLink>
+        </span>
+      }
       className={className}
     >
       <Body state={state} retry={retry} what="requests">
