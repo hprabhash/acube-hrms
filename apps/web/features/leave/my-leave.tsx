@@ -12,6 +12,7 @@ import { CalendarDays, Check, HeartPulse, House, Search, Sun, Wallet } from "luc
 import { FormDrawer, TextAreaField } from "@/components/app/form-drawer";
 import {
   Busy,
+  EmptyLine,
   EmptyState,
   ErrorState,
   FormDialog,
@@ -68,6 +69,10 @@ const STATUS_LABEL: Record<LeaveRequest["status"], string> = {
   rejected: "Rejected",
   cancelled: "Cancelled",
 };
+
+/** A decision's comment is shown unless it only repeats the status beside it (IMP-420). */
+const saysMore = (comment: string | null | undefined, status: LeaveRequest["status"]) =>
+  !!comment && comment.trim().replace(/\.$/, "").toLowerCase() !== STATUS_LABEL[status].toLowerCase();
 
 /** Z-31c (D-21): "With HR" while a pending request waits for HR's second step. */
 export function RequestStatus({ status, secondStep }: { status: LeaveRequest["status"]; secondStep?: boolean }) {
@@ -334,31 +339,31 @@ export function MyLeave({
           </div>
         ) : (
           <ScrollRegion label="My requests, scrollable">
-            <table aria-label="My requests" className="w-full min-w-[640px] border-t border-ac-border text-[13px]">
-              <thead>
-                <tr className="border-b border-ac-border">
-                  <th scope="col" className={thClass}>
+            <table aria-label="My requests" role="table" className="ac-stack w-full sm:min-w-[640px] border-t border-ac-border text-[13px]">
+              <thead role="rowgroup">
+                <tr role="row" className="border-b border-ac-border">
+                  <th scope="col" role="columnheader" className={thClass}>
                     Request
                   </th>
-                  <th scope="col" className={thClass}>
+                  <th scope="col" role="columnheader" className={thClass}>
                     Dates
                   </th>
-                  <th scope="col" className={thClass}>
+                  <th scope="col" role="columnheader" className={thClass}>
                     Status
                   </th>
-                  <th scope="col" className={cn(thClass, "text-right")}>
+                  <th scope="col" role="columnheader" className={cn(thClass, "text-right")}>
                     <span className="sr-only">Action</span>
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {shown.map((r) => {
                   const cancellable = canCancel(r);
                   // Z-30a2: a certificate is attached to pending or approved leave only.
                   const open = r.status === "pending" || r.status === "approved";
                   return (
-                    <tr key={r.id} className="border-b border-ac-border last:border-0">
-                      <td className={tdClass}>
+                    <tr key={r.id} role="row" className="border-b border-ac-border last:border-0">
+                      <td role="cell" className={tdClass}>
                         <div className="flex items-center gap-3">
                           <TypeIcon code={r.leaveType.code} paid={r.leaveType.paid} />
                           <div className="grid min-w-0">
@@ -367,21 +372,21 @@ export function MyLeave({
                           </div>
                         </div>
                       </td>
-                      <td className={tdClass}>
+                      <td role="cell" className={tdClass}>
                         <div className="grid">
                           <span className="text-ac-fg">{dateRange(r)}</span>
                           <span className="text-[12px] text-ac-muted">{daysLabel(r.days)}</span>
                         </div>
                       </td>
-                      <td className={tdClass}>
+                      <td role="cell" className={tdClass}>
                         <div className="grid justify-items-start gap-0.5">
                           <RequestStatus status={r.status} secondStep={r.secondStep} />
-                          {r.decisionComment && <span className="max-w-[220px] truncate text-[12px] text-ac-muted">{r.decisionComment}</span>}
+                          {saysMore(r.decisionComment, r.status) && <span className="max-w-[220px] truncate text-[12px] text-ac-muted">{r.decisionComment}</span>}
                           {r.certificateMissing && open && <span className="text-[12px] font-medium text-ac-warning">Certificate missing</span>}
                           <LeaveDocumentLinks api={api} documents={r.documents} />
                         </div>
                       </td>
-                      <td className={cn(tdClass, "text-right")}>
+                      <td role="cell" className={cn(tdClass, "text-right")}>
                         <div className="flex flex-wrap items-start justify-end gap-2">
                         {r.certificateMissing && open && (
                           <AttachCertificate
@@ -424,7 +429,6 @@ export function MyLeave({
       <WorkFromHomeSection state={wfh} today={today} cancelling={cancelling} onCancel={(r) => void doCancelWfh(r)} onRetry={reloadWfh} />
       <CompOffSection api={api} today={today} />
       <MyEncashment api={api} />
-      <MaternityBenefits api={api} />
       </div>
       <aside aria-label="Holidays and your team" className="grid min-w-0 flex-[1_0_300px] content-start gap-4 lg:max-w-[360px]">
         <UpcomingHolidays api={api} today={today} />
@@ -432,6 +436,9 @@ export function MyLeave({
         <TeamAwayCard api={api} today={today} />
       </aside>
       </div>
+      {/* The benefits notice every employee can read (Z-29b), last and folded: it is long, and most visits
+          are for the balances and requests above (IMP-420). */}
+      <MaternityBenefits api={api} folded />
 
       {requestingWfh && (
         <WfhDialog
@@ -790,49 +797,47 @@ function WorkFromHomeSection({
       ) : state.kind !== "ok" ? (
         <ErrorState message={state.kind === "conflict" ? "Your account is not linked to an employee record." : failMessage(state)} onRetry={onRetry} />
       ) : rows.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No work from home requested">When you request work from home, your requests and their decisions appear here.</EmptyState>
-        </div>
+        <EmptyLine title="No work from home requested">When you request work from home, your requests and their decisions appear here.</EmptyLine>
       ) : (
         <ScrollRegion label="Work from home, scrollable">
-          <table aria-label="Work from home" className="w-full min-w-[560px] border-t border-ac-border text-[13px]">
-            <thead>
-              <tr className="border-b border-ac-border">
-                <th scope="col" className={thClass}>
+          <table aria-label="Work from home" role="table" className="ac-stack w-full sm:min-w-[560px] border-t border-ac-border text-[13px]">
+            <thead role="rowgroup">
+              <tr role="row" className="border-b border-ac-border">
+                <th scope="col" role="columnheader" className={thClass}>
                   Dates
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" role="columnheader" className={thClass}>
                   Reason
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" role="columnheader" className={thClass}>
                   Status
                 </th>
-                <th scope="col" className={cn(thClass, "text-right")}>
+                <th scope="col" role="columnheader" className={cn(thClass, "text-right")}>
                   <span className="sr-only">Action</span>
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {rows.map((r) => {
                 const cancellable = r.status === "pending" || (r.status === "approved" && r.startDate > today);
                 return (
-                  <tr key={r.id} className="border-b border-ac-border last:border-0">
-                    <td className={tdClass}>
+                  <tr key={r.id} role="row" className="border-b border-ac-border last:border-0">
+                    <td role="cell" className={tdClass}>
                       <div className="grid">
                         <span className="text-ac-fg">{wfhRange(r)}</span>
                         <span className="text-[12px] text-ac-muted">{daysLabel(String(r.days))}</span>
                       </div>
                     </td>
-                    <td className={tdClass}>
+                    <td role="cell" className={tdClass}>
                       <span className="block max-w-[260px] truncate">{r.reason}</span>
                     </td>
-                    <td className={tdClass}>
+                    <td role="cell" className={tdClass}>
                       <div className="grid justify-items-start gap-0.5">
                         <RequestStatus status={r.status} secondStep={r.secondStep} />
-                        {r.decisionComment && <span className="max-w-[220px] truncate text-[12px] text-ac-muted">{r.decisionComment}</span>}
+                        {saysMore(r.decisionComment, r.status) && <span className="max-w-[220px] truncate text-[12px] text-ac-muted">{r.decisionComment}</span>}
                       </div>
                     </td>
-                    <td className={cn(tdClass, "text-right")}>
+                    <td role="cell" className={cn(tdClass, "text-right")}>
                       {cancellable && (
                         <button
                           type="button"

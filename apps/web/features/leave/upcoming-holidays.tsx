@@ -60,7 +60,7 @@ export function UpcomingHolidays({ api, today }: { api: ApiClient; today: string
             </span>
             <span className="grid min-w-0 flex-1">
               <span className="text-[11px] font-semibold tracking-[.04em] text-ac-muted uppercase">Next holiday · {holidayIn(next.date, today)}</span>
-              <b className="truncate text-[15px] font-semibold text-ac-fg">{next.name}</b>
+              <b className="text-[15px] break-words font-semibold text-ac-fg">{next.name}</b>
               <span className="text-[12px] text-ac-muted">
                 {WEEKDAYS[at(next.date).getUTCDay()]}, {at(next.date).getUTCDate()} {MONTHS[at(next.date).getUTCMonth()]}
               </span>
@@ -75,7 +75,7 @@ export function UpcomingHolidays({ api, today }: { api: ApiClient; today: string
                     <small className="text-[10px] text-ac-muted uppercase">{MONTHS[at(h.date).getUTCMonth()]}</small>
                   </span>
                   <span className="grid min-w-0 flex-1">
-                    <strong className="truncate text-[13px] font-semibold text-ac-fg">{h.name}</strong>
+                    <strong className="text-[13px] break-words font-semibold text-ac-fg">{h.name}</strong>
                     <small className="text-[12px] text-ac-muted">
                       {WEEKDAYS[at(h.date).getUTCDay()]}, {at(h.date).getUTCDate()} {MONTHS[at(h.date).getUTCMonth()]} · {holidayIn(h.date, today)}
                     </small>

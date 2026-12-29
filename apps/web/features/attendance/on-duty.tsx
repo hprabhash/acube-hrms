@@ -7,7 +7,7 @@ import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { Check, MapPin } from "lucide-react";
 import { FormDrawer, Segmented, TextAreaField } from "@/components/app/form-drawer";
-import { Busy, EmptyState, ErrorState, LoadingRows, StatusPill, TextField, buttonClass, cardClass } from "@/components/app/kit";
+import { Busy, EmptyLine, ErrorState, LoadingRows, StatusPill, TextField, buttonClass, cardClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
 import { failMessage } from "@/lib/api-result";
@@ -52,50 +52,48 @@ export function OnDutySection({ api, today, onChanged }: { api: ApiClient; today
       ) : state.kind !== "ok" ? (
         <ErrorState message={state.kind === "conflict" ? "Your account is not linked to an employee record." : failMessage(state)} onRetry={reload} />
       ) : state.data.data.length === 0 ? (
-        <div className="border-t border-ac-border">
-          <EmptyState title="No on-duty requests yet">When you ask to be on duty, it appears here with its decision.</EmptyState>
-        </div>
+        <EmptyLine title="No on-duty requests yet">When you ask to be on duty, it appears here with its decision.</EmptyLine>
       ) : (
         <ScrollRegion label="My on-duty requests, scrollable">
-          <table aria-label="My on-duty requests" className="w-full min-w-[620px] border-t border-ac-border text-[13px]">
-            <thead>
-              <tr className="border-b border-ac-border">
-                <th scope="col" className={thClass}>
+          <table aria-label="My on-duty requests" role="table" className="ac-stack w-full sm:min-w-[620px] border-t border-ac-border text-[13px]">
+            <thead role="rowgroup">
+              <tr role="row" className="border-b border-ac-border">
+                <th scope="col" role="columnheader" className={thClass}>
                   When
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" role="columnheader" className={thClass}>
                   Where
                 </th>
-                <th scope="col" className={thClass}>
+                <th scope="col" role="columnheader" className={thClass}>
                   Status
                 </th>
-                <th scope="col" className={cn(thClass, "text-right")}>
+                <th scope="col" role="columnheader" className={cn(thClass, "text-right")}>
                   <span className="sr-only">Action</span>
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {state.data.data.map((o) => (
-                <tr key={o.id} className="border-b border-ac-border last:border-0">
-                  <td className={tdClass}>
+                <tr key={o.id} role="row" className="border-b border-ac-border last:border-0">
+                  <td role="cell" className={tdClass}>
                     <div className="grid">
                       <span className="font-medium text-ac-fg">{onDutyWhen(o)}</span>
                       <span className="text-[12px] text-ac-muted">{onDutyLength(o)}</span>
                     </div>
                   </td>
-                  <td className={tdClass}>
+                  <td role="cell" className={tdClass}>
                     <div className="grid">
                       <span className="text-ac-fg">{o.place}</span>
                       <span className="max-w-[260px] truncate text-[12px] text-ac-muted">{o.reason}</span>
                     </div>
                   </td>
-                  <td className={tdClass}>
+                  <td role="cell" className={tdClass}>
                     <div className="grid justify-items-start gap-0.5">
                       <StatusPill status={o.status === "cancelled" ? "inactive" : o.status} label={STATUS[o.status]} />
                       {o.decisionComment && <span className="max-w-[220px] truncate text-[12px] text-ac-muted">{o.decisionComment}</span>}
                     </div>
                   </td>
-                  <td className={cn(tdClass, "text-right")}>
+                  <td role="cell" className={cn(tdClass, "text-right")}>
                     {(o.status === "pending" || (o.status === "approved" && o.startDate > today)) && (
                       <button
                         type="button"

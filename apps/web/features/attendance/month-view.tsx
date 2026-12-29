@@ -4,7 +4,7 @@
 // marks (late; over the daily limit, HR view only), recorded only: never leave or pay. IMP-157: a day's
 // half-day or "Absent?" flag for HR, and HR's decision; nothing is deducted until HR confirms it.
 import type { ReactNode } from "react";
-import { ChartLine, ChevronLeft, ChevronRight, Clock } from "lucide-react";
+import { CalendarCheck, CalendarX, ChartLine, ChevronLeft, ChevronRight, Clock, House, TreePalm, type LucideIcon } from "lucide-react";
 import { buttonClass, cardClass, IconTip } from "@/components/app/kit";
 import { cn } from "@/lib/utils";
 import { clock, hours, longDate, monthName, shiftMonth, type AttendanceDay } from "./attendance-client";
@@ -61,7 +61,28 @@ export function dayWords(d: AttendanceDay, today: string): string {
     case "no_record":
       return "No record";
     default:
-      return "Upcoming";
+      return d.date === today ? "Not checked in yet" : "Upcoming";
+  }
+}
+
+/** The day in a phone's narrow cell: a short form of its words, which the button's name says in full
+ * (IMP-420). A holiday is its mark alone; the day's panel names it. */
+function shortWords(d: AttendanceDay, today: string): string {
+  switch (d.kind) {
+    case "worked":
+      if (d.workedMinutes >= 60) return `${Math.floor(d.workedMinutes / 60)}h`;
+      if (d.workedMinutes > 0) return hours(d.workedMinutes);
+      return d.punches.length > 0 ? "" : d.workFromHome ? "Home" : d.onDuty ? "Duty" : "";
+    case "weekly_off":
+      return "Off";
+    case "leave":
+      return "Leave";
+    case "no_record":
+      return "No rec";
+    case "upcoming":
+      return d.date === today ? "Today" : "";
+    default:
+      return "";
   }
 }
 
@@ -80,6 +101,8 @@ function dayDot(d: AttendanceDay): string {
   if (d.kind === "worked" && (d.marks.includes("late") || d.marks.includes("early_leave"))) return "bg-ac-warning";
   return dot[d.kind];
 }
+/** Leave is a square: its blue is too near work from home's to tell apart by colour (IMP-420). */
+const markShape = (leave: boolean) => (leave ? "rounded-[2px]" : "rounded-full");
 
 export function MonthCalendar({
   month,
@@ -118,29 +141,31 @@ export function MonthCalendar({
           </IconTip>
         </div>
       </div>
-      {/* Below 640px the month scrolls sideways rather than squeezing its days (UX-C-027). */}
-      <div className="overflow-x-auto">
-      <div className="min-w-[640px] p-3">
-        <div aria-hidden="true" className="grid grid-cols-7 gap-1.5 pb-1.5 text-center text-[11px] font-semibold tracking-[.06em] text-ac-muted uppercase">
+      {/* Below 640px each day is its number, its mark and a short word, so the whole week fits a phone
+          (IMP-420; it scrolled sideways, with the weekend past the edge). The day's panel has the rest. */}
+      <div className="p-3 max-sm:p-2">
+        <div aria-hidden="true" className="grid grid-cols-7 gap-1.5 max-sm:gap-1 pb-1.5 text-center text-[11px] font-semibold tracking-[.06em] text-ac-muted uppercase">
           {WEEKDAYS.map((w) => (
             <span key={w}>{w}</span>
           ))}
         </div>
-        <ol aria-label={`Days of ${monthName(month)}`} className="grid grid-cols-7 gap-1.5">
+        <ol aria-label={`Days of ${monthName(month)}`} className="grid grid-cols-7 gap-1.5 max-sm:gap-1">
           {Array.from({ length: lead }, (_, i) => (
             <li key={`lead-${i}`} aria-hidden="true" />
           ))}
           {days.map((d) => {
             const n = Number(d.date.slice(8));
-            const quiet = d.kind === "weekly_off" || d.kind === "upcoming";
+            const isToday = d.date === today;
+            const quiet = d.kind === "weekly_off" || (d.kind === "upcoming" && !isToday);
             return (
               <li key={d.date} className="min-w-0">
                 <button
                   type="button"
                   aria-pressed={selected === d.date}
+                  aria-current={isToday ? "date" : undefined}
                   onClick={() => onSelect(d.date)}
                   className={cn(
-                    "grid h-full min-h-[84px] w-full content-start gap-1 rounded-lg border p-2 text-left text-[11px] outline-none transition-[border-color,box-shadow] duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                    "grid h-full min-h-[84px] w-full content-start gap-1 rounded-lg border p-2 max-sm:min-h-[52px] max-sm:p-1 text-left text-[11px] outline-none transition-[border-color,box-shadow] duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
                     selected === d.date ? "border-ac-ring shadow-[0_0_0_3px_var(--ac-primary-soft)]" : "border-ac-border hover:border-ac-primary/50",
                     quiet ? "bg-ac-bg/60" : "bg-ac-card",
                   )}
@@ -148,34 +173,45 @@ export function MonthCalendar({
                   {/* The visible words are the button's name (WCAG 2.5.3), after the date for screen readers. */}
                   <span className="sr-only">{longDate(d.date)},</span>{" "}
                   <span className="flex items-center justify-between gap-1">
-                    <span aria-hidden="true" className="text-[13px] font-semibold text-ac-fg">
+                    <span
+                      aria-hidden="true"
+                      className={cn("text-[13px] font-semibold", isToday ? "-my-0.5 -ml-1 min-w-6 rounded-full bg-ac-primary px-1 py-0.5 text-center text-ac-primary-fg max-sm:ml-0 max-sm:min-w-5 max-sm:px-0.5" : "text-ac-fg")}
+                    >
                       {n}
                     </span>
-                    {dayDot(d) && <span aria-hidden="true" className={cn("size-[7px] rounded-full", dayDot(d))} />}
+                    {dayDot(d) && <span aria-hidden="true" className={cn("size-[7px]", markShape(d.kind === "leave"), dayDot(d))} />}
                   </span>
-                  <span className={cn("truncate", d.kind === "no_record" ? "text-ac-error" : quiet ? "text-ac-muted" : "text-ac-fg")}>
+                  <span aria-hidden="true" className={cn("overflow-hidden text-[10px] whitespace-nowrap sm:hidden", d.kind === "no_record" ? "text-ac-error" : "text-ac-muted")}>
+                    {shortWords(d, today)}
+                  </span>
+                  <span className={cn("truncate max-sm:sr-only", d.kind === "no_record" ? "text-ac-error" : quiet ? "text-ac-muted" : "text-ac-fg")}>
                     {d.kind === "worked" && d.workFromHome && d.punches.length === 0
                       ? "From home"
                       : d.kind === "worked" && d.onDuty && d.punches.length === 0
                         ? "On duty"
-                        : d.kind === "worked" ? (d.workedMinutes > 0 ? hours(d.workedMinutes) : openWords(d, today)) : dayWords(d, today)}
+                        : d.kind === "worked" ? (d.workedMinutes > 0 ? hours(d.workedMinutes) : openWords(d, today)) : isToday && d.kind === "upcoming" ? "Today" : dayWords(d, today)}
                   </span>
                   {d.kind === "worked" && d.firstIn && (
-                    <span className="truncate text-ac-muted">
+                    <span className="truncate text-ac-muted max-sm:sr-only">
                       {clock(d.firstIn, timeZone)}
                       {d.lastOut ? `–${clock(d.lastOut, timeZone)}` : ""}
                     </span>
                   )}
-                  {d.marks.includes("late") && <span className="truncate"><span className="sr-only">, </span><span className="rounded bg-ac-warning-soft px-1 text-[11px] font-semibold text-ac-warning">Late</span></span>}
+                  {d.marks.includes("late") && <span className="truncate max-sm:sr-only"><span className="sr-only">, </span><span className="rounded bg-ac-warning-soft px-1 text-[11px] font-semibold text-ac-warning">Late</span></span>}
                   {d.flag && dayFlagChip(d.flag) && (
-                    <span className="truncate">
+                    <span className="truncate max-sm:sr-only">
                       <span className="sr-only">, </span>
                       <span className={cn("rounded px-1 text-[11px] font-semibold", d.flag.status === "confirmed_lop" ? "bg-ac-error-soft text-ac-error" : "bg-ac-warning-soft text-ac-warning")}>
                         {dayFlagChip(d.flag)}
                       </span>
                     </span>
                   )}
-                  {d.correction === "pending" && <span className="truncate text-ac-muted">, correction pending</span>}
+                  {d.correction === "pending" && (
+                    <span className="text-ac-muted max-sm:sr-only">
+                      <span className="sr-only">, </span>
+                      <span className="inline-block first-letter:uppercase">correction pending</span>
+                    </span>
+                  )}
                 </button>
               </li>
             );
@@ -193,12 +229,11 @@ export function MonthCalendar({
             ] as const
           ).map(([c, t]) => (
             <li key={t} className="flex items-center gap-1.5">
-              <span aria-hidden="true" className={cn("size-2 rounded-full", c)} />
+              <span aria-hidden="true" className={cn("size-2", markShape(t === "Leave"), c)} />
               {t}
             </li>
           ))}
         </ul>
-      </div>
       </div>
     </section>
   );
@@ -249,7 +284,7 @@ export function DayPanel({ day, today, timeZone, action }: { day: AttendanceDay;
           ))}
         </ol>
       ) : (
-        <p className="text-[13px] text-ac-muted">No check-ins this day.</p>
+        <p className="text-[13px] text-ac-muted">{day.date === today ? "No check-ins yet." : "No check-ins this day."}</p>
       )}
       <dl className="grid gap-2 border-t border-ac-border pt-3 text-[13px]">
         {day.shift && (
@@ -287,38 +322,36 @@ export function DayPanel({ day, today, timeZone, action }: { day: AttendanceDay;
 }
 
 /** The month's facts (Attendance.dc.html L1022, KPI_IC; UX-C-025): days present, from home, on leave,
- * the average day (chart-line on primary-soft) and late arrivals (clock on warning-soft). "No record"
+ * the average day and late arrivals, each with its own icon (IMP-420). "No record"
  * is an addition the export does not draw: past working days without a check-in. */
 export function MonthStats({ days }: { days: readonly AttendanceDay[] }) {
   const worked = days.filter((d) => d.kind === "worked");
   const timed = worked.filter((d) => d.workedMinutes > 0);
   const avg = timed.length ? Math.round(timed.reduce((s, d) => s + d.workedMinutes, 0) / timed.length) : 0;
-  const stats: { label: string; value: string; note: string; tone: "primary" | "warning" | "error" }[] = [
-    { label: "Days present", value: String(worked.length), note: "Days with a check-in or an approved correction", tone: "primary" },
-    { label: "Work from home", value: String(worked.filter((d) => d.workFromHome).length), note: "Approved days from home", tone: "primary" },
-    { label: "On leave", value: String(days.filter((d) => d.kind === "leave").length), note: "Approved full days of leave", tone: "primary" },
-    { label: "Average day", value: timed.length ? hours(avg) : "–", note: "Check-in to check-out", tone: "primary" },
-    { label: "Late marks", value: String(days.filter((d) => d.marks.includes("late")).length), note: "Recorded only, never leave or pay", tone: "warning" },
-    { label: "No record", value: String(days.filter((d) => d.kind === "no_record").length), note: "Past working days without a check-in", tone: "error" },
+  const stats: { label: string; value: string; note: string; tone: "primary" | "warning" | "error"; icon: LucideIcon }[] = [
+    { label: "Days present", value: String(worked.length), note: "With a check-in or an approved correction", tone: "primary", icon: CalendarCheck },
+    { label: "Work from home", value: String(worked.filter((d) => d.workFromHome).length), note: "Approved days from home", tone: "primary", icon: House },
+    { label: "On leave", value: String(days.filter((d) => d.kind === "leave").length), note: "Approved full days of leave", tone: "primary", icon: TreePalm },
+    { label: "Average day", value: timed.length ? hours(avg) : "–", note: "Check-in to check-out", tone: "primary", icon: ChartLine },
+    { label: "Late marks", value: String(days.filter((d) => d.marks.includes("late")).length), note: "Recorded only, never leave or pay", tone: "warning", icon: Clock },
+    { label: "No record", value: String(days.filter((d) => d.kind === "no_record").length), note: "Past working days without a check-in", tone: "error", icon: CalendarX },
   ];
   const toneClass = { primary: "bg-ac-primary-soft text-ac-primary", warning: "bg-ac-warning-soft text-ac-warning", error: "bg-ac-error-soft text-ac-error" };
   return (
-    <ul aria-label="This month" className={cn(cardClass, "grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] overflow-hidden")}>
-      {stats.map((s) => {
-        const Icon = s.tone === "primary" ? ChartLine : Clock;
-        return (
-          <li key={s.label} className="-mr-px -mb-px flex items-start gap-3 border-r border-b border-ac-border px-5 py-4">
-            <span aria-hidden="true" className={cn("grid size-8 shrink-0 place-items-center rounded-lg", toneClass[s.tone])}>
-              <Icon size={16} strokeWidth={1.75} />
+    // Two to a row on a phone, three on a tablet, six on a desktop; the note is never cut (IMP-420).
+    <ul aria-label="This month" className={cn(cardClass, "grid grid-cols-2 overflow-hidden sm:grid-cols-3 xl:grid-cols-6")}>
+      {stats.map((s) => (
+        <li key={s.label} className="-mr-px -mb-px grid content-start gap-0.5 border-r border-b border-ac-border px-4 py-3.5">
+          <p className="flex min-h-7 items-center gap-2 text-[13px] text-ac-muted">
+            <span aria-hidden="true" className={cn("grid size-6 shrink-0 place-items-center rounded-md", toneClass[s.tone])}>
+              <s.icon size={14} strokeWidth={1.75} />
             </span>
-            <div className="grid min-w-0 gap-0.5">
-              <p className="text-[13px] text-ac-muted">{s.label}</p>
-              <p className="text-[22px] leading-tight font-bold text-ac-fg">{s.value}</p>
-              <p className="truncate text-[12px] text-ac-muted">{s.note}</p>
-            </div>
-          </li>
-        );
-      })}
+            {s.label}
+          </p>
+          <p className="text-[22px] leading-tight font-bold text-ac-fg">{s.value}</p>
+          <p className="text-[12px] text-ac-muted">{s.note}</p>
+        </li>
+      ))}
     </ul>
   );
 }

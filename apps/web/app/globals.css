@@ -436,3 +436,17 @@
     width: 100%;
   }
 }
+
+/* IMP-420: a person's own four-column request table (what, detail, status, action) on a phone. Each row
+   is a small card: what and status on the first line, the detail and the action on the second, so
+   nothing waits past the screen's edge. The tables carry their roles, which these display values drop. */
+@media (max-width: 639.98px) {
+  .ac-stack, .ac-stack > tbody { display: block; position: relative; }
+  .ac-stack > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ac-stack > tbody > tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; padding: 14px 20px; }
+  .ac-stack > tbody > tr > td { display: block; min-width: 0; padding: 0; }
+  .ac-stack > tbody > tr > td:nth-child(1) { grid-area: 1 / 1; }
+  .ac-stack > tbody > tr > td:nth-child(2) { grid-area: 2 / 1; }
+  .ac-stack > tbody > tr > td:nth-child(3) { grid-area: 1 / 2; max-width: 150px; align-self: start; justify-self: end; }
+  .ac-stack > tbody > tr > td:nth-child(4) { grid-area: 2 / 2; }
+}

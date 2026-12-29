@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectClean, signInAs } from "./checks";
+import { expectClean, expectInView, signInAs } from "./checks";
 
 // Attendance, corrections in the approvals inbox, HR's corrections and an employee's
 // attendance at every size and theme (06-01, 06-02, 05-01): layout and accessibility over
@@ -16,6 +16,9 @@ test("my attendance", async ({ page }, info) => {
   await expect(main.getByRole("list", { name: /^Days of / })).toBeVisible();
   await expect(main.getByRole("table", { name: "My corrections" })).toContainText("Work from home is not available");
   await expectClean(page);
+  // IMP-420: a phone shows the whole week and each correction's status without scrolling sideways.
+  await expectInView(page, main.getByRole("list", { name: /^Days of / }).getByRole("listitem"));
+  await expectInView(page, main.getByRole("table", { name: "My corrections" }).getByRole("cell"));
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-attendance.png`, fullPage: true });
   // Z-32b (D-22b (7)): a night shift's correction shows its next-day check-out.
   await expect(main.getByRole("table", { name: "My corrections" })).toContainText("22:00 – 06:00 next day");

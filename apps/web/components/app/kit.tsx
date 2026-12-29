@@ -162,6 +162,17 @@ export function EmptyState({ title, children, action }: { title: string; childre
   );
 }
 
+/** A list with nothing in it yet, inside a card that already has its title (IMP-420): one line, where
+ * EmptyState would draw a second, mostly empty card. */
+export function EmptyLine({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div data-empty-line className="flex flex-wrap gap-x-2 border-t border-ac-border px-5 py-3.5 text-[13px]">
+      <p className="font-semibold text-ac-fg">{title}</p>
+      {children && <p className="text-ac-muted">{children}</p>}
+    </div>
+  );
+}
+
 /**
  * A filtered list that matches nothing (UX-B-049; Employees.dc.html L1184): centred where the rows
  * would be, inside the list's own card, with no icon and no card of its own. A status, so a search

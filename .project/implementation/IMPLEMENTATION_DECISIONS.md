@@ -9298,3 +9298,13 @@ The owner approved these three changes on 2026-12-29. They depart from the 2026-
 - **Checked:** 54 dashboard unit tests (the new and changed ones fail on the previous version); the demo seed and every `serve` Demo and `reports` Go test; the dashboard on all six browser projects; layout shift 0.004 at most.
 - **Response time, open:** the desktop web-vitals check of the theme button (limit 200 ms) does not pass reliably on this machine with the live demo running. Six runs each: previous version 144 to 264 ms, this one 160 to 256 ms, and My team's leave, unchanged, 104 to 208 ms. No clear difference between versions; measure again on an idle machine.
 - **CI:** run 2 of PR 1 (`6fe9a360`) passed every job, including, for the first time on Linux, the full database job with the Go integration tests and all four browser parts.
+
+## IMP-420: Attendance and Leave refinements from the live design session (2026-12-29)
+
+- **Attendance, month:** today reads "Not checked in yet" (its cell "Today", with its number marked) instead of "Upcoming". On a phone the whole week fits: each day is its number, its mark and a short word, and the day's panel has the rest; this replaces the sideways scroll of UX-C-027. Leave's mark is a square, since its blue is too near work from home's. The comma before "correction pending" is for screen readers only.
+- **Attendance, figures:** each has its own icon and its whole note, two to a row on a phone (changes UX-C-025's shared chart icon).
+- **Leave:** the maternity benefits are last and folded under "See the benefits"; the text is unchanged and every employee can still read it (Z-29b). A decision's comment is left out when it only repeats the status. Holiday names wrap.
+- **Both:** on a phone, a person's request tables show each row as a small card (`.ac-stack`), so the status and the action are on the screen. An empty list inside a titled card is one line (`EmptyLine`).
+- **Dashboard follow-up to IMP-418:** "Timesheet" and "Apply for leave" were 22px apart, under WCAG 2.2's 24px target size; CI's `announcements-pages` found it. They are 26px apart now.
+- **Development only:** Next.js's indicator is off; the page's security policy blocked its styles and left a grey box under every page in `next dev`.
+- **Checked:** new unit tests and phone-width browser checks failed first. Attendance, leave, on-duty and team browser specs on all six projects: 137 passed, 1 failed on a connection the test server dropped (`on-duty`, tablet-light), and that test then passed 4 of 4. Dashboard and announcements: 18 passed. Unit tests: dashboard 54, attendance 105, leave 110, all passed in small batches; run together on this busy machine, a few passed their 5-second limit.

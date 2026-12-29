@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { Check, LogIn, LogOut, Pencil } from "lucide-react";
 import { FormDrawer, Segmented, TextAreaField } from "@/components/app/form-drawer";
-import { Busy, EmptyState, ErrorState, LoadingRows, PageHeader, StatusPill, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
+import { Busy, EmptyLine, ErrorState, LoadingRows, PageHeader, StatusPill, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { ListExportButton } from "@/features/files/list-export";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
@@ -232,47 +232,45 @@ export function MyAttendance({
         ) : corrections.kind !== "ok" ? (
           <ErrorState message={corrections.kind === "conflict" ? "Your account is not linked to an employee record." : failMessage(corrections)} onRetry={reloadCorrections} />
         ) : corrections.data.data.length === 0 ? (
-          <div className="border-t border-ac-border">
-            <EmptyState title="No corrections yet">When you ask to correct a day, it appears here with its decision.</EmptyState>
-          </div>
+          <EmptyLine title="No corrections yet">When you ask to correct a day, it appears here with its decision.</EmptyLine>
         ) : (
           <ScrollRegion label="My corrections, scrollable">
-            <table aria-label="My corrections" className="w-full min-w-[620px] border-t border-ac-border text-[13px]">
-              <thead>
-                <tr className="border-b border-ac-border">
-                  <th scope="col" className={thClass}>
+            <table aria-label="My corrections" role="table" className="ac-stack w-full sm:min-w-[620px] border-t border-ac-border text-[13px]">
+              <thead role="rowgroup">
+                <tr role="row" className="border-b border-ac-border">
+                  <th scope="col" role="columnheader" className={thClass}>
                     Day
                   </th>
-                  <th scope="col" className={thClass}>
+                  <th scope="col" role="columnheader" className={thClass}>
                     Times asked for
                   </th>
-                  <th scope="col" className={thClass}>
+                  <th scope="col" role="columnheader" className={thClass}>
                     Status
                   </th>
-                  <th scope="col" className={cn(thClass, "text-right")}>
+                  <th scope="col" role="columnheader" className={cn(thClass, "text-right")}>
                     <span className="sr-only">Action</span>
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {corrections.data.data.map((c) => (
-                  <tr key={c.id} className="border-b border-ac-border last:border-0">
-                    <td className={tdClass}>
+                  <tr key={c.id} role="row" className="border-b border-ac-border last:border-0">
+                    <td role="cell" className={tdClass}>
                       <div className="grid">
                         <span className="font-medium text-ac-fg">{shortDay(c.workDate)}</span>
                         <span className="max-w-[260px] truncate text-[12px] text-ac-muted">{c.reason}</span>
                       </div>
                     </td>
-                    <td className={tdClass}>
+                    <td role="cell" className={tdClass}>
                       {correctionTimes(c)}
                     </td>
-                    <td className={tdClass}>
+                    <td role="cell" className={tdClass}>
                       <div className="grid justify-items-start gap-0.5">
                         <CorrectionStatusPill status={c.status} secondStep={c.secondStep} />
                         {c.decisionComment && <span className="max-w-[220px] truncate text-[12px] text-ac-muted">{c.decisionComment}</span>}
                       </div>
                     </td>
-                    <td className={cn(tdClass, "text-right")}>
+                    <td role="cell" className={cn(tdClass, "text-right")}>
                       {c.status === "pending" && (
                         <button
                           type="button"

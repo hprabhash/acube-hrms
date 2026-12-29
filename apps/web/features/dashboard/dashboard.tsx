@@ -937,7 +937,7 @@ function Requests({ api, weeks, className }: { api: ApiClient; weeks: Loaded<Wee
       title="Timesheets & requests"
       note="Your submissions and where they are"
       action={
-        <span className="flex shrink-0 flex-col items-end gap-0.5">
+        <span className="flex shrink-0 flex-col items-end gap-1.5">
           <MoreLink href="/timesheets">Timesheet</MoreLink>
           <MoreLink href="/leave?apply=1">Apply for leave</MoreLink>
         </span>

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectClean, signInAs } from "./checks";
+import { expectClean, expectInView, signInAs } from "./checks";
 
 // Leave, the approvals inbox, leave policy and an employee's leave at every size and theme
 // (07-01, 05-01, 06-03): layout and accessibility over e2e/mock-api.mjs data with worst-case
@@ -13,6 +13,8 @@ test("my leave", async ({ page }, info) => {
   const main = page.getByRole("main");
   await expect(main.getByRole("list", { name: "Balances for 2026" })).toContainText("Earned leave", { timeout: 15_000 });
   await expect(main.getByRole("table", { name: "My requests" })).toContainText("Release day for the Northwind portal");
+  // IMP-420: a phone shows each request's status and actions without scrolling sideways.
+  await expectInView(page, main.getByRole("table", { name: "My requests" }).getByRole("cell"));
   // IMP-155: days carried forward and work from home against the monthly cap.
   await expect(main.getByRole("list", { name: "Balances for 2026" })).toContainText("28.5 days carried forward from last year");
   await expect(main.getByRole("region", { name: "Work from home", exact: true })).toContainText("of 6 days");
