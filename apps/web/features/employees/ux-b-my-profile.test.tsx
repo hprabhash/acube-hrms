@@ -133,6 +133,13 @@ describe("the My profile hero (UX-B-020, UX-B-021, UX-B-022)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("leads to adding a mobile number when there is none and the person may add it (IMP-423)", async () => {
+    const { api } = server({ ...profile, contact: { ...contact, mobilePhone: null } });
+    render(<MyProfileView api={api} section="personal" today="2026-12-16" {...view} />);
+    const facts = await screen.findByRole("list", { name: "Key facts" });
+    expect(within(facts).getByRole("link", { name: "Add a mobile number" }).getAttribute("href")).toBe("/me/profile/personal");
+  });
+
   it("draws no Request a change when HR holds nothing the person can ask about", async () => {
     const { api } = server({ ...profile, hrOwned: [] });
     render(<MyProfileView api={api} section="personal" today="2026-12-16" {...view} />);
@@ -177,7 +184,9 @@ describe("the My profile Overview (UX-B-019)", () => {
     expect((await within(about).findByText("Shift")).nextSibling?.textContent).toBe("General · 09:00–18:00");
     // Nothing the person could not see before: no birthday, no employment type.
     expect(Array.from(about.querySelectorAll("dt")).map((d) => d.textContent)).toEqual(["Department", "Location", "Shift", "Work anniversary"]);
-    expect(within(about).getByRole("button", { name: "Request a change" })).toBeTruthy();
+    // IMP-423: asked for once, on the band; the card no longer repeats it.
+    expect(within(about).queryByRole("button", { name: "Request a change" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Request a change" })).toHaveLength(1);
     expect(within(about).getByText("Builds the services behind the retail products.")).toBeTruthy();
     expect(within(about).getByRole("button", { name: "Edit about" })).toBeTruthy();
 
@@ -201,6 +210,15 @@ describe("the My profile Overview (UX-B-019)", () => {
     expect(screen.queryByRole("region", { name: "Team" })).toBeNull();
     expect(calls.some((c) => c.url === "/employees")).toBe(false);
     expect(within(await screen.findByRole("region", { name: "Profile strength" })).getByRole("img", { name: "Profile strength: 50%" })).toBeTruthy();
+    // IMP-423: what is missing comes first, as a link to where it is filled in; what is done is plain.
+    const items = within(await screen.findByRole("region", { name: "Profile strength" })).getAllByRole("listitem");
+    expect(items.map((li) => li.textContent)).toEqual(["Family details: missing", "Personal email: done"]);
+    expect(within(items[0]!).getByRole("link", { name: /Family details/ }).getAttribute("href")).toBe("/me/profile/family");
+    expect(within(items[1]!).queryByRole("link")).toBeNull();
+    // Coming up is in the first column, under the skills.
+    expect(mySkills.parentElement!.contains(screen.getByRole("region", { name: "Coming up" }))).toBe(true);
+    // Today is marked in the month.
+    expect(work.querySelector('[data-today]')?.textContent).toBe("16");
     expect(calls.filter((c) => c.url === "/me/profile")).toHaveLength(1);
     expect(await axeViolations(container)).toEqual([]);
   });

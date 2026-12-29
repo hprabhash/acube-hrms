@@ -10,6 +10,7 @@
 // holiday calendars are a settings read) and the person's approved leave from today, where the
 // viewer may read it. Proofs due and appraisal dates are not listed: no read gives a person's.
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { Award, Briefcase, Building2, CalendarDays, Check, Clock3, Gift, MapPin, Star, Users, type LucideIcon } from "lucide-react";
 import { ErrorState, buttonClass } from "@/components/app/kit";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,7 +22,7 @@ import { monthName, shortDay } from "@/features/attendance/attendance-client";
 import type { LeaveBalance, LeaveRequest } from "@/features/leave/leave-client";
 import type { Holiday } from "@/features/organization/org-client";
 import { dayCount, leaveSummary } from "@/features/dashboard/dashboard-logic";
-import { STRENGTH_LABELS, type EmployeePage, type ProfileStatus } from "./employees-client";
+import { STRENGTH_LABELS, type EmployeePage, type ProfileStatus, type ProfileStrengthItem } from "./employees-client";
 import { STATUS_LABEL, proficiencyLabel, type SkillsView } from "./skills-client";
 import { anniversary, avgWeekHours, comingUp, dayAndMonth, monthSummary, teamOf, tenure, tenureWords, type ComingItem } from "./profile-logic";
 
@@ -136,12 +137,12 @@ function Stats({ stats }: { stats: Stat[] }) {
   if (stats.length === 0) return null;
   return (
     <section aria-label="At a glance" className="min-w-0 overflow-hidden rounded-[10px] border border-ac-border bg-ac-card shadow-(--ac-shadow)">
-      {/* Each cell is ruled left and above; the negative margins tuck the outer rules under the card's edge. */}
-      <dl className="-mt-px -ml-px grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))]">
+      {/* Two to a row on a phone, without the icons (IMP-423). Each cell is ruled left and above; the negative margins tuck the outer rules under the card's edge. */}
+      <dl className="-mt-px -ml-px grid grid-cols-2 min-[480px]:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]">
         {stats.map((s) => (
-          <div key={s.label} className="relative min-w-0 border-t border-l border-ac-border py-3.5 pr-5 pl-[66px]">
+          <div key={s.label} className="relative min-w-0 border-t border-l border-ac-border px-4 py-3.5 min-[480px]:pr-5 min-[480px]:pl-[66px]">
             <dt className="text-[12px] text-ac-muted">
-              <span aria-hidden="true" className={cn("absolute top-3.5 left-5 grid size-[34px] place-items-center rounded-[10px]", s.tone)}>
+              <span aria-hidden="true" className={cn("absolute top-3.5 left-5 hidden size-[34px] min-[480px]:grid place-items-center rounded-[10px]", s.tone)}>
                 <s.icon className="size-4" strokeWidth={1.75} />
               </span>
               {s.label}
@@ -174,9 +175,10 @@ const DAY_TONE = {
   worked: "bg-ac-c2 text-ac-card",
   wfh: "bg-ac-c4 text-ac-fg dark:text-ac-primary-fg",
   leave: "bg-ac-warning text-ac-card",
-  holiday: "bg-ac-success text-ac-card",
+  holiday: "bg-ac-holiday text-ac-card",
   off: "bg-ac-surface-2 text-ac-muted",
   none: "border border-dashed border-ac-border-strong text-ac-muted",
+  ahead: "text-ac-muted",
 } as const;
 
 function dayLook(d: AttendanceMonth["data"][number]): { tone: string; words: string } {
@@ -192,7 +194,7 @@ function dayLook(d: AttendanceMonth["data"][number]): { tone: string; words: str
     case "no_record":
       return { tone: DAY_TONE.none, words: "No record" };
     default:
-      return { tone: DAY_TONE.none, words: "To come" };
+      return { tone: DAY_TONE.ahead, words: "To come" };
   }
 }
 
@@ -207,7 +209,7 @@ function MonthPanel({ read, today, action }: { read: Read<AttendanceMonth>; toda
             ["Worked", dayCount(s.worked), "bg-ac-c2"],
             ["From home", dayCount(s.workFromHome), "bg-ac-c4"],
             ["Leave", dayCount(s.leave), "bg-ac-warning"],
-            ["Holiday", dayCount(s.holiday), "bg-ac-success"],
+            ["Holiday", dayCount(s.holiday), "bg-ac-holiday"],
             ["Avg week", avgWeekHours(m.data, today, m.month), ""],
           ];
           return (
@@ -228,7 +230,12 @@ function MonthPanel({ read, today, action }: { read: Read<AttendanceMonth>; toda
                   const look = dayLook(d);
                   const n = Number(d.date.slice(8, 10));
                   return (
-                    <span key={d.date} title={`${n} ${month.slice(0, 3)} · ${look.words}`} className={cn("grid h-[30px] place-items-center rounded-[5px] text-[9.5px] font-semibold", look.tone)}>
+                    <span
+                      key={d.date}
+                      data-today={d.date === today ? "" : undefined}
+                      title={`${n} ${month.slice(0, 3)} · ${d.date === today ? "Today · " : ""}${look.words}`}
+                      className={cn("grid h-[30px] place-items-center rounded-[5px] text-[9.5px] font-semibold", look.tone, d.date === today && "ring-2 ring-ac-ring ring-inset")}
+                    >
                       {n}
                     </span>
                   );
@@ -292,29 +299,31 @@ function SkillsPanel({ read, action }: { read: Read<SkillsView>; action?: ReactN
   );
 }
 
-// The bar colours in turn (the export's --c2, --c3, --c4, --c6).
-const BAR = ["bg-ac-c2", "bg-ac-c3", "bg-ac-c4", "bg-ac-c6"];
-
 function LeavePanel({ read, year, action }: { read: Read<LeaveBalance[]>; year: number; action?: ReactNode }) {
   return (
-    <Panel id="ov-leave-h" title="Leave balance" note={`Available days for ${year} · leave year Jan–Dec`} action={action}>
+    <Panel id="ov-leave-h" title="Leave balance" note={`Days left in ${year}, January to December`} action={action}>
       <Body read={read} what="leave balance">
         {(rows) =>
           rows.length === 0 ? (
             <Quiet>No leave types yet.</Quiet>
           ) : (
             <ul className="grid gap-[11px] px-[18px] pt-3.5 pb-4">
-              {rows.map((b, i) => {
+              {rows.map((b) => {
                 // As the dashboard draws it: the allowance with its adjustments, and what is left of it.
                 const allowance = b.allowance == null ? null : Number(b.allowance) + Number(b.adjusted);
                 const available = b.available == null ? null : Number(b.available);
                 const pct = allowance && available != null ? Math.max(0, Math.min(100, Math.round((available / allowance) * 100))) : 0;
                 return (
-                  <li key={b.leaveType.id} className="grid grid-cols-[minmax(72px,auto)_minmax(0,1fr)_auto] items-center gap-2.5 text-[12.5px]">
+                  <li key={b.leaveType.id} className="grid grid-cols-[96px_minmax(0,1fr)_auto] items-center gap-2.5 text-[12.5px]">
                     <span className="[overflow-wrap:anywhere] text-ac-fg-2">{b.leaveType.name}</span>
-                    <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-[3px] bg-ac-surface-2">
-                      {available != null && <span className={cn("block h-full rounded-[3px]", BAR[i % BAR.length])} style={{ width: `${pct}%` }} />}
-                    </span>
+                    {/* One colour for every type: the export's fourth, a grey, read as switched off (IMP-423). */}
+                    {available == null ? (
+                      <span aria-hidden="true" />
+                    ) : (
+                      <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-[3px] bg-ac-surface-2">
+                        <span className="block h-full rounded-[3px] bg-ac-c2" style={{ width: `${pct}%` }} />
+                      </span>
+                    )}
                     <span className="num text-right font-semibold text-ac-fg">{available == null ? "No allowance" : `${available} / ${allowance}`}</span>
                   </li>
                 );
@@ -386,14 +395,14 @@ function ComingUpPanel({ holidays, leave, today }: { holidays?: Read<Holiday[]>;
           return list.length === 0 ? (
             <Quiet>{holidays ? "No more published holidays or approved leave." : "No approved leave coming up."}</Quiet>
           ) : (
-            <ol className="grid gap-3 px-[18px] pt-3 pb-4">
+            <ol className="grid gap-3 px-[18px] pt-3 pb-4 min-[821px]:grid-cols-2">
               {list.map((x) => (
                 <li key={x.key} className="flex min-w-0 items-center gap-3">
                   <span
                     aria-hidden="true"
                     className={cn(
                       "w-11 flex-none rounded-[9px] py-[5px] text-center leading-[1.05]",
-                      x.kind === "leave" ? "bg-ac-warning-soft text-ac-warning" : "bg-ac-success-soft text-ac-success",
+                      x.kind === "leave" ? "bg-ac-warning-soft text-ac-warning" : "bg-ac-holiday-soft text-ac-holiday",
                     )}
                   >
                     <span className="num block text-[16px] font-bold">{Number(x.date.slice(8, 10))}</span>
@@ -418,8 +427,9 @@ function ComingUpPanel({ holidays, leave, today }: { holidays?: Read<Holiday[]>;
 const STRENGTH_R = 41.5;
 const STRENGTH_C = 2 * Math.PI * STRENGTH_R;
 
-/** Profile strength (L1125, .pv-str): a 92px ring and the company's items, done (success) or to do (dashed). */
-function StrengthPanel({ read }: { read: Read<ProfileStatus> }) {
+/** Profile strength (L1125, .pv-str): a 92px ring and the company's items; on the person's own page, what is missing first
+ * (a link where the viewer can fill it in, IMP-423), then what is done. */
+function StrengthPanel({ read, links }: { read: Read<ProfileStatus>; links?: Record<ProfileStrengthItem, string> }) {
   return (
     <Panel id="ov-strength-h" title="Profile strength" note="Complete it so HR can verify faster">
       <Body read={read} what="profile strength">
@@ -447,7 +457,7 @@ function StrengthPanel({ read }: { read: Read<ProfileStatus> }) {
                 </text>
               </svg>
               <ul className="grid flex-1 gap-2 text-[12.5px]">
-                {s.strength.items.map((i) => (
+                {(links ? [...s.strength.items].sort((a, b) => Number(a.done) - Number(b.done)) : s.strength.items).map((i) => (
                   <li key={i.key} className={cn("flex items-center gap-2", i.done ? "text-ac-fg-2" : "text-ac-fg")}>
                     <span
                       aria-hidden="true"
@@ -455,8 +465,17 @@ function StrengthPanel({ read }: { read: Read<ProfileStatus> }) {
                     >
                       {i.done && <Check className="size-[11px]" strokeWidth={3} />}
                     </span>
-                    {STRENGTH_LABELS[i.key]}
-                    <span className="sr-only">{i.done ? ": done" : ": missing"}</span>
+                    {links && !i.done ? (
+                      <Link href={links[i.key]} className="font-medium text-ac-link hover:underline">
+                        {STRENGTH_LABELS[i.key]}
+                        <span className="sr-only">: missing</span>
+                      </Link>
+                    ) : (
+                      <>
+                        {STRENGTH_LABELS[i.key]}
+                        <span className="sr-only">{i.done ? ": done" : ": missing"}</span>
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -475,7 +494,7 @@ export function ProfileOverview({
   today,
   year,
   reads,
-  aboutAction,
+  strengthLinks,
   aboutText,
   monthAction,
   skillsAction,
@@ -488,7 +507,8 @@ export function ProfileOverview({
   today: string;
   year: number;
   reads: OverviewReads;
-  aboutAction?: ReactNode;
+  /** Where each missing Profile strength item is filled in, when the viewer is the person. */
+  strengthLinks?: Record<ProfileStrengthItem, string>;
   /** Drawn in place of the About paragraph (My profile's editor). */
   aboutText?: ReactNode;
   monthAction?: ReactNode;
@@ -534,13 +554,13 @@ export function ProfileOverview({
   if (person.birthDate) about.push([Gift, "Birthday", dayAndMonth(person.birthDate)]);
   if (next) about.push([Star, "Work anniversary", next.years > 0 ? `${next.day} · ${next.years} ${next.years === 1 ? "year" : "years"} in ${next.year}` : next.day]);
 
-  const side = Boolean(reads.status || reads.balances || reads.team || reads.holidays || reads.leave);
+  const side = Boolean(reads.status || reads.balances || reads.team);
   return (
     <div className="grid min-w-0 gap-5">
       <Stats stats={stats} />
       <div className={cn("grid min-w-0 items-start gap-5", side && "min-[1181px]:grid-cols-[minmax(0,1fr)_360px]")}>
         <div className="grid min-w-0 content-start gap-5">
-          <Panel id="ov-about-h" title="About" note="Role, location and key dates" action={aboutAction}>
+          <Panel id="ov-about-h" title="About" note="Role, location and key dates">
             {aboutText ?? (person.about ? <p className="border-b border-ac-border px-[18px] pt-4 pb-3.5 text-[13.5px] leading-[1.55] whitespace-pre-line [overflow-wrap:anywhere] text-ac-fg">{person.about}</p> : null)}
             {about.length === 0 ? (
               <Quiet>No position in effect today.</Quiet>
@@ -554,14 +574,15 @@ export function ProfileOverview({
           </Panel>
           {reads.month && <MonthPanel read={reads.month} today={today} action={monthAction} />}
           {reads.skills && <SkillsPanel read={reads.skills} action={skillsAction} />}
+          {/* In the first column (IMP-423): the second ran far below it. */}
+          {(reads.holidays || reads.leave) && <ComingUpPanel holidays={reads.holidays} leave={reads.leave} today={today} />}
           {children}
         </div>
         {side && (
           <div className="grid min-w-0 content-start gap-5">
-            {reads.status && <StrengthPanel read={reads.status} />}
+            {reads.status && <StrengthPanel read={reads.status} links={strengthLinks} />}
             {reads.balances && <LeavePanel read={reads.balances} year={year} action={leaveAction} />}
             {reads.team && <TeamPanel read={reads.team} person={person} link={teamLink} />}
-            {(reads.holidays || reads.leave) && <ComingUpPanel holidays={reads.holidays} leave={reads.leave} today={today} />}
           </div>
         )}
       </div>

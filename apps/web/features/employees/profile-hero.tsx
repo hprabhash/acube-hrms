@@ -158,7 +158,8 @@ export function ProfileHero({
         {actions && <div className="relative flex flex-wrap justify-end gap-2">{actions}</div>}
       </div>
       <div className="grid gap-x-[22px] gap-y-1 px-6 pb-4 min-[821px]:grid-cols-[96px_minmax(0,1fr)]">
-        <div className="relative z-[1] -mt-12">
+        {/* As large as the photo, so the Online dot sits on it whatever the column's size (IMP-423). */}
+        <div className="relative z-[1] -mt-12 size-24">
           <span
             aria-hidden="true"
             className="grid size-24 place-items-center rounded-full bg-[linear-gradient(150deg,var(--ac-c3),var(--ac-c1))] text-[30px] font-semibold tracking-[-.02em] text-ac-primary-fg shadow-(--ac-shadow-pop) ring-[5px] ring-ac-card dark:bg-[linear-gradient(150deg,var(--ac-c3),var(--ac-c4))]"

@@ -8,10 +8,11 @@
 // phone: it scrolls sideways instead.
 //
 // It shows only what the person already sees of their own record: nothing here is a new field.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { CalendarDays, IdCard, Mail, Pencil, Phone, UserRound } from "lucide-react";
 import { createApiClient, type ApiClient } from "@acube/api-client";
-import { TabIcon, tabClass, tabStripClass } from "@/components/app/kit";
+import { tabClass, tabStripClass } from "@/components/app/kit";
 import { toasts } from "@/components/app/toast";
 import { useLoad } from "@/components/app/use-load";
 import { cn } from "@/lib/utils";
@@ -23,19 +24,20 @@ import { CopyButton, ProfileHero, heroPrimaryClass, type HeroFact } from "./prof
 import { joinedOn } from "./profile-logic";
 
 const SECTIONS = [
+  // Eleven sections: without icons they all fit a desktop's card (IMP-423).
   // The design's self-view order (Profile.dc.html L2598-2601), then the app's own Notifications and
   // Security last (UX-B-021).
-  { id: "overview", label: "Overview", href: "/me/profile", icon: "gauge" },
-  { id: "personal", label: "Personal", href: "/me/profile/personal", icon: "ucircle" },
-  { id: "employment", label: "Employment", href: "/me/profile/employment", icon: "brief" },
-  { id: "skills", label: "Skills", href: "/me/profile/skills", icon: "target" },
-  { id: "bank", label: "Bank & IDs", href: "/me/profile/bank", icon: "lock" },
-  { id: "family", label: "Family", href: "/me/profile/family", icon: "heart" },
-  { id: "education", label: "Education", href: "/me/profile/education", icon: "book" },
-  { id: "documents", label: "Documents", href: "/me/profile/documents", icon: "folder" },
-  { id: "separation", label: "Separation", href: "/me/profile/separation", icon: "undo" },
-  { id: "notifications", label: "Notifications", href: "/me/profile/notifications", icon: "bell" },
-  { id: "security", label: "Security", href: "/me/profile/security", icon: "ushield" },
+  { id: "overview", label: "Overview", href: "/me/profile" },
+  { id: "personal", label: "Personal", href: "/me/profile/personal" },
+  { id: "employment", label: "Employment", href: "/me/profile/employment" },
+  { id: "skills", label: "Skills", href: "/me/profile/skills" },
+  { id: "bank", label: "Bank & IDs", href: "/me/profile/bank" },
+  { id: "family", label: "Family", href: "/me/profile/family" },
+  { id: "education", label: "Education", href: "/me/profile/education" },
+  { id: "documents", label: "Documents", href: "/me/profile/documents" },
+  { id: "separation", label: "Separation", href: "/me/profile/separation" },
+  { id: "notifications", label: "Notifications", href: "/me/profile/notifications" },
+  { id: "security", label: "Security", href: "/me/profile/security" },
 ] as const;
 
 export type MySection = (typeof SECTIONS)[number]["id"];
@@ -98,10 +100,17 @@ export function MyHero({
   const hasRecord = !!x;
   const [statusLoad] = useLoad<ProfileStatus>(() => (hasRecord ? getMyProfileStatus(api) : Promise.resolve<Result<ProfileStatus>>({ kind: "forbidden" })), [api, hasRecord]);
   const status = statusLoad.kind === "ok" ? statusLoad.data : null;
+  // On a phone the strip scrolls sideways: bring the current section's tab into it.
+  const strip = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = strip.current;
+    const on = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (nav && on) nav.scrollLeft += on.getBoundingClientRect().left - nav.getBoundingClientRect().left - 24;
+  }, [current]);
   const facts: HeroFact[] = x
     ? [
         { icon: Mail, label: "Work email", value: x.workEmail ?? "—" },
-        { icon: Phone, label: "Mobile", value: profile?.contact?.mobilePhone ?? "—" },
+        { icon: Phone, label: "Mobile", value: profile?.contact?.mobilePhone ?? (profile?.editable?.includes("mobilePhone") ? <Link href="/me/profile/personal" className="text-ac-link hover:underline">Add a mobile number</Link> : "—") },
         // Not a link: the person may not open someone else's record.
         manager ? { icon: UserRound, label: "Reports to", person: manager.displayName, value: manager.displayName } : { icon: UserRound, label: "Reports to", value: "—" },
         { icon: IdCard, label: "Employee ID", value: <span className="font-mono">{x.employeeCode}</span>, after: <CopyButton value={x.employeeCode} label="Copy employee ID" /> },
@@ -124,10 +133,9 @@ export function MyHero({
       actions={profile && x && (profile.hrOwned ?? []).length > 0 ? <RequestChange api={api} profile={profile} className={heroPrimaryClass} /> : undefined}
       facts={facts}
       tabs={
-        <nav aria-label="Profile sections" className={cn(tabStripClass, "mx-0 border-b-0 px-0")}>
+        <nav ref={strip} aria-label="Profile sections" className={cn(tabStripClass, "mx-0 border-b-0 px-0")}>
           {SECTIONS.map((s) => (
             <a key={s.id} href={s.href} aria-current={s.id === current ? "page" : undefined} className={tabClass(s.id === current)}>
-              <TabIcon icon={s.icon} />
               {s.label}
             </a>
           ))}

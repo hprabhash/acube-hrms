@@ -132,6 +132,18 @@ test("my profile: overview and bank accounts", async ({ page }, info) => {
   // The name is the page's h1, in the hero with the tabs (UX-B-020).
   await expect(main.getByRole("heading", { level: 1, name: LONG })).toBeVisible({ timeout: 15_000 });
   await expect(main.getByRole("region", { name: "About" })).toBeVisible({ timeout: 15_000 });
+  // IMP-423: the Online dot is on the photo, and on a desktop every section's tab is in the card.
+  const dot = main.getByRole("img", { name: "Online" });
+  if (await dot.count()) {
+    const inside = await dot.evaluate((el) => {
+      const d = el.getBoundingClientRect();
+      const a = el.previousElementSibling!.getBoundingClientRect();
+      return d.left >= a.left && d.right <= a.right + 2 && d.bottom <= a.bottom + 2;
+    });
+    expect(inside, "the Online dot is off the photo").toBe(true);
+  }
+  const sections = main.getByRole("navigation", { name: "Profile sections" });
+  if (info.project.name.startsWith("desktop")) expect(await sections.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-profile.png`, fullPage: true });
   // UX-B-021: the Employment view.

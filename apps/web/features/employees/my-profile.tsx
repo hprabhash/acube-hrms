@@ -27,6 +27,7 @@ import {
   listMyBankAccounts,
   type EmployeePage,
   type MyProfile,
+  type ProfileStrengthItem,
 } from "./employees-client";
 import {
   KeyValues,
@@ -49,7 +50,7 @@ import {
   PendingRequests,
   RequestHistory,
 } from "./profile-changes";
-import { MyHero, RequestChange, sectionLabel } from "./profile-header";
+import { MyHero, sectionLabel } from "./profile-header";
 import { joinedOn } from "./profile-logic";
 import { ProfileOverview, panelActionClass, shiftToday } from "./profile-overview";
 import { getSkills } from "./skills-client";
@@ -137,6 +138,20 @@ export function MyProfileView({
   );
 }
 
+/** Where the person fills in each thing Profile strength counts (IMP-423). */
+const STRENGTH_LINKS: Record<ProfileStrengthItem, string> = {
+  personal_email: "/me/profile/personal",
+  mobile: "/me/profile/personal",
+  current_address: "/me/profile/personal",
+  emergency_contact: "/me/profile/personal",
+  bank_account: "/me/profile/bank",
+  pan: "/me/profile/bank",
+  aadhaar_consent: "/me/profile/bank",
+  education: "/me/profile/education",
+  family: "/me/profile/family",
+  document: "/me/profile/documents",
+};
+
 /** The answer of a read the person has no right to: nothing is asked of the API. */
 function notAsked<T>(): Promise<Result<T>> {
   return Promise.resolve({ kind: "forbidden" });
@@ -205,7 +220,7 @@ function MyOverviewPanel({
         team: departmentId ? { state: team, retry: reloadTeam } : undefined,
         status: { state: status, retry: reloadStatus },
       }}
-      aboutAction={<RequestChange api={api} profile={profile} className={panelActionClass} />}
+      strengthLinks={STRENGTH_LINKS}
       aboutText={<AboutEditor api={api} about={profile.about ?? null} etag={etag} onSaved={onSaved} />}
       monthAction={
         <Link href="/attendance" className={panelActionClass}>
