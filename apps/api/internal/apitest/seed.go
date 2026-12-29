@@ -60,7 +60,16 @@ func SeedDemo(e *Env) {
 	    ('2026-01-26', 'Republic Day'), ('2026-04-14', 'Tamil New Year'), ('2026-05-01', 'May Day'),
 	    ('2026-08-15', 'Independence Day'), ('2026-10-02', 'Gandhi Jayanti'), ('2026-10-20', 'Ayudha Pooja'),
 	    ('2026-11-08', 'Deepavali'), ('2026-12-25', 'Christmas')) h(d, n)`, TenantA)
-	e.Exec(`INSERT INTO holiday_calendars (tenant_id, year) VALUES ($1, 2027)`, TenantA)
+	// 2027 is the company's own list, given by the owner on 2026-12-29 (IMP-419), for every branch.
+	// The type is a label that changes no rules (D-25). 2028 stays a draft, to try the editor on.
+	e.Exec(`WITH c AS (INSERT INTO holiday_calendars (tenant_id, year, status, published_at) VALUES ($1, 2027, 'published', now()) RETURNING id)
+	  INSERT INTO holidays (tenant_id, holiday_calendar_id, holiday_date, name, holiday_type)
+	  SELECT $1, c.id, d::date, n, t FROM c, (VALUES
+	    ('2027-01-15', 'Makara Sankranthi / Pongal', 'festival'), ('2027-01-26', 'Republic Day of India', 'national'),
+	    ('2027-03-10', 'Ramzan', 'festival'), ('2027-03-26', 'Good Friday', 'festival'), ('2027-04-07', 'Ugadi', 'festival'),
+	    ('2027-10-08', 'Ayudha Pooja / Dussehra', 'festival'), ('2027-10-28', 'Diwali', 'festival'),
+	    ('2027-11-01', 'Kannada Rajyotsava', 'regional'), ('2027-12-24', 'Christmas Eve', 'festival')) h(d, n, t)`, TenantA)
+	e.Exec(`INSERT INTO holiday_calendars (tenant_id, year) VALUES ($1, 2028)`, TenantA)
 	seedDemoPeople(e)
 	seedDemoProjects(e)
 	seedDemoNotifications(e)

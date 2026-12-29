@@ -56,7 +56,7 @@ Unless a person is named, sign in as Asha.
     - Adding a permission Asha may not assign herself (for example `employees.records.view` to Project manager) is refused: "The role holds a permission you may not assign".
     - You cannot edit a role you hold yourself.
   - **Disable** an account in People, then **Enable** it again. For a protected account, such as an HR holder, re-enabling becomes a request for a second administrator.
-- **Holidays:** the published 2026 calendar. **Add to calendar** downloads `Holidays_2026.ics` for Outlook or Google Calendar. The 2027 draft can be edited under Organisation › Holiday calendar.
+- **Holidays:** the published 2026 calendar and the company's nine holidays of 2027. **Add to calendar** downloads the year shown, for example `Holidays_2026.ics`, for Outlook or Google Calendar. The 2028 draft can be edited under Organisation › Holiday calendar.
 - **My profile:**
   - Bank & IDs shows a masked PAN and bank account, the UAN and, for Asha, Arjun and Meena, the Aadhaar last four digits (`XXXX XXXX 1357`, `2468`, `5678`).
   - Security lets you manage sessions, change your password and set up two-step verification.

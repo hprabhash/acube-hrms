@@ -27,7 +27,7 @@ test("dashboard", async ({ page }, info) => {
     "Next holiday",
     "Timesheets & requests",
     "Assigned projects",
-    "Upcoming holidays",
+    "Pinned announcements",
     "Recent notifications",
   ])
     await expect(main.getByRole("region", { name })).toBeVisible();

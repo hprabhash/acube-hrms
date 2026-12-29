@@ -52,7 +52,7 @@ const FEED = [
   feedPost("f3", "Coimbatore office: power maintenance", false, false, "2026-12-11T04:30:00Z"),
 ];
 
-function api(over: { balances?: number; checkedIn?: boolean; feed?: number | typeof FEED; holdMonth?: boolean; holdProfile?: boolean } = {}) {
+function api(over: { balances?: number; checkedIn?: boolean; feed?: number | typeof FEED; holdMonth?: boolean; holdProfile?: boolean; nextYear?: number } = {}) {
   let checkedIn = over.checkedIn ?? false;
   return routedApi((c) => {
     // Announcements (IMP-116): the pinned card reads the caller's feed.
@@ -163,6 +163,7 @@ function api(over: { balances?: number; checkedIn?: boolean; feed?: number | typ
         },
       ];
     }
+    if (c.url === "/me/holidays" && over.nextYear && c.search.includes("2027")) return [over.nextYear, { status: over.nextYear, title: "Failed" }];
     if (c.url === "/me/holidays")
       return [
         200,
@@ -313,8 +314,8 @@ describe("Dashboard", () => {
     expect(within(next).getByText("in 13 days")).toBeTruthy();
     // CL-DASH-1 #1: the date itself is in the text, not only in the decorative tile.
     expect(within(next).getByText("Friday, 25 Dec")).toBeTruthy();
-    const upcoming = screen.getByRole("region", { name: "Upcoming holidays" });
-    expect(await within(upcoming).findByText("Pongal")).toBeTruthy();
+    // IMP-419 (owner, 2026-12-29): holidays are shown once, by that link; there is no second list.
+    expect(screen.queryByRole("region", { name: "Upcoming holidays" })).toBeNull();
     // UX-A-023: the export's title, subtitle and link (Main.dc.html L1157).
     const requests = screen.getByRole("region", { name: "Timesheets & requests" });
     expect(within(requests).getByText("Your submissions and where they are")).toBeTruthy();
@@ -491,7 +492,7 @@ describe("Dashboard", () => {
     const { api: client, calls } = api();
     render(<Dashboard api={client} {...props} />);
     await screen.findByText("Sick leave · 15 Dec");
-    await screen.findAllByText("Pongal"); // in the holiday link and the upcoming list
+    await screen.findByText("Pongal"); // in the holiday link
     const count = (u: string) => calls.filter((c) => c.url === u).length;
     expect(count("/me/leave/balances")).toBe(1);
     expect(count("/me/timesheets")).toBe(1);
@@ -510,6 +511,23 @@ describe("Dashboard", () => {
     expect(within(today).getByText("First check-in").closest(".datt-row")?.className.split(" ")).toContain("datt-wait");
     expect(readFileSync("features/dashboard/dashboard.css", "utf8")).toMatch(/@media \(max-width: 1023\.98px\) \{ \.ac-dash \.datt-wait \{ display: none; \} \}/);
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("sets the projects and the pinned posts beside the notifications, so no card is stretched mostly empty (IMP-419)", async () => {
+    render(<Dashboard api={api().api} {...props} />);
+    const projects = screen.getByRole("region", { name: "Assigned projects" });
+    const pinned = screen.getByRole("region", { name: "Pinned announcements" });
+    const notes = screen.getByRole("region", { name: "Recent notifications" });
+    expect(pinned.parentElement).toBe(projects.parentElement);
+    expect(notes.parentElement).toBe(projects.parentElement?.parentElement);
+  });
+
+  it("says when next year's holidays could not be read, rather than that they are not published (IMP-419)", async () => {
+    render(<Dashboard api={api({ nextYear: 500 }).api} {...props} />);
+    const next = await screen.findByRole("link", { name: /^Next holiday/ });
+    expect(within(next).getByText("2027 list")).toBeTruthy();
+    expect(within(next).getByText("Could not be loaded")).toBeTruthy();
+    expect(within(next).queryByText("Not published yet")).toBeNull();
   });
 
   it("puts the retention reminder after every card, never between them (IMP-418; Z-42, D-19)", async () => {

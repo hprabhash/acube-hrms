@@ -317,7 +317,7 @@ function EmployeeDashboard(p: DashboardProps) {
       today,
       a.data,
       b.kind === "ok" ? b.data : [],
-      3,
+      2, // the next one and the one after it
     );
     // Next year's list failing matters only when this year's has nothing left (CL-DASH-1 #7).
     if (b.kind !== "ok" && list.length === 0) return b;
@@ -349,22 +349,23 @@ function EmployeeDashboard(p: DashboardProps) {
         }
       >
       {/* UX-A-022: the export's rows (Main.dc.html L1113-1170): This week and "Timesheets &
-          requests" side by side at 1.5 / 1.1, then projects, holidays and notifications at
-          1.2 / 1 / 1.2; each wraps under the others when there is no room. The export's Leave
-          balance card between the first two is left out: it repeated the hero's tile (IMP-418). */}
+          requests" side by side at 1.5 / 1.1, then projects and notifications on the same
+          columns; each wraps under the others when there is no room. The export's Leave balance
+          and Upcoming holidays cards are left out: they repeated the hero's tile and the holiday
+          card under it (IMP-418, IMP-419). HR's pinned posts (IMP-116 point 9) sit under the
+          projects, beside the notifications, so neither card is stretched mostly empty. */}
       <SettledBy id="shared" states={[balances, weeks, holidays]} />
       <div className="flex flex-wrap items-stretch gap-5">
         <ThisWeek api={api} today={today} className="flex-[1.5_1_460px]" />
         <Requests api={api} weeks={weeks} className="flex-[1.1_1_300px]" />
       </div>
       <div className="flex flex-wrap items-stretch gap-5">
-        <Projects api={api} today={today} className="flex-[1.2_1_320px]" />
-        <UpcomingHolidays state={holidays} retry={retryHolidays} className="flex-[1_1_260px]" />
-        <Notifications api={api} timeZone={timeZone} today={today} className="flex-[1.2_1_320px]" />
+        <div className="flex min-w-0 flex-[1.5_1_460px] flex-col gap-5 max-sm:basis-full">
+          <Projects api={api} today={today} />
+          <PinnedAnnouncements api={api} timeZone={timeZone} className="flex-1" />
+        </div>
+        <Notifications api={api} timeZone={timeZone} today={today} className="flex-[1.1_1_300px]" />
       </div>
-      {/* An addition to the export (IMP-116 point 9): HR's pinned posts, in a row of their own
-          after the export's rows, so the export's composition above is unchanged (UX-A-022). */}
-      <PinnedAnnouncements api={api} timeZone={timeZone} />
       {/* Z-42's reminder is for administrators, so it comes after the person's own cards
           (IMP-418), and is shown with them, so its answer moves nothing (NFR-04a). */}
       <SettledRetention api={api} show={!!p.canManageSettings} />
@@ -784,7 +785,7 @@ function NextHoliday({
         ) : (
           <>
             <span className="text-[13px] font-semibold text-ac-fg">{Number(next!.date.slice(0, 4)) + 1} list</span>
-            <span className="text-[12px] text-ac-fg-2">Not published yet</span>
+            <span className="text-[12px] text-ac-fg-2">{state.data.partial ? "Could not be loaded" : "Not published yet"}</span>
           </>
         )}
       </span>
@@ -899,23 +900,6 @@ function ThisWeek({ api, today, className }: { api: ApiClient; today: string; cl
   );
 }
 
-function DateTile({ date }: { date: string }) {
-  return (
-    // UX-A-027: the export's 44px tile (Main.dc.html L1193-1197): the month on a band at the top.
-    <span
-      aria-hidden="true"
-      className="w-11 shrink-0 overflow-hidden rounded-[4px] border border-ac-border text-center"
-    >
-      <span className="block bg-ac-surface-2 py-0.5 text-[10px] font-semibold tracking-[.06em] text-ac-muted uppercase">
-        {MONTHS[Number(date.slice(5, 7)) - 1]}
-      </span>
-      <span className="block py-0.5 text-[16px] font-semibold text-ac-fg tabular-nums">
-        {Number(date.slice(8, 10))}
-      </span>
-    </span>
-  );
-}
-
 function Requests({ api, weeks, className }: { api: ApiClient; weeks: Loaded<Weeks>; className?: string }) {
   const [leave, retry] = useLoad(() => myRequests(api), [api]);
   useSettled("requests", leave);
@@ -990,7 +974,7 @@ function Requests({ api, weeks, className }: { api: ApiClient; weeks: Loaded<Wee
   );
 }
 
-function Projects({ api, today, className }: { api: ApiClient; today: string; className?: string }) {
+function Projects({ api, today }: { api: ApiClient; today: string }) {
   const [state, retry] = useLoad(() => listMyAssignments(api), [api]);
   useSettled("projects", state);
   return (
@@ -998,7 +982,6 @@ function Projects({ api, today, className }: { api: ApiClient; today: string; cl
       title="Assigned projects"
       note="Projects you can log time against"
       action={<MoreLink href="/me/projects">All</MoreLink>}
-      className={className}
     >
       <Body state={state} retry={retry} what="projects">
         {(page) => {
@@ -1049,64 +1032,14 @@ function Projects({ api, today, className }: { api: ApiClient; today: string; cl
   );
 }
 
-function UpcomingHolidays({
-  state,
-  retry,
-  className,
-}: {
-  state: Loaded<Upcoming>;
-  retry: () => void;
-  className?: string;
-}) {
-  return (
-    <Card
-      title="Upcoming holidays"
-      note="Your branch and the whole organisation"
-      action={<MoreLink href="/holidays">All</MoreLink>}
-      className={className}
-    >
-      <Body state={state} retry={retry} what="holidays">
-        {({ list, partial }) =>
-          list.length === 0 ? (
-            <Muted>No more published holidays.</Muted>
-          ) : (
-            <>
-              <ul className="grid gap-3">
-                {list.map((h) => (
-                  <li key={h.id} className="flex items-center gap-3">
-                    <DateTile date={h.date} />
-                    <span>
-                      <span className="block text-[13px] font-medium text-ac-fg">
-                        {h.name}
-                      </span>
-                      <span className="block text-[12px] text-ac-muted">
-                        {dayDate(h.date)}
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              {partial && (
-                <p className="mt-3 text-[12px] text-ac-muted">
-                  Next year&apos;s list could not be loaded.
-                </p>
-              )}
-            </>
-          )
-        }
-      </Body>
-    </Card>
-  );
-}
-
 /** HR's pinned announcements (IMP-116 point 9; "Pinned posts stay at the top of everyone's
  * dashboard", Announcements.dc.html L1973). No dashboard file draws this card, so it uses the
  * dashboard's card; each post opens on the reader. */
-function PinnedAnnouncements({ api, timeZone }: { api: ApiClient; timeZone: string }) {
+function PinnedAnnouncements({ api, timeZone, className }: { api: ApiClient; timeZone: string; className?: string }) {
   const [state, retry] = useLoad(() => myFeed(api), [api]);
   useSettled("pinned", state);
   return (
-    <Card title="Pinned announcements" note="From HR, for you" action={<MoreLink href="/announcements">All</MoreLink>} className="enter enter-2">
+    <Card title="Pinned announcements" note="From HR, for you" action={<MoreLink href="/announcements">All</MoreLink>} className={className}>
       <Body state={state} retry={retry} what="announcements">
         {(feed) => {
           const pinned = feed.data.filter((p) => p.pinned).slice(0, 3);
