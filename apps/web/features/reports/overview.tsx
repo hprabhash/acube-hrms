@@ -176,7 +176,7 @@ function BranchFilter({ branches, value, onChange }: { branches: Branch[]; value
       </label>
     );
   return (
-    <RadioGroup aria-label="Branch" className="flex flex-wrap gap-0.5 rounded-[8px] border border-ac-border bg-ac-card p-[3px]">
+    <RadioGroup aria-label="Branch" className="flex min-w-0 flex-wrap gap-0.5 rounded-[8px] border border-ac-border bg-ac-card p-[3px]">
       {options.map((b) => {
         const on = b.id === value;
         return (
@@ -187,7 +187,8 @@ function BranchFilter({ branches, value, onChange }: { branches: Branch[]; value
             aria-checked={on}
             onClick={() => onChange(b.id)}
             className={cn(
-              "ac-hit h-7 rounded-[6px] px-3 text-[12px] whitespace-nowrap outline-none transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+              // A name longer than the row wraps inside its button instead of running off a phone.
+              "ac-hit min-h-7 max-w-full rounded-[6px] px-3 py-1 text-left text-[12px] outline-none transition-colors duration-(--duration-fast) focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
               on ? "bg-ac-primary font-semibold text-ac-primary-fg" : "font-medium text-ac-fg-2 hover:bg-ac-hover hover:text-ac-fg",
             )}
           >

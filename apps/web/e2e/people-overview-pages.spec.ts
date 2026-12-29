@@ -38,3 +38,19 @@ test("people overview", async ({ page }, info) => {
     fullPage: true,
   });
 });
+
+// The branch filter's longest name ran 11px past a 390px phone where the text is drawn a little
+// wider (Linux; PR 1's CI run). At 320px it is past the edge on every platform, so it is checked there.
+test("the branch filter stays on the narrowest phone", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile-light", "one narrow size is enough");
+  await page.setViewportSize({ width: 320, height: 844 });
+  await signInAs(page, "e2e-admin");
+  await page.goto("/hr");
+  const branches = page.getByRole("main").getByRole("radiogroup", { name: "Branch" });
+  await expect(branches).toBeVisible({ timeout: 15_000 });
+  for (const box of [branches, ...(await branches.getByRole("radio").all())]) {
+    const at = (await box.boundingBox())!;
+    expect(at.x, "left edge").toBeGreaterThanOrEqual(0);
+    expect(at.x + at.width, "right edge").toBeLessThanOrEqual(320);
+  }
+});
