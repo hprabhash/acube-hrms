@@ -180,7 +180,7 @@ export function ProfileHero({
                   </span>
                 )}
                 {lines.map((line, i) => (
-                  <p key={i} className={cn("min-w-0 break-words", i === 0 && title ? "font-medium text-ac-primary-fg" : "", i > 0 && "sm:before:mr-2 sm:before:content-['·']")}>
+                  <p key={i} className={cn("min-w-0 break-words", i === 0 && title ? "font-medium text-ac-primary-fg" : "", i < lines.length - 1 && "sm:after:ml-2 sm:after:content-['·']")}>
                     {line}
                   </p>
                 ))}

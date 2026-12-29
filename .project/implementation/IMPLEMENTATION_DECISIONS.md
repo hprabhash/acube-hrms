@@ -9341,5 +9341,6 @@ The owner approved these three changes on 2026-12-29. They depart from the 2026-
 - White words need contrast, so the light band ends at `--ac-c2` (5.9:1); the brighter `--ac-c3` is only a corner glow. The dots fade in to the right of the words.
 - The email's and mobile's labels are read out, not drawn: their icons say it. Every other fact keeps its label.
 - HR's tabs lost their icons as My profile's did (IMP-423), so they fit a desktop.
+- Long details wrap: with a long email, a long role and a cleared verification it is 245px, and the browser check allows 250 (a first limit of 230 had not counted that case and failed in CI).
 - The card keeps its height while loading (measured: 189px before and after on My profile).
 - **Checked:** profile and employees unit tests, types and lint pass; seen on desktop in light and dark, and on a phone in light. The band test was written with the change, not before it. Browser specs, with a new height limit, are left to CI.
