@@ -86,6 +86,9 @@ describe("the My profile hero (UX-B-020, UX-B-021, UX-B-022)", () => {
     expect(screen.queryByRole("heading", { level: 2, name: "Divya N" })).toBeNull();
     const hero = h1.closest("section")!;
     expect(hero.contains(facts)).toBe(true);
+    // IMP-424 (owner: too tall): the name, the action and the facts share one band above the tabs.
+    const band = hero.querySelector("[data-hero-band]")!;
+    for (const el of [h1, facts, within(hero).getByRole("button", { name: "Request a change" })]) expect(band.contains(el)).toBe(true);
     expect(within(hero).getByText("Senior Engineer")).toBeTruthy();
     expect(within(hero).getByText("Engineering · Chennai head office")).toBeTruthy();
     expect(within(hero).getByText("ACUBE Technology Services")).toBeTruthy();

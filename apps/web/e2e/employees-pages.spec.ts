@@ -143,6 +143,9 @@ test("my profile: overview and bank accounts", async ({ page }, info) => {
     expect(inside, "the Online dot is off the photo").toBe(true);
   }
   const sections = main.getByRole("navigation", { name: "Profile sections" });
+  // IMP-424: the card with its tabs is compact.
+  const card = (await main.locator("section").filter({ has: page.getByRole("heading", { level: 1 }) }).boundingBox())!;
+  if (info.project.name.startsWith("desktop")) expect(card.height).toBeLessThanOrEqual(230);
   if (info.project.name.startsWith("desktop")) expect(await sections.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-profile.png`, fullPage: true });

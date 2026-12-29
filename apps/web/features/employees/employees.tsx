@@ -11,11 +11,10 @@ import { BadgeCheck, ChevronLeft, ChevronRight, CalendarDays, IdCard, LayoutGrid
 import { SelectionBar, type SelectionAction } from "@/components/app/selection-bar";
 import { BulkActionDialog, type BulkKind, type Selected } from "./bulk-actions";
 import type { ApiClient } from "@acube/api-client";
-import { Busy, EmptyState, ErrorState, FormDialog, LoadingRows, PageHeader, SelectField, StatusPill, TabCount, TabIcon, TextField, buttonClass, cardClass, primaryClass, tabClass, tabStripClass, IconTip, inputClass } from "@/components/app/kit";
+import { Busy, EmptyState, ErrorState, FormDialog, LoadingRows, PageHeader, SelectField, StatusPill, TabCount, TextField, buttonClass, cardClass, primaryClass, tabClass, tabStripClass, IconTip, inputClass } from "@/components/app/kit";
 import { FormDrawer } from "@/components/app/form-drawer";
 import { FilterMenu, type FilterValue } from "@/components/app/filter-menu";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import type { TabIconName } from "@/components/app/tab-icons";
 import { fieldMessage, goToSignIn, useLoad, type Loaded } from "@/components/app/use-load";
 import { toasts } from "@/components/app/toast";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
@@ -1184,23 +1183,23 @@ export function EmployeeProfile({
   const [changedSkills, setChangedSkills] = useState<{ id: string; view: SkillsView } | null>(null);
   const skillsState: typeof skillsLoad = changedSkills && changedSkills.id === shownId ? { kind: "ok", data: changedSkills.view } : skillsLoad;
 
-  const tabs: { id: Tab; label: string; icon: TabIconName; count?: number }[] = [
-    { id: "overview", label: "Overview", icon: "gauge" },
+  const tabs: { id: Tab; label: string; count?: number }[] = [
+    { id: "overview", label: "Overview" },
     // The design's order (Profile.dc.html L2598-2601: Overview, Personal, Employment, Skills, Bank &
     // IDs, Family, Education, Documents, Separation); the app's own tabs follow Documents (UX-B-018).
-    { id: "personal", label: "Personal", icon: "ucircle" },
-    { id: "employment", label: "Employment", icon: "brief" },
+    { id: "personal", label: "Personal" },
+    { id: "employment", label: "Employment" },
     // The export counts the certifications on Skills; shown once the profile has read them.
-    ...(skills ? [{ id: "skills" as const, label: "Skills", icon: "target" as const, count: skillsState.kind === "ok" ? skillsState.data.certifications.length : undefined }] : []),
-    ...(canViewBank || canManageBank ? [{ id: "bank" as const, label: "Bank & IDs", icon: "lock" as const }] : []),
-    ...(family ? [{ id: "family" as const, label: "Family", icon: "heart" as const }] : []),
-    ...(education ? [{ id: "education" as const, label: "Education", icon: "book" as const }] : []),
-    ...(documents ? [{ id: "documents" as const, label: "Documents", icon: "folder" as const, count: documentCount && documentCount.id === shownId ? documentCount.n : undefined }] : []),
-    ...(travel ? [{ id: "travel" as const, label: "Passport & visas", icon: "plane" as const }] : []),
-    ...(leave ? [{ id: "leave" as const, label: "Leave", icon: "palm" as const }] : []),
-    ...(attendance ? [{ id: "attendance" as const, label: "Attendance", icon: "clock" as const }] : []),
-    ...(assets ? [{ id: "assets" as const, label: "Assets", icon: "laptop" as const }] : []),
-    ...(separation ? [{ id: "separation" as const, label: "Separation", icon: "undo" as const }] : []),
+    ...(skills ? [{ id: "skills" as const, label: "Skills", count: skillsState.kind === "ok" ? skillsState.data.certifications.length : undefined }] : []),
+    ...(canViewBank || canManageBank ? [{ id: "bank" as const, label: "Bank & IDs" }] : []),
+    ...(family ? [{ id: "family" as const, label: "Family" }] : []),
+    ...(education ? [{ id: "education" as const, label: "Education" }] : []),
+    ...(documents ? [{ id: "documents" as const, label: "Documents", count: documentCount && documentCount.id === shownId ? documentCount.n : undefined }] : []),
+    ...(travel ? [{ id: "travel" as const, label: "Passport & visas" }] : []),
+    ...(leave ? [{ id: "leave" as const, label: "Leave" }] : []),
+    ...(attendance ? [{ id: "attendance" as const, label: "Attendance" }] : []),
+    ...(assets ? [{ id: "assets" as const, label: "Assets" }] : []),
+    ...(separation ? [{ id: "separation" as const, label: "Separation" }] : []),
   ];
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   // Reading the record again drops the copy an edit answered with, so the server's current
@@ -1323,8 +1322,8 @@ export function EmployeeProfile({
           ) : undefined
         }
         facts={[
-          { icon: Mail, label: "Work email", value: x.workEmail ?? "—" },
-          { icon: Phone, label: "Mobile", value: x.mobilePhone ?? "—" },
+          { icon: Mail, label: "Work email", plain: true, value: x.workEmail ?? "—" },
+          { icon: Phone, label: "Mobile", plain: true, value: x.mobilePhone ?? "—" },
           manager
             ? {
                 icon: UserRound,
@@ -1358,7 +1357,6 @@ export function EmployeeProfile({
                 // The row scrolls sideways when the tabs outgrow a narrow screen.
                 className={tabClass(tab === t.id)}
               >
-                <TabIcon icon={t.icon} />
                 {t.label}
                 {t.count !== undefined && <TabCount n={t.count} />}
               </button>

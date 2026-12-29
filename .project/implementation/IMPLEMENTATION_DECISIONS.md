@@ -9334,3 +9334,12 @@ The owner approved these three changes on 2026-12-29. They depart from the 2026-
 - **Profile strength:** on the person's own page, what is missing comes first and links to where it is filled in. HR's view keeps the company's order, without links.
 - **Overview (both views):** Coming up is in the first column, since the second ran far below it. Today is marked in the month, and days to come are plain instead of dashed like days without a record. Holidays are rose, as on the timesheet (IMP-422). Leave bars share one colour; a type without an allowance has no bar. On a phone the four figures are two to a row.
 - **Checked:** the changed and new unit tests failed first; profile, employees, colour and timesheet tests pass (99); types and lint are clean. Seen on desktop and phone, in light. Browser specs left to CI, with a new check for the dot and the tabs.
+
+## IMP-424: A compact profile card (owner request, 2026-12-29)
+
+- The card on My profile and HR's record is 189px tall with its tabs on a desktop; it was about 325px ("too big in height"). The photo (64px, was 96px), the name with its status, the role, the actions and the key facts are all on the blue band, with the tabs under it. This departs from the composition of Profile.dc.html, where a 92px band sits above a white block.
+- White words need contrast, so the light band ends at `--ac-c2` (5.9:1); the brighter `--ac-c3` is only a corner glow. The dots fade in to the right of the words.
+- The email's and mobile's labels are read out, not drawn: their icons say it. Every other fact keeps its label.
+- HR's tabs lost their icons as My profile's did (IMP-423), so they fit a desktop.
+- The card keeps its height while loading (measured: 189px before and after on My profile).
+- **Checked:** profile and employees unit tests, types and lint pass; seen on desktop in light and dark, and on a phone in light. The band test was written with the change, not before it. Browser specs, with a new height limit, are left to CI.

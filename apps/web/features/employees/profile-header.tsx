@@ -109,8 +109,8 @@ export function MyHero({
   }, [current]);
   const facts: HeroFact[] = x
     ? [
-        { icon: Mail, label: "Work email", value: x.workEmail ?? "—" },
-        { icon: Phone, label: "Mobile", value: profile?.contact?.mobilePhone ?? (profile?.editable?.includes("mobilePhone") ? <Link href="/me/profile/personal" className="text-ac-link hover:underline">Add a mobile number</Link> : "—") },
+        { icon: Mail, label: "Work email", plain: true, value: x.workEmail ?? "—" },
+        { icon: Phone, label: "Mobile", plain: true, value: profile?.contact?.mobilePhone ?? (profile?.editable?.includes("mobilePhone") ? <Link href="/me/profile/personal" className="text-ac-link hover:underline">Add a mobile number</Link> : "—") },
         // Not a link: the person may not open someone else's record.
         manager ? { icon: UserRound, label: "Reports to", person: manager.displayName, value: manager.displayName } : { icon: UserRound, label: "Reports to", value: "—" },
         { icon: IdCard, label: "Employee ID", value: <span className="font-mono">{x.employeeCode}</span>, after: <CopyButton value={x.employeeCode} label="Copy employee ID" /> },

@@ -1,20 +1,16 @@
 "use client";
-// The profile hero (Profile.dc.html L1076-1113, `.phero`; UX-B-016, UX-B-020, UX-B-022): one card
-// per person with the band and its actions, the 96px avatar overlapping the band, the name as the
-// page's h1, the key facts with their 32px icon tiles, and the section tabs along the bottom edge.
-// HR's record and My profile both draw it.
+// The profile hero (Profile.dc.html L1076-1113, `.phero`; UX-B-016, UX-B-020, UX-B-022), compact since
+// IMP-424 (owner, 2026-12-29: "too big in height"): everything about the person sits on the band. A
+// 64px photo, the name as the page's h1 with its pill, the role, the actions, then the key facts in
+// one row; the section tabs follow under it. HR's record and My profile both draw it.
 //
-// The band's art uses tokens only. Light: the export's own stops, which are the logo ink and the
-// chart blues (#10243E, #23436E, #3766A2, #5292E8) with its blue glow (--ac-c4). Dark: the
-// export's charcoal (#0B0B0B, #151515, #1B1B1B) is the nearest surface tokens (--ac-bg, --ac-card,
-// --ac-elev) with its blue glow (--ac-primary). The export's warm glow in the light band
-// (rgba(236,170,96,.35)) has no token (tokens.css is the approved candidate's, pinned by its test)
-// and is left out.
+// The band's art uses tokens only. The words are white on it, so the light band stops at --ac-c2
+// (white on it is 5.9:1); the export's brighter end, --ac-c3, is only a glow in the top corner. Dark:
+// the export's charcoal is the nearest surface tokens (--ac-bg, --ac-card, --ac-elev).
 //
-// Recorded differences, where the candidate's accessibility decisions win (IMP-074):
-// - The export's glass buttons are white at 12% under white text, which falls under 4.5:1 on the
-//   light band's bright end. Here the light glass is the ink token at 45%, so the text keeps its
-//   contrast; the dark band keeps the export's white glass.
+// Recorded difference, where the candidate's accessibility decisions win (IMP-074): the export's
+// glass buttons are white at 12% under white text. Here the light glass is the ink token at 45%, so
+// the text keeps its contrast; the dark band keeps the export's white glass.
 //
 // The "Online" dot (L1092) and the "Verified by HR" mark (L1097) are drawn from the profile's
 // status (D-80 (2), (3)): online when active in the last 5 minutes, for those who may read the
@@ -23,7 +19,6 @@ import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { BadgeCheck, Copy } from "lucide-react";
 import { IconTip, buttonClass, headerTabsClass } from "@/components/app/kit";
-import { Skeleton } from "@/components/ui/skeleton";
 import { toasts } from "@/components/app/toast";
 import { cn } from "@/lib/utils";
 
@@ -55,11 +50,14 @@ export const heroPrimaryClass = cn(
 );
 
 const bandArt =
-  "bg-[radial-gradient(520px_260px_at_85%_-20%,color-mix(in_srgb,var(--ac-c4)_75%,transparent),transparent_70%),linear-gradient(115deg,var(--ac-logo-ink)_0%,var(--ac-c1)_38%,var(--ac-c2)_72%,var(--ac-c3)_100%)] dark:bg-[radial-gradient(520px_260px_at_85%_-20%,color-mix(in_srgb,var(--ac-primary)_45%,transparent),transparent_70%),radial-gradient(420px_220px_at_10%_130%,color-mix(in_srgb,var(--ac-primary-fg)_6%,transparent),transparent_70%),linear-gradient(115deg,var(--ac-bg)_0%,var(--ac-card)_55%,var(--ac-elev)_100%)]";
+  "bg-[radial-gradient(420px_200px_at_92%_-30%,color-mix(in_srgb,var(--ac-c3)_55%,transparent),transparent_70%),linear-gradient(115deg,var(--ac-logo-ink)_0%,var(--ac-c1)_50%,var(--ac-c2)_100%)] dark:bg-[radial-gradient(420px_200px_at_92%_-30%,color-mix(in_srgb,var(--ac-primary)_45%,transparent),transparent_70%),linear-gradient(115deg,var(--ac-bg)_0%,var(--ac-card)_55%,var(--ac-elev)_100%)]";
 // The export's dot pattern (18px grid, white at 22%) and its two drifting orbs, on the kit's art
 // drift (ac-art-float; stilled under reduced motion).
 const bandDots = "bg-[radial-gradient(circle_at_2px_2px,color-mix(in_srgb,var(--ac-primary-fg)_22%,transparent)_1px,transparent_1.5px)] bg-size-[18px_18px]";
 const orb = "pointer-events-none absolute rounded-full motion-safe:animate-[ac-art-float_9s_ease-in-out_infinite]";
+
+/** The facts in one row under the name; they wrap when the card is narrow. */
+const factRow = "relative mt-3 flex flex-wrap gap-x-7 gap-y-1 border-t border-ac-primary-fg/15 pt-2.5 text-[12.5px]";
 
 export type HeroFact = {
   icon: LucideIcon;
@@ -67,6 +65,8 @@ export type HeroFact = {
   value: ReactNode;
   /** Initials drawn in a round tile instead of the icon (the export's "Reports to"). */
   person?: string;
+  /** The icon and the value say it (an address, a number): the label is read out, not drawn. */
+  plain?: boolean;
   /** A control after the value, such as Copy. */
   after?: ReactNode;
 };
@@ -136,102 +136,98 @@ export function ProfileHero({
   /** A further line under the note, such as what cleared the last verification. */
   notice?: ReactNode;
 }) {
+  const lines = [title, sub, note].filter(Boolean);
+  const wait = "block animate-pulse rounded bg-ac-primary-fg/20 motion-reduce:animate-none";
   return (
     <section aria-labelledby={headingId} className="min-w-0 overflow-hidden rounded-[14px] border border-ac-border bg-ac-card shadow-(--ac-shadow)">
-      {/* 92px with one row of actions (12 + 32 + 48); the 48px below them is where the avatar
-          overlaps, so a second row on a phone makes the band taller instead of covering it. */}
-      <div className={cn("relative min-h-[92px] overflow-hidden px-4 pt-3 pb-12 min-[821px]:pl-[142px]", bandArt)}>
-        <span aria-hidden="true" className={cn("pointer-events-none absolute inset-0", bandDots)} />
+      <div data-hero-band="" className={cn("relative overflow-hidden px-5 pt-4 pb-3 text-ac-primary-fg", bandArt)}>
+        {/* The dots fade in to the right of the words, never behind them. */}
+        <span aria-hidden="true" className={cn("pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_right,transparent_62%,#000)] max-lg:hidden", bandDots)} />
         <span
           aria-hidden="true"
           data-bleed=""
-          className={cn(orb, "-top-[60px] right-[12%] size-[260px] bg-[radial-gradient(circle,color-mix(in_srgb,var(--ac-primary-fg)_22%,transparent),transparent_65%)]")}
+          className={cn(orb, "-top-[90px] right-[12%] size-[220px] bg-[radial-gradient(circle,color-mix(in_srgb,var(--ac-primary-fg)_14%,transparent),transparent_65%)]")}
         />
-        <span
-          aria-hidden="true"
-          data-bleed=""
-          className={cn(
-            orb,
-            "-right-10 -bottom-[90px] size-[220px] bg-[radial-gradient(circle,color-mix(in_srgb,var(--ac-c4)_35%,transparent),transparent_65%)] [animation-direction:reverse] [animation-duration:12s]",
-          )}
-        />
-        {actions && <div className="relative flex flex-wrap justify-end gap-2">{actions}</div>}
-      </div>
-      <div className="grid gap-x-[22px] gap-y-1 px-6 pb-4 min-[821px]:grid-cols-[96px_minmax(0,1fr)]">
-        {/* As large as the photo, so the Online dot sits on it whatever the column's size (IMP-423). */}
-        <div className="relative z-[1] -mt-12 size-24">
-          <span
-            aria-hidden="true"
-            className="grid size-24 place-items-center rounded-full bg-[linear-gradient(150deg,var(--ac-c3),var(--ac-c1))] text-[30px] font-semibold tracking-[-.02em] text-ac-primary-fg shadow-(--ac-shadow-pop) ring-[5px] ring-ac-card dark:bg-[linear-gradient(150deg,var(--ac-c3),var(--ac-c4))]"
-          >
-            {initials(name)}
-          </span>
-          {online && <span role="img" aria-label="Online" className="absolute right-1 bottom-1 size-[22px] rounded-full bg-ac-success ring-4 ring-ac-card" />}
-        </div>
-        <div className="min-w-0 pt-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 id={headingId} className="text-[24px] leading-[30px] font-[650] tracking-[-.015em] break-words text-ac-fg">
-              {name}
-            </h1>
-            {verified && (
-              <span role="img" aria-label={`Verified by HR (${verified.by}, ${dayName(verified.at)})`} title="Verified by HR" className="grid text-ac-link">
-                <BadgeCheck aria-hidden="true" className="size-[18px]" strokeWidth={1.75} />
-              </span>
-            )}
-            {pill}
-          </div>
-          {busy && (
-            <div aria-hidden="true" className="mt-0.5 grid gap-0.5">
-              <span className="flex h-[21px] items-center">
-                <Skeleton className="h-3.5 w-40 rounded" />
-              </span>
-              <span className="flex h-[19.5px] items-center">
-                <Skeleton className="h-3 w-56 max-w-full rounded" />
-              </span>
-            </div>
-          )}
-          {title && <p className="mt-0.5 text-[14px] break-words text-ac-fg-2">{title}</p>}
-          {sub && <p className="mt-0.5 text-[13px] break-words text-ac-muted">{sub}</p>}
-          {note && <p className="mt-0.5 text-[13px] break-words text-ac-muted">{note}</p>}
-          {notice && <p className="mt-0.5 text-[13px] break-words text-ac-muted">{notice}</p>}
-        </div>
-      </div>
-      {busy && (
-        <div role="status" aria-label={busy} className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-x-5 gap-y-3.5 border-t border-ac-border px-6 pt-3.5 pb-4">
-          {[0, 1, 2, 3].map((i) => (
-            <span key={i} aria-hidden="true" className="flex min-w-0 items-center gap-2.5">
-              <Skeleton className="size-8 flex-none rounded-[9px]" />
-              <span className="grid min-w-0 flex-1 gap-1.5">
-                <Skeleton className="h-2.5 w-16 rounded" />
-                <Skeleton className="h-3 w-32 max-w-full rounded" />
-              </span>
+        <div className="relative flex flex-wrap items-center gap-x-4 gap-y-3">
+          {/* As large as the photo, so the Online dot sits on it (IMP-423). */}
+          <div className="relative size-16 flex-none">
+            <span
+              aria-hidden="true"
+              className="grid size-16 place-items-center rounded-full bg-[linear-gradient(150deg,var(--ac-c3),var(--ac-c1))] text-[21px] font-semibold tracking-[-.02em] text-ac-primary-fg ring-2 ring-ac-primary-fg/80 dark:bg-[linear-gradient(150deg,var(--ac-c3),var(--ac-c4))]"
+            >
+              {initials(name)}
             </span>
-          ))}
-        </div>
-      )}
-      {facts && facts.length > 0 && (
-        <ul aria-label="Key facts" className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-x-5 gap-y-3.5 border-t border-ac-border px-6 pt-3.5 pb-4">
-          {facts.map((f) => (
-            <li key={f.label} className="flex min-w-0 items-center gap-2.5">
-              {f.person ? (
-                <span aria-hidden="true" className="grid size-8 flex-none place-items-center rounded-full bg-ac-primary-soft text-[11px] font-semibold text-ac-primary-soft-fg">
-                  {initials(f.person)}
-                </span>
-              ) : (
-                <span aria-hidden="true" className="grid size-8 flex-none place-items-center rounded-[9px] bg-ac-surface-2 text-ac-fg-2">
-                  <f.icon className="size-[15px]" strokeWidth={1.75} />
+            {online && <span role="img" aria-label="Online" className="absolute right-0 bottom-0 size-4 rounded-full bg-ac-success ring-2 ring-ac-primary-fg" />}
+          </div>
+          <div className="min-w-0 flex-1 basis-[200px]">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <h1 id={headingId} className="text-[21px] leading-7 font-[650] tracking-[-.015em] break-words text-ac-primary-fg">
+                {name}
+              </h1>
+              {verified && (
+                <span role="img" aria-label={`Verified by HR (${verified.by}, ${dayName(verified.at)})`} title="Verified by HR" className="grid text-ac-primary-fg">
+                  <BadgeCheck aria-hidden="true" className="size-[18px]" strokeWidth={1.75} />
                 </span>
               )}
-              <span className="grid min-w-0 leading-[1.35]">
-                <span className="text-[11px] text-ac-muted">{f.label}</span>
-                <span className="text-[13px] font-medium [overflow-wrap:anywhere] text-ac-fg">{f.value}</span>
+              {pill}
+            </div>
+            {(lines.length > 0 || busy) && (
+              <div className="mt-0.5 flex flex-wrap gap-x-2 text-[13px] leading-5 text-ac-primary-fg/90 max-sm:grid">
+                {/* While loading, the role's place: beside the company, or its two lines on a phone. */}
+                {busy && (
+                  <span aria-hidden="true" className="flex h-5 items-center max-sm:h-10">
+                    <span className={cn(wait, "h-3 w-52")} />
+                  </span>
+                )}
+                {lines.map((line, i) => (
+                  <p key={i} className={cn("min-w-0 break-words", i === 0 && title ? "font-medium text-ac-primary-fg" : "", i > 0 && "sm:before:mr-2 sm:before:content-['·']")}>
+                    {line}
+                  </p>
+                ))}
+              </div>
+            )}
+            {notice && <p className="mt-0.5 text-[12.5px] leading-[18px] break-words text-ac-primary-fg/90">{notice}</p>}
+          </div>
+          {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+        </div>
+        {busy && (
+          <div role="status" aria-label={busy} className={factRow}>
+            {[0, 1, 2, 3].map((i) => (
+              <span key={i} aria-hidden="true" className="flex h-[26px] items-center">
+                <span className={cn(wait, "h-3 w-36")} />
               </span>
-              {f.after}
-            </li>
-          ))}
-        </ul>
-      )}
-      {tabs && <div className={cn("border-t border-ac-border px-3", headerTabsClass)}>{tabs}</div>}
+            ))}
+          </div>
+        )}
+        {facts && facts.length > 0 && (
+          // The values bring their own links and buttons; on the band they are white too.
+          <ul
+            aria-label="Key facts"
+            className={cn(
+              factRow,
+              "[&_a]:text-inherit [&_a]:underline [&_a]:underline-offset-2 [&_a]:focus-visible:ring-ac-primary-fg/70 [&_button]:text-ac-primary-fg/90 [&_button:focus-visible]:ring-ac-primary-fg/70 [&_button:hover]:bg-ac-primary-fg/15 [&_button:hover]:text-ac-primary-fg",
+            )}
+          >
+            {facts.map((f) => (
+              <li key={f.label} className="flex min-h-[26px] max-w-full min-w-0 items-center gap-2">
+                {f.person ? (
+                  <span aria-hidden="true" className="grid size-[22px] flex-none place-items-center rounded-full bg-ac-primary-fg/20 text-[9.5px] font-semibold">
+                    {initials(f.person)}
+                  </span>
+                ) : (
+                  <f.icon aria-hidden="true" className="size-[15px] flex-none text-ac-primary-fg/90" strokeWidth={1.75} />
+                )}
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  <span className={f.plain ? "sr-only" : "mr-1.5 text-ac-primary-fg/90"}>{f.label}</span>
+                  <span className="font-medium">{f.value}</span>
+                </span>
+                {f.after}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {tabs && <div className={cn("px-3", headerTabsClass)}>{tabs}</div>}
     </section>
   );
 }
