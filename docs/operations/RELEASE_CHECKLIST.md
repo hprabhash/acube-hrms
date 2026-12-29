@@ -9,6 +9,7 @@ Tick a line only when it was done, with the commit and the date beside it.
 - [ ] The branch `security/threat-model` has every GitHub check green at the commit to be released (pull request 1, to `develop`).
 - [x] The Windows picture baselines (`apps/web/e2e/visual.spec.ts`) are retaken for the screens the design session changed, and each picture was looked at (2026-12-29). They are compared on Windows only, so GitHub does not cover them.
 - [x] The response to a click is measured again on the production build (2026-12-29): 80 ms at most on four key pages, desktop and phone (limit 200 ms); pages show within 1.2 s (limit 2.5 s). Server time is not in these figures.
+- [x] The browser journeys against the real API, desktop and phone (2026-12-29): all 128 pass. They ran in batches, desktop partly before and phone wholly after the last fix (IMP-430); GitHub does not run them.
 - [ ] **Owner:** merge pull request 1 into `develop`.
 - [ ] **Owner:** a release branch or tag from `develop`, and the merge to `master`.
 

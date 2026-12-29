@@ -287,6 +287,19 @@
   to { background-position: -200% 0; }
 }
 
+/* IMP-430: for what lifts by 1px on hover. A strip under the lifted edge keeps the pointer on it, so it
+   does not drop and lift again without end. The lift itself makes the element the strip's container. */
+@utility ac-lift {
+  @media (prefers-reduced-motion: no-preference) {
+    &:hover::after {
+      content: "";
+      position: absolute;
+      inset: 100% 0 auto;
+      height: 3px;
+    }
+  }
+}
+
 /* Touch targets (candidate accessibility.md: 44×44px below 900px). The 32px buttons keep their look;
  * an invisible band above and below takes the tap. */
 @utility ac-hit {

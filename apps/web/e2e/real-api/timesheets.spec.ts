@@ -116,7 +116,7 @@ test("an employee logs and submits a week, and the administrator approves it", a
     .getByRole("link", { name: "Billing and rates" })
     .click();
   await expect(
-    am.getByRole("heading", { level: 2, name: `Ledger ${run}` }),
+    am.getByRole("heading", { level: 1, name: `Ledger ${run}` }),
   ).toBeVisible({ timeout: 15_000 });
   await am.getByRole("button", { name: "Assign someone" }).click();
   const assign = admin.getByRole("dialog");

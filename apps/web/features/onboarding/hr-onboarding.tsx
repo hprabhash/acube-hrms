@@ -392,7 +392,7 @@ function BoardCard({ card: c, dot, onOpen }: { card: Card; dot: string; onOpen: 
   const rest = useId();
   const [, tone] = READINESS[c.readiness];
   return (
-    <li className="relative flex w-full flex-col gap-3 rounded-xl border border-ac-border bg-ac-card p-3 text-ac-fg shadow-xs transition-[border-color,transform] duration-(--duration-fast) hover:-translate-y-px hover:border-ac-border-strong has-[button:focus-visible]:ring-[3px] has-[button:focus-visible]:ring-ac-ring/50 motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+    <li className="relative flex w-full flex-col gap-3 rounded-xl border border-ac-border bg-ac-card p-3 text-ac-fg shadow-xs transition-[border-color,transform] duration-(--duration-fast) ac-lift hover:-translate-y-px hover:border-ac-border-strong has-[button:focus-visible]:ring-[3px] has-[button:focus-visible]:ring-ac-ring/50 motion-reduce:transition-none motion-reduce:hover:translate-y-0">
       <span className="flex items-center gap-2.5">
         <PersonAvatar name={c.employee.displayName} />
         <span className="min-w-0 flex-1">

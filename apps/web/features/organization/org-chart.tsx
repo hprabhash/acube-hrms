@@ -291,7 +291,7 @@ function Name({ p, canOpenProfiles, className, children }: { p: ChartPerson; can
   );
 }
 
-const card = "transition-[transform,box-shadow] duration-200 ease-(--ease-out) hover:-translate-y-0.5 hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0";
+const card = "transition-[transform,box-shadow] duration-200 ease-(--ease-out) ac-lift hover:-translate-y-0.5 hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0";
 // Connectors (L169-174): a stem above the row, a stem above each child and a rail between them.
 const kidsRow = "relative flex justify-center gap-4 pt-7 before:absolute before:top-0 before:left-1/2 before:h-3.5 before:w-px before:bg-ac-border-strong";
 const kid =

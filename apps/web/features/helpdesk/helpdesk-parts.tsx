@@ -424,7 +424,7 @@ export function TicketTable({
                     <li key={t.id} className="min-w-0">
                       <article
                         aria-label={t.number}
-                        className="flex h-full min-w-0 flex-col gap-3 rounded-xl border border-ac-border bg-ac-card p-3.5 text-[13px] shadow-(--ac-shadow) transition-[translate,border-color,box-shadow] duration-(--duration-popover) ease-(--ease-out) hover:border-ac-border-strong motion-safe:hover:-translate-y-0.5"
+                        className="flex h-full min-w-0 flex-col gap-3 rounded-xl border border-ac-border bg-ac-card p-3.5 text-[13px] shadow-(--ac-shadow) transition-[translate,border-color,box-shadow] duration-(--duration-popover) ease-(--ease-out) hover:border-ac-border-strong ac-lift motion-safe:hover:-translate-y-0.5"
                       >
                         <span className="flex min-w-0 items-start gap-[11px]">
                           <CategoryTile category={t.category} />

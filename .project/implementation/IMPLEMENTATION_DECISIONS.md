@@ -9408,3 +9408,9 @@ The owner asked for every screen to be checked and fixed without asking page by 
 - **Project page:** the project's name is the page heading; the tile shows its initials, where it cut the code ("BP-TR" for BP-TRACK); empty lists are not a second card; the header fits a phone.
 - **Checked:** the six screen tests and the project page's failed first; the wording rule's first cases were written together with it. The full web run passed 2,757 tests and failed 19, all of them on the old source wording or the rule's last change; those are corrected and pass, and each still checks that a source is shown.
 - **After the first push:** GitHub's browser run found a very long email pushing a person's access card past a phone's edge (caused by this unit's change to email wrapping); fixed. The picture review found three more: a leave request with three actions squeezed its dates on a phone, a rejection reason ran past the card, and the dashboard's project tile ended in a hyphen ("NW-"); fixed. 60 of the 102 Windows baselines changed with the design session and were retaken after a look at each.
+
+## IMP-430: Buttons that trembled under the pointer (2026-12-29)
+
+- **Found by** the journey against the real API in which a second administrator approves a grant: its last button never came to rest. Buttons lift by 1px on hover; with the pointer on the bottom edge the lift took the button out from under it, so it dropped and lifted without end. It affected the shared normal, primary and danger buttons, and three kinds of card.
+- **Fix:** `ac-lift` (`app/motion.css`) keeps a 3px strip under the lifted edge, so the pointer stays on it. The look and the lift are unchanged; with reduced motion nothing lifts and there is no strip.
+- **Checked:** the new check in `e2e/shell.spec.ts` failed first.
