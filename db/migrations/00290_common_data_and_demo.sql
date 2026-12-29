@@ -167,7 +167,7 @@ BEGIN
   PERFORM app.write_platform_audit(s.platform_user_id, 'platform.tenant_created', tid, pg_catalog.jsonb_build_object('demo', coalesce(p_demo, false)));
   RETURN tid;
 END
-$function$
+$function$;
 -- +goose StatementEnd
 REVOKE EXECUTE ON FUNCTION app.platform_create_tenant(text, text, text, text, text, text, text, text, boolean) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.platform_create_tenant(text, text, text, text, text, text, text, text, boolean) TO acube_platform;
@@ -187,7 +187,7 @@ BEGIN
   SELECT t.id, t.name, t.legal_name, t.slug, t.employee_id_prefix, t.status, t.timezone, t.suspended_at, t.created_at, t.demo
     FROM public.tenants t WHERE t.id = p_tenant_id;
 END
-$function$
+$function$;
 -- +goose StatementEnd
 REVOKE EXECUTE ON FUNCTION app.platform_get_tenant(text, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.platform_get_tenant(text, uuid) TO acube_platform;
@@ -211,7 +211,7 @@ BEGIN
    WHERE (p_status IS NULL OR t.status = p_status) AND (p_after_id IS NULL OR t.id > p_after_id)
    ORDER BY t.id LIMIT p_page_size;
 END
-$function$
+$function$;
 -- +goose StatementEnd
 REVOKE EXECUTE ON FUNCTION app.platform_list_tenants(text, text, uuid, integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.platform_list_tenants(text, text, uuid, integer) TO acube_platform;
@@ -292,7 +292,7 @@ BEGIN
   PERFORM app.write_platform_audit(s.platform_user_id, 'platform.tenant_created', tid, '{}');
   RETURN tid;
 END
-$function$
+$function$;
 -- +goose StatementEnd
 REVOKE EXECUTE ON FUNCTION app.platform_create_tenant(text, text, text, text, text, text, text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.platform_create_tenant(text, text, text, text, text, text, text, text) TO acube_platform;
@@ -310,7 +310,7 @@ BEGIN
   SELECT t.id, t.name, t.legal_name, t.slug, t.employee_id_prefix, t.status, t.timezone, t.suspended_at, t.created_at
     FROM public.tenants t WHERE t.id = p_tenant_id;
 END
-$function$
+$function$;
 -- +goose StatementEnd
 REVOKE EXECUTE ON FUNCTION app.platform_get_tenant(text, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.platform_get_tenant(text, uuid) TO acube_platform;
@@ -334,7 +334,7 @@ BEGIN
    WHERE (p_status IS NULL OR t.status = p_status) AND (p_after_id IS NULL OR t.id > p_after_id)
    ORDER BY t.id LIMIT p_page_size;
 END
-$function$
+$function$;
 -- +goose StatementEnd
 REVOKE EXECUTE ON FUNCTION app.platform_list_tenants(text, text, uuid, integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.platform_list_tenants(text, text, uuid, integer) TO acube_platform;
